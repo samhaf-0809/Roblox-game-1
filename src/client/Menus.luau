@@ -208,29 +208,36 @@ local function effect(id: string, owned: number): string
 	elseif id == "walls" then
 		return `Height {share(stats.wallHeight, base.wallHeight)}%`
 	end
+	local seconds, luck = Upgrades.depot({ [id] = owned })
+	if id == "luck" then
+		return `Luck {math.floor(luck * 100 + 0.5)}%`
+	elseif id == "swaps" then
+		return `Seconds {seconds}`
+	end
 	return `Extra length {stats.bedExtra}`
 end
 
 local function garage(holder: Instance, buy: (string) -> ())
-	local count = #Upgrades.list
-	local panel, content = Kit.panel(holder, "Garage", "wrench", C.orange, count * 222 + 22, 446, Menus.close)
+	-- Three across, two down.
+	local panel, content = Kit.panel(holder, "Garage", "wrench", C.orange, 1010, 572, Menus.close)
 	panels.Garage = panel
-	local colors = { C.blue, C.purple, C.red, C.green }
+	local colors = { C.blue, C.purple, C.red, C.green, C.pink, C.orange }
 	for index, def in Upgrades.list do
-		local card = Kit.card(content, 206, 342, UDim2.fromOffset((index - 1) * 222, 2), colors[(index - 1) % #colors + 1])
-		Kit.icon(card, Icons.upgrade[def.id], 112, UDim2.new(0.5, 0, 0, 72), def.icon)
-		Kit.text(card, def.name, 27, UDim2.new(1, -12, 0, 32), UDim2.fromOffset(6, 132))
-		Kit.text(card, def.blurb, 16, UDim2.new(1, -16, 0, 42), UDim2.fromOffset(8, 164))
-		local change = Kit.text(card, "", 19, UDim2.new(1, -12, 0, 28), UDim2.fromOffset(6, 208), C.yellow)
+		local at = UDim2.fromOffset((index - 1) % 3 * 326, (index - 1) // 3 * 236 + 2)
+		local card = Kit.card(content, 312, 224, at, colors[(index - 1) % #colors + 1])
+		Kit.icon(card, Icons.upgrade[def.id], 92, UDim2.fromOffset(56, 58), def.icon)
+		Kit.text(card, def.name, 26, UDim2.fromOffset(196, 32), UDim2.fromOffset(108, 8))
+		Kit.text(card, def.blurb, 16, UDim2.fromOffset(196, 42), UDim2.fromOffset(108, 40))
+		local change = Kit.text(card, "", 19, UDim2.fromOffset(196, 26), UDim2.fromOffset(108, 82), C.yellow)
 		local pips: { Frame } = {}
 		local width = def.max * 34 - 6
 		for i = 1, def.max do
-			local pip = Kit.box(card, UDim2.fromOffset(28, 18), UDim2.new(0.5, (i - 1) * 34 - width / 2, 0, 246), C.panel)
+			local pip = Kit.box(card, UDim2.fromOffset(28, 16), UDim2.new(0.5, (i - 1) * 34 - width / 2, 0, 124), C.panel)
 			Kit.round(pip, 4)
 			Kit.outline(pip, 3)
 			table.insert(pips, pip)
 		end
-		local button = Kit.button(card, "", 27, UDim2.new(1, -24, 0, 50), UDim2.new(0, 12, 1, -62), C.green, function()
+		local button = Kit.button(card, "", 27, UDim2.new(1, -24, 0, 50), UDim2.new(0, 12, 1, -60), C.green, function()
 			buy(def.id)
 		end)
 		table.insert(refreshers, function(profile)

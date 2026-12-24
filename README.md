@@ -12,8 +12,9 @@ more it pays. Runs with nothing lost build a streak that pays extra, and there i
 
 24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are
 swapped for new ones, except whatever is loaded, being carried or set down nearby. About
-1 swap in 8 has a rare find: golden, giant or rainbow, and very rarely two or three at
-once, which multiplies the price.
+1 swap in 4 has a rare find: golden, giant or rainbow, and very rarely two or three at
+once, which multiplies the price. Two garage upgrades make swaps quicker (down to 12
+seconds) and rare finds likelier (up to twice as likely).
 
 A timed event starts every eight minutes and lasts three: low gravity (1.5x cash), lucky
 finds (3x more rare finds) or cash rush (2x cash).

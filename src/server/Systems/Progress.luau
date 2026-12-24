@@ -84,6 +84,12 @@ function Progress.level(player: Player): number
 	return if profile then math.min(profile.level, #Levels.list) else 1
 end
 
+-- Seconds between swaps at their depot, and their luck.
+function Progress.depot(player: Player): (number, number)
+	local profile = Data.get(player)
+	return Upgrades.depot(if profile then profile.upgrades else {})
+end
+
 -- What this player drives, with their upgrades.
 function Progress.vehicle(player: Player, water: boolean): (Vehicles.Vehicle, Vehicles.Stats, boolean)
 	local profile = Data.get(player)
@@ -239,7 +245,8 @@ local function buyUpgrade(player: Player, id: unknown)
 	profile.cash -= price
 	profile.upgrades[id] = owned + 1
 	Progress.send(player)
-	if not refit(player) then
+	-- The depot ones need nothing fitting to the vehicle.
+	if not def.depot and not refit(player) then
 		Progress.notice(player, "Bought! It goes on for your next run")
 	end
 end

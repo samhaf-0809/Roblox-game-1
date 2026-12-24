@@ -105,15 +105,22 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 	end
 
+	-- Their luck upgrade and a lucky event multiply.
+	local function luck(): number
+		local _, times = Progress.depot(owner)
+		local now = Events.current()
+		return times * (if now then now.lucky else 1)
+	end
+
 	local function countdown()
-		swapAt = os.clock() + Config.SWAP_SECONDS
-		show("SwapAt", workspace:GetServerTimeNow() + Config.SWAP_SECONDS)
+		local seconds = Progress.depot(owner)
+		swapAt = os.clock() + seconds
+		show("SwapAt", workspace:GetServerTimeNow() + seconds)
 	end
 
 	local function swap(current: Van.Van)
 		seed = random:NextInteger(1, 1e9)
-		local now = Events.current()
-		announce(cargo.swap(Levels.list[level], seed, if now then now.lucky else 1, current.contains, if order then order.item else nil))
+		announce(cargo.swap(Levels.list[level], seed, luck(), current.contains, if order then order.item else nil))
 		countdown()
 	end
 
@@ -130,8 +137,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			builtLevel = level
 		end
 		event = nil
-		local now = Events.current()
-		local items = cargo.spawn(here, seed, if now then now.lucky else 1)
+		local items = cargo.spawn(here, seed, luck())
 		local wanted = Orders.pick(random, if order then order.kind else "", here, vehicle, stats.topSpeed, items)
 		order = wanted
 		banked, furthest = 0, 0

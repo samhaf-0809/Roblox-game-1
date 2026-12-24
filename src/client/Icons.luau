@@ -135,13 +135,22 @@ local models: { [string]: { Piece } } = {
 	},
 	van = van(ORANGE, WHITE),
 	goldvan = van(GOLD, WHITE),
+	clover = {
+		p("Ball", 1.7, 1.7, 1, -0.75, 1.15, 0, LIME), p("Ball", 1.7, 1.7, 1, 0.75, 1.15, 0, LIME), p("Ball", 1.7, 1.7, 1, -0.75, -0.25, 0, LIME), p("Ball", 1.7, 1.7, 1, 0.75, -0.25, 0, LIME),
+		p("Block", 1.3, 1.3, 0.9, 0, 0.45, 0, GREEN, 0, 0, 45), p("Block", 0.45, 1.7, 0.5, 0.35, -1.6, 0, GREEN, 0, 0, 22),
+	},
+	stopwatch = {
+		p("Cylinder", 0.8, 3.4, 3.4, 0, -0.3, 0, ORANGE, 0, 90), p("Cylinder", 0.9, 2.6, 2.6, 0, -0.3, 0, WHITE, 0, 90),
+		p("Block", 0.7, 0.7, 0.7, 0, 1.65, 0, DARK), p("Block", 1.3, 0.4, 0.8, 0, 2.05, 0, ORANGE), p("Block", 0.7, 0.4, 0.6, 1.45, 1.15, 0, DARK, 0, 0, -45),
+		p("Block", 0.3, 1.2, 1.1, 0, 0.2, 0, DARK), p("Block", 0.95, 0.3, 1.1, 0.35, -0.3, 0, RED),
+	},
 }
 
 local Icons = {}
 
 -- Which icon stands for each level theme and each garage upgrade.
 Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", harbour = "anchor", shark = "shark", storm = "storm" } :: { [string]: string }
-Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows" } :: { [string]: string }
+Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows", luck = "clover", swaps = "stopwatch" } :: { [string]: string }
 
 -- A picture of a rare find from the showroom.
 function Icons.cargo(name: string, rare: string): string?
