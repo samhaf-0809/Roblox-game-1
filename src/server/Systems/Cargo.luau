@@ -1,5 +1,6 @@
 --!strict
 -- One lane's cargo: the things to pack, dragging them, and the risky ones.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -16,6 +17,8 @@ export type Item = {
 	part: Part,
 	label: TextLabel,
 	detector: DragDetector,
+	hold: AlignPosition, -- carries it while somebody has hold of it
+	steady: AlignOrientation,
 	turn: CFrame,
 	loaded: boolean, -- was in the van when it set off
 	broken: boolean,
@@ -136,6 +139,9 @@ local function addLabel(part: Part, size: Vector3): TextLabel
 	return text
 end
 
+local WALL = 0.9 -- how far in from the edge of a bed its walls reach
+local HOVER = 0.5 -- the gap under something being carried
+
 -- How far the part reaches below its centre at this rotation.
 local function halfHeight(size: Vector3, rotation: CFrame): number
 	return (math.abs(rotation.RightVector.Y) * size.X + math.abs(rotation.UpVector.Y) * size.Y + math.abs(rotation.LookVector.Y) * size.Z) / 2
@@ -214,6 +220,9 @@ local function kick(part: BasePart, speed: Vector3)
 	end)
 end
 
+-- Where a vehicle takes cargo, measured from the middle of its floor.
+export type Bed = { model: Model, frame: CFrame, width: number, front: number, back: number, top: number }
+
 export type Cargo = {
 	spawn: (level: Levels.Level, seed: number, lucky: number) -> { Item },
 	-- Swaps what is waiting for new things and returns those.
@@ -223,7 +232,7 @@ export type Cargo = {
 	inside: (contains: (Vector3) -> boolean) -> { Item },
 	loadedItems: () -> { Item },
 	showLabels: (aboard: { Item }) -> (),
-	setCarryHeight: (height: number) -> (),
+	setBed: (new: Bed) -> (),
 	depart: (driver: Player?, loaded: { Item }) -> (),
 	risks: (dt: number, contains: (Vector3) -> boolean) -> (),
 	rotateHeld: (player: Player) -> (),
@@ -238,7 +247,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 	local items: { Item } = {}
 	local held: { [Player]: Item } = {}
-	local carryHeight = 6
+	local bed: Bed? = nil
 	local random = Random.new()
 	local dry, lastSeed, certain = 0, 0, false -- runs since the last rare find
 
@@ -246,10 +255,43 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		effect(item.def.risk or "thud", item.part.Position)
 	end
 
+	-- Puts it down where it hangs, or just above whatever is already there.
+	local function letGo(item: Item)
+		local part = item.part
+		if part.CollisionGroup ~= "Held" or not part.Parent then
+			return
+		end
+		item.moved = os.clock()
+		item.hold.Enabled, item.steady.Enabled = false, false
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local ignore: { Instance } = { item.model }
+		for _, player in Players:GetPlayers() do
+			if player.Character then
+				table.insert(ignore, player.Character)
+			end
+		end
+		for _, other in held do
+			table.insert(ignore, other.model)
+		end
+		params.FilterDescendantsInstances = ignore
+		params.RespectCanCollide = true
+		local at = part.CFrame
+		for _ = 1, 60 do
+			if #workspace:GetPartBoundsInBox(at, part.Size - Vector3.one * 0.1, params) == 0 then
+				break
+			end
+			at += Vector3.yAxis * 0.4
+		end
+		part.CFrame = at
+		part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+		part.CollisionGroup = "Loose"
+	end
+
 	local function makeDraggable(item: Item)
 		local detector = item.detector
 		detector.DragStyle = Enum.DragDetectorDragStyle.Scriptable
-		detector.ResponseStyle = Enum.DragDetectorResponseStyle.Physical
+		detector.ResponseStyle = Enum.DragDetectorResponseStyle.Custom -- its own pull drifts off the cursor
 		detector.MaxActivationDistance = 70
 		detector.PermissionPolicy = Enum.DragDetectorPermissionPolicy.Scriptable
 		detector:SetPermissionPolicyFunction(function(player: Player?): boolean
@@ -257,41 +299,68 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end)
 		detector.Parent = item.part
 
-		-- Carried items float above the van's walls, straight under the cursor, so
-		-- they drop into the van instead of jamming against its side.
-		detector:SetDragStyleFunction(function(cursorRay: Ray): CFrame?
+		-- A carried item floats just above where it would land. Pointing anywhere at
+		-- the vehicle keeps it inside the walls.
+		local function follow(cursorRay: Ray)
 			local origin, direction = cursorRay.Origin, cursorRay.Direction.Unit
-			local ignore: { Instance } = { item.model }
-			for player in held do
+			local ignore: { Instance } = {}
+			for _, player in Players:GetPlayers() do
 				if player.Character then
 					table.insert(ignore, player.Character)
 				end
+			end
+			for _, other in held do
+				table.insert(ignore, other.model)
 			end
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
 			params.FilterDescendantsInstances = ignore
 			local result = workspace:Raycast(origin, direction * 150, params)
-			if not result then
-				return nil
+			local point = if result then result.Position else origin + direction * 40 -- pointing at the sky
+			local size = item.part.Size
+			local half = halfHeight(size, item.turn)
+			local room = bed
+			local inside = room and room.frame:PointToObjectSpace(point)
+			if room and inside and ((result and result.Instance:IsDescendantOf(room.model)) or (math.abs(inside.X) < room.width / 2 and inside.Z > room.front and inside.Z < room.back)) then
+				local turn = room.frame.Rotation:Inverse() * item.turn
+				local across = (math.abs(turn.RightVector.X) * size.X + math.abs(turn.UpVector.X) * size.Y + math.abs(turn.LookVector.X) * size.Z) / 2
+				local along = (math.abs(turn.RightVector.Z) * size.X + math.abs(turn.UpVector.Z) * size.Y + math.abs(turn.LookVector.Z) * size.Z) / 2
+				-- Something too big for the bed goes in the middle of it.
+				local sideways = math.max(0, room.width / 2 - WALL - across)
+				local first, last = room.front + WALL + along, room.back - WALL - along
+				local z = if first > last then (room.front + room.back) / 2 else math.clamp(inside.Z, first, last)
+				point = room.frame:PointToWorldSpace(Vector3.new(math.clamp(inside.X, -sideways, sideways), inside.Y, z))
+			elseif result and direction.Y < 0 then
+				-- Its middle, not its underside, goes on the cursor.
+				local lift = math.min(half, (origin.Y - point.Y) / 2)
+				point += direction * (lift / direction.Y)
 			end
-			local point = result.Position
-			if point.Y < carryHeight and origin.Y > carryHeight then
-				point = origin + direction * ((carryHeight - origin.Y) / direction.Y)
+			params.RespectCanCollide = true
+			local top = math.max(point.Y, if room then room.top else 0) + half + 6
+			local landing = workspace:Blockcast(CFrame.new(point.X, top, point.Z) * item.turn, size, Vector3.yAxis * -60, params)
+			local height = if landing then top - landing.Distance else point.Y + half
+			item.hold.Position = Vector3.new(point.X, height + HOVER, point.Z)
+		end
+		detector:SetDragStyleFunction(function(cursorRay: Ray): CFrame?
+			if item.hold.Enabled then
+				follow(cursorRay)
 			end
-			return CFrame.new(point + Vector3.yAxis * (halfHeight(item.part.Size, item.turn) + 0.3)) * item.turn
+			return nil
 		end)
-		detector.DragStart:Connect(function(player: Player)
+		detector.DragStart:Connect(function(player: Player, cursorRay: Ray)
 			held[player] = item
 			item.turn = item.part.CFrame.Rotation
 			-- Waiting cargo is fixed to the spot, which costs nothing to simulate.
-			if item.part.Anchored then
-				item.part.Anchored = false
-				item.part.CollisionGroup = "Loose"
-			end
+			item.part.Anchored = false
+			item.part.CollisionGroup = "Held" -- touches nothing, so it can't snag on a wall
+			item.part:SetNetworkOwner(nil)
+			item.steady.CFrame = item.turn
+			follow(cursorRay)
+			item.hold.Enabled, item.steady.Enabled = true, true
 		end)
 		detector.DragEnd:Connect(function(player: Player)
 			held[player] = nil
-			item.moved = os.clock()
+			letGo(item)
 		end)
 	end
 
@@ -305,6 +374,23 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		local model, part = buildModel(name, def, rare)
 		part.Anchored = true
 		model:PivotTo(base * CFrame.new(slotAt(slot) + Vector3.yAxis * (size.Y / 2 + 0.1)))
+		local middle = Instance.new("Attachment")
+		middle.Parent = part
+		local hold = Instance.new("AlignPosition")
+		hold.Mode = Enum.PositionAlignmentMode.OneAttachment
+		hold.Attachment0 = middle
+		hold.ApplyAtCenterOfMass = true
+		hold.MaxForce = math.huge
+		hold.Responsiveness = 45
+		hold.Enabled = false
+		hold.Parent = part
+		local steady = Instance.new("AlignOrientation")
+		steady.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		steady.Attachment0 = middle
+		steady.MaxTorque = math.huge
+		steady.Responsiveness = 35
+		steady.Enabled = false
+		steady.Parent = part
 		local item: Item = {
 			name = name,
 			value = def.value * (if rare then rare.times else 1),
@@ -314,6 +400,8 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			part = part,
 			label = addLabel(part, size),
 			detector = Instance.new("DragDetector"),
+			hold = hold,
+			steady = steady,
 			turn = part.CFrame.Rotation,
 			loaded = false,
 			broken = false,
@@ -358,7 +446,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			if item ~= bomb and item.loaded and offset.Magnitude < 22 then
 				local flat = Vector3.new(offset.X, 0, offset.Z)
 				local away = if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis
-				kick(item.part, away * random:NextNumber(14, 26) + Vector3.yAxis * random:NextNumber(44, 62))
+				kick(item.part, away * random:NextNumber(14, 26) + Vector3.yAxis * random:NextNumber(38, 54))
 			end
 		end
 		for _, p in bomb.model:GetDescendants() do
@@ -487,14 +575,18 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			end
 		end,
 
-		setCarryHeight = function(height: number)
-			carryHeight = height
+		setBed = function(new: Bed)
+			bed = new
 		end,
 
 		-- Called as the van sets off. The driver simulates the van, so they must
 		-- simulate its load too or it jitters through the floor.
 		depart = function(driver: Player?, loaded: { Item })
+			local carried = table.clone(held)
 			table.clear(held)
+			for _, item in carried do
+				letGo(item)
+			end
 			for _, item in items do
 				item.detector.Enabled = false
 				item.label.Text = ""
@@ -557,11 +649,16 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			if item then
 				-- Turn a quarter around, tipping over as well so every side can face down.
 				item.turn = CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 2, 0, 0) * item.turn
+				item.steady.CFrame = item.turn
 			end
 		end,
 
 		forget = function(player: Player)
+			local item = held[player]
 			held[player] = nil
+			if item then
+				letGo(item)
+			end
 		end,
 	}
 end

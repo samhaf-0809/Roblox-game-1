@@ -36,7 +36,9 @@ local Config = {
 	STREAK_MAX = 10,
 	STREAK_ITEMS = 3, -- a safe delivery needs at least this many things aboard
 
-	GRAVITY = 196.2,
+	GRAVITY = 150, -- Roblox's own is 196.2; less gives longer jumps
+	BALANCE_ROAD = 6, -- how strongly a vehicle keeps itself level on the road,
+	BALANCE_AIR = 45, -- and with its front or back wheels off the ground
 	MOTOR_TORQUE = 60000,
 	REVERSE_SPEED = 25,
 	BRAKING = 32,
@@ -52,7 +54,7 @@ local Config = {
 	BOMB_HEAT = 4.5,
 	BOMB_COOLING = 5, -- per second
 	CHICKEN_HOP_SECONDS = { 2.5, 4.5 },
-	CHICKEN_HOP_SPEED = 34,
+	CHICKEN_HOP_SPEED = 30,
 
 	DAILY_REWARDS = { 150, 250, 400, 600, 900, 1300, 2500 },
 

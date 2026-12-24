@@ -171,8 +171,11 @@ end
 
 function Lanes.start(folder: Folder)
 	remotes = folder
-	for _, name in { "Players", "Moving", "Loose", "Wheels" } do
+	for _, name in { "Players", "Moving", "Loose", "Wheels", "Held" } do
 		PhysicsService:RegisterCollisionGroup(name)
+	end
+	for _, name in { "Default", "Players", "Moving", "Loose", "Wheels", "Held" } do
+		PhysicsService:CollisionGroupSetCollidable("Held", name, false)
 	end
 	PhysicsService:CollisionGroupSetCollidable("Players", "Moving", false)
 	PhysicsService:CollisionGroupSetCollidable("Players", "Loose", false)

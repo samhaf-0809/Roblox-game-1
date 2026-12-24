@@ -1,5 +1,6 @@
 --!strict
 -- The end of run screen: what survived, the pay counting up, and the stars.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -36,7 +37,7 @@ local Results = {}
 
 local panel: Frame
 local content: Frame
-type Actions = { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> (), keep: (number) -> () }
+type Actions = { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> (), keep: (number) -> (), full: () -> boolean }
 local actions: Actions
 local shown = 0
 
@@ -84,7 +85,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	if #result.items == 0 then
 		Kit.text(list, "You drove off with nothing!", 20, UDim2.new(1, -24, 0, 70), UDim2.new())
 	end
-	local spaces = if profile and not result.helped then Config.SHOW_SLOTS - #profile.showroom.items else 0
+	local me = Players.LocalPlayer
 	for index, item in result.items do
 		local safe = item.fate == "safe"
 		local row = Kit.box(list, UDim2.new(1, -26, 0, 34), UDim2.new(), if safe then Color3.fromRGB(64, 176, 40) else Color3.fromRGB(206, 40, 72))
@@ -99,17 +100,25 @@ function Results.show(result: Result, profile: Menus.Profile?)
 			local cost = item.cost
 			local keep
 			keep = Kit.button(list, `KEEP FOR ${Kit.number(cost)}: +${Kit.number(item.value * Config.SHOW_RATE)} A MIN`, 19, UDim2.new(1, -26, 0, 40), UDim2.new(), C.orange, function()
-				if spaces <= 0 then
-					actions.open("Showroom") -- to sell something first
-					return
-				end
-				spaces -= 1
 				actions.keep(index)
-				keep.Interactable = false
-				Kit.setButton(keep, "IN YOUR SHOWROOM!", C.grey)
-				Kit.pulse(keep, false)
+				if actions.full() then
+					actions.open("Showroom") -- once something is sold, this goes in by itself
+				end
 			end, { LayoutOrder = index * 2 + 1 })
 			Kit.pulse(keep, true)
+			-- The server says when it is really in.
+			local changed
+			changed = me:GetAttributeChangedSignal("Kept"):Connect(function()
+				if string.find(me:GetAttribute("Kept") or "", `[{index}]`, 1, true) then
+					changed:Disconnect()
+					keep.Interactable = false
+					Kit.setButton(keep, "IN YOUR SHOWROOM!", C.grey)
+					Kit.pulse(keep, false)
+				end
+			end)
+			keep.Destroying:Connect(function()
+				changed:Disconnect()
+			end)
 		end
 	end
 

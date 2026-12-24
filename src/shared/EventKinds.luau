@@ -17,7 +17,7 @@ local rgb = Color3.fromRGB
 local Kinds = {}
 
 Kinds.list = {
-	{ id = "gravity", name = "LOW GRAVITY", icon = "🌙", blurb = "1.5x cash, if you can hold on to it!", color = rgb(150, 92, 255), pay = 1.5, lucky = 1, gravity = 0.5 },
+	{ id = "gravity", name = "LOW GRAVITY", icon = "🌙", blurb = "1.5x cash, if you can hold on to it!", color = rgb(150, 92, 255), pay = 1.5, lucky = 1, gravity = 0.6 },
 	{ id = "lucky", name = "LUCKY FINDS", icon = "🍀", blurb = "3x more rare finds at the depot!", color = rgb(16, 142, 176), pay = 1, lucky = 3, gravity = 1 },
 	{ id = "rush", name = "CASH RUSH", icon = "💰", blurb = "Every run pays 2x cash!", color = rgb(255, 160, 24), pay = 2, lucky = 1, gravity = 1 },
 } :: { Kind }

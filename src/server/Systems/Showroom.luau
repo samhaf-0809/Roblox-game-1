@@ -18,6 +18,7 @@ local Showroom = {}
 
 local rooms: { [Player]: { folder: Folder, base: CFrame } } = {}
 local offers: { [Player]: { [number]: Find } } = {} -- what they may keep from their last run
+local waiting: { [Player]: number } = {} -- the one to put in as soon as there is a space
 
 -- Banks what has been earned so far, before anything about it changes.
 local function settle(show: Rules.Showroom)
@@ -104,12 +105,13 @@ function Showroom.close(player: Player)
 	if built then
 		built:Destroy()
 	end
-	rooms[player], offers[player] = nil, nil
+	rooms[player], offers[player], waiting[player] = nil, nil, nil
 end
 
 -- What a run brought in, by its place in the results.
 function Showroom.offer(player: Player, finds: { [number]: Find })
-	offers[player] = finds
+	offers[player], waiting[player] = finds, nil
+	player:SetAttribute("Kept", "") -- the results screen reads which ones went in
 end
 
 local function keep(player: Player, choice: unknown)
@@ -119,11 +121,15 @@ local function keep(player: Player, choice: unknown)
 		return
 	end
 	if #profile.showroom.items >= Config.SHOW_SLOTS then
-		Progress.notice(player, "Your showroom is full. Sell something first!")
+		waiting[player] = choice :: number
+		local short = find.cost - profile.cash
+		Progress.notice(player, if short > 0 then `Your showroom is full, and you need ${short} more to keep that` else `Full! Sell one and the {find.piece.rare} {find.piece.name} takes its place`)
 	elseif profile.cash < find.cost then
-		Progress.notice(player, "You've already spent that money")
+		waiting[player] = nil
+		Progress.notice(player, `You need ${find.cost - profile.cash} more to keep that`)
 	else
-		offers[player][choice :: number] = nil
+		offers[player][choice :: number], waiting[player] = nil, nil
+		player:SetAttribute("Kept", `{player:GetAttribute("Kept") or ""}[{choice}]`)
 		settle(profile.showroom)
 		profile.cash -= find.cost
 		table.insert(profile.showroom.items, find.piece)
@@ -142,6 +148,9 @@ local function sell(player: Player, choice: unknown)
 		profile.cash += piece.value
 		Progress.send(player)
 		show(player)
+		if waiting[player] then
+			keep(player, waiting[player])
+		end
 	end
 end
 

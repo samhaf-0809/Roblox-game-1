@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Effects = require(script:WaitForChild("Effects"))
 local Hud = require(script:WaitForChild("Hud"))
 local Lane = require(script:WaitForChild("Lane"))
@@ -53,6 +54,8 @@ local function rotate()
 	rotateCargo:FireServer()
 end
 
+local latest: Menus.Profile? = nil
+
 Lane.start()
 Hud.start(gui, { rotate = rotate, restart = restart })
 Results.start(gui, {
@@ -64,6 +67,9 @@ Results.start(gui, {
 	open = Menus.open,
 	keep = function(index: number)
 		keepFind:FireServer(index)
+	end,
+	full = function(): boolean
+		return latest ~= nil and #latest.showroom.items >= Config.SHOW_SLOTS
 	end,
 })
 Menus.start(gui, {
@@ -94,7 +100,6 @@ Effects.start(Hud.setSpeed)
 Showroom.start()
 
 local greeted = false
-local latest: Menus.Profile? = nil
 remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
 	latest = profile
 	Hud.setProfile(profile)
@@ -132,6 +137,7 @@ end
 
 -- "Get in" is no use once you're in.
 RunService.Heartbeat:Connect(function()
+	Lane.steady()
 	local humanoid = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 	ProximityPromptService.Enabled = humanoid == nil or humanoid.SeatPart == nil
 end)

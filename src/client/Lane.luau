@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared:WaitForChild("Balance"))
 local Config = require(Shared:WaitForChild("Config"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Themes = require(Shared:WaitForChild("Themes"))
@@ -35,6 +36,15 @@ end
 function Lane.own(name: string): any
 	local lane = mine()
 	return lane and lane:GetAttribute(name)
+end
+
+-- Your vehicle moves on your own computer while you drive, so keep it level here.
+function Lane.steady()
+	local lane = mine()
+	local van = lane and lane:FindFirstChild("Van")
+	if lane and van and lane:GetAttribute("Phase") == "Driving" then
+		Balance.step(van, lane:FindFirstChild("Cargo"))
+	end
 end
 
 -- Whether the lane on screen is your own.

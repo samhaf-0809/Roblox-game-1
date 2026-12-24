@@ -87,7 +87,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		local made = Van.create(vehicle, stats, gold, base, lane, owner, may)
 		van = made
 		madeAt = os.clock()
-		cargo.setCarryHeight(made.carryHeight)
+		cargo.setBed(made.bed)
 		show("TopSpeed", stats.topSpeed)
 		show("Vehicle", vehicle.id)
 		return vehicle, stats

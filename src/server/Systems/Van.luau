@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Body = require(Shared:WaitForChild("VehicleBody"))
+local Balance = require(Shared:WaitForChild("Balance"))
 local Config = require(Shared:WaitForChild("Config"))
+local Cargo = require(script.Parent:WaitForChild("Cargo"))
 local Models = require(script.Parent:WaitForChild("Models"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 
@@ -16,7 +18,7 @@ export type Van = {
 	model: Model,
 	chassis: Part,
 	seat: VehicleSeat,
-	carryHeight: number, -- just above the walls
+	bed: Cargo.Bed, -- where things can be put down in it
 	contains: (position: Vector3) -> boolean,
 	park: () -> (), -- fixed to the spot until someone drives off
 	setOff: () -> (), -- nobody else can climb in, and nobody can stand in its way
@@ -347,6 +349,22 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		wake = spray
 	end
 
+	-- Holds it level when it leaves a ramp, whichever way it is heading. Balance
+	-- decides how firmly.
+	local level = Instance.new("Attachment")
+	level.CFrame = CFrame.fromMatrix(Vector3.zero, Vector3.yAxis, Vector3.zAxis)
+	level.Parent = chassis
+	local balance = Instance.new("AlignOrientation")
+	balance.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	balance.AlignType = Enum.AlignType.PrimaryAxisParallel
+	balance.Attachment0 = level
+	balance.PrimaryAxis = Vector3.yAxis
+	balance.Name = "Balance"
+	balance:SetAttribute("Weight", mass * length)
+	balance.MaxTorque = mass * length * Config.BALANCE_ROAD
+	balance.Responsiveness = 14
+	balance.Parent = chassis
+
 	model.Parent = parent
 
 	local steer, speed, stopped = 0, 0, false
@@ -374,6 +392,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		for motor, size in motors do
 			motor.AngularVelocity = -speed / size
 		end
+		Balance.step(model, parent:FindFirstChild("Cargo"))
 		if wake then
 			wake.Enabled = math.abs(speed) > 6
 		end
@@ -395,7 +414,10 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		model = model,
 		chassis = chassis,
 		seat = seat,
-		carryHeight = origin.Y + highest + 0.5,
+		bed = {
+			model = model, frame = origin, width = width, back = back, top = origin.Y + highest,
+			front = if rack then math.min(bedFront, front + rack.from) else bedFront,
+		},
 		contains = function(position: Vector3): boolean
 			local p = chassis.CFrame:PointToObjectSpace(position)
 			if math.abs(p.X) > width / 2 or p.Y > 16 then
