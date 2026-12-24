@@ -10,6 +10,7 @@ local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
+local Lane = require(script.Parent:WaitForChild("Lane"))
 
 export type Profile = {
 	cash: number,
@@ -125,7 +126,7 @@ local function levels(holder: Instance, pick: (number) -> (), buy: (number) -> (
 	-- Open on the page you're playing.
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
-			show((workspace:GetAttribute("Level") or 1) >= Levels.firstWater)
+			show((Lane.own("Level") or 1) >= Levels.firstWater)
 		end
 	end)
 end
@@ -187,7 +188,7 @@ local function vehicles(holder: Instance, buy: (string) -> (), use: (string) -> 
 	end
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
-			show((workspace:GetAttribute("Level") or 1) >= Levels.firstWater)
+			show((Lane.own("Level") or 1) >= Levels.firstWater)
 		end
 	end)
 end

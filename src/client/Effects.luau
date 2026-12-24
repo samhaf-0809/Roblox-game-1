@@ -8,6 +8,7 @@ local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
+local Lane = require(script.Parent:WaitForChild("Lane"))
 
 local Effects = {}
 
@@ -32,6 +33,9 @@ local function burst(position: Vector3, color: Color3, count: number, speed: num
 end
 
 function Effects.play(kind: string, position: Vector3)
+	if (workspace.CurrentCamera.CFrame.Position - position).Magnitude > Config.LANE_SPACING * 0.75 then
+		return -- somebody else's lane
+	end
 	local pitch = 0.92 + math.random() * 0.16
 	if kind == "glass" then
 		Kit.play("glass", pitch)
@@ -54,13 +58,9 @@ function Effects.start(onSpeed: (number) -> ())
 
 	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
-		local van = workspace:FindFirstChild("Van")
-		local chassis = van and van:FindFirstChild("Chassis")
-		local driving = workspace:GetAttribute("Phase") == "Driving"
-		local speed = 0
-		if chassis and chassis:IsA("BasePart") then
-			speed = chassis.AssemblyLinearVelocity.Magnitude
-		end
+		local chassis = Lane.chassis()
+		local driving = Lane.get("Phase") == "Driving"
+		local speed = if chassis then chassis.AssemblyLinearVelocity.Magnitude else 0
 		engine.Volume = if driving then 0.22 else 0
 		engine.PlaybackSpeed = 0.7 + math.min(speed, 100) / 75
 		onSpeed(speed)

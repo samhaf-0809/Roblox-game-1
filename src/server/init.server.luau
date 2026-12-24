@@ -18,5 +18,7 @@ for _, name in {
 end
 remotes.Parent = ReplicatedStorage
 
-require(Systems:WaitForChild("Progress")).start(remotes)
-require(Systems:WaitForChild("Round")).start(remotes)
+local Progress = require(Systems:WaitForChild("Progress"))
+Progress.prepare(remotes)
+require(Systems:WaitForChild("Lanes")).start(remotes)
+Progress.start()

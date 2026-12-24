@@ -2,11 +2,14 @@
 -- The only client entry point. It draws what the server says and asks for
 -- things; it never decides anything that matters.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Effects = require(script:WaitForChild("Effects"))
 local Hud = require(script:WaitForChild("Hud"))
+local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
 local Results = require(script:WaitForChild("Results"))
 
@@ -28,7 +31,7 @@ local buyVehicle, useVehicle = remote("BuyVehicle"), remote("UseVehicle")
 local claimDaily, ready = remote("ClaimDaily"), remote("Ready")
 
 local function pick(level: number)
-	if workspace:GetAttribute("Phase") == "Driving" then
+	if Lane.own("Phase") == "Driving" then
 		Hud.notice("Finish this drive first, or start over")
 		return
 	end
@@ -48,6 +51,7 @@ local function rotate()
 	rotateCargo:FireServer()
 end
 
+Lane.start()
 Hud.start(gui, { rotate = rotate, restart = restart })
 Results.start(gui, {
 	again = restart,
@@ -99,10 +103,25 @@ remote("Result").OnClientEvent:Connect(function(result: Results.Result)
 end)
 remote("Effect").OnClientEvent:Connect(Effects.play)
 remote("Notice").OnClientEvent:Connect(Hud.notice)
-workspace:GetAttributeChangedSignal("Phase"):Connect(function()
-	if workspace:GetAttribute("Phase") ~= "Results" then
-		Results.hide()
+local phase = nil
+Lane.changed:Connect(function()
+	if Lane.get("Phase") ~= phase then
+		phase = Lane.get("Phase")
+		if phase ~= "Results" then
+			Results.hide()
+		end
 	end
+end)
+Lane.moved = function(helping)
+	if helping then
+		Hud.notice(`Helping {helping}: load things up and ride along to get paid`)
+	end
+end
+
+-- "Get in" is no use once you're in.
+RunService.Heartbeat:Connect(function()
+	local humanoid = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	ProximityPromptService.Enabled = humanoid == nil or humanoid.SeatPart == nil
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)

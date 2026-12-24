@@ -18,6 +18,8 @@ export type Van = {
 	carryHeight: number, -- just above the walls
 	contains: (position: Vector3) -> boolean,
 	park: () -> (), -- fixed to the spot until someone drives off
+	setOff: () -> (), -- nobody else can climb in, and nobody can stand in its way
+	riders: () -> { Player }, -- friends aboard
 	stop: () -> (),
 	destroy: () -> (),
 }
@@ -42,12 +44,14 @@ local function cosmetic(part: BasePart)
 	part.Massless = true
 end
 
-function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: boolean): Van
+-- `base` is the middle of the lane it stands in. Only the owner drives, and
+-- whoever `may` lets in can ride along.
+function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: boolean, base: CFrame, parent: Instance, owner: Player, may: (Player) -> boolean): Van
 	local radius = vehicle.wheel
 	local width, length = vehicle.width, Body.length(vehicle, stats)
 	local front, back = -length / 2, length / 2
 	local bedFront = front + vehicle.bedFrom
-	local origin = CFrame.new(0, radius + 1.2, 0)
+	local origin = base * CFrame.new(0, radius + 1.2, 0)
 
 	local model = Instance.new("Model")
 	model.Name = "Van"
@@ -101,27 +105,66 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	seat.Size = Vector3.new(if vehicle.bare then 1 else 2.2, 0.6, if vehicle.bare then 1.4 else 2)
 	seat.CFrame = origin * CFrame.new(vehicle.seat.X, TOP + vehicle.seat.Y, front + vehicle.seat.Z)
 	seat.HeadsUpDisplay = false
+	seat.CanTouch = false -- or walking into it sits you down
 	seat.Color = Color3.fromRGB(40, 40, 46)
 	seat.Transparency = if vehicle.bare then 1 else 0
 	seat.CustomPhysicalProperties = LIGHT
 	weld(chassis, seat)
 	seat.Parent = model
 
+	-- Friends sit next to the driver if there is a cab, and up on the walls.
+	local places: { Seat } = {}
+	local function addPlace(x: number, y: number, z: number)
+		if #places >= Config.LANES - 1 then
+			return
+		end
+		local place = Instance.new("Seat")
+		place.Name = "RiderSeat"
+		place.Size = Vector3.new(1.4, 0.4, 1.4)
+		place.CFrame = origin * CFrame.new(x, y, z)
+		place.Transparency = 1
+		cosmetic(place)
+		weld(chassis, place)
+		place.Parent = model
+		table.insert(places, place)
+	end
+	if math.abs(vehicle.seat.X) > 1 then
+		addPlace(-vehicle.seat.X, TOP + vehicle.seat.Y, front + vehicle.seat.Z)
+	end
+	for _, z in { bedFront + 2, back - 2 } do
+		addPlace(width / 2 - 0.25, TOP + stats.wallHeight + 0.2, z)
+		addPlace(0.25 - width / 2, TOP + stats.wallHeight + 0.2, z)
+	end
+
 	-- The cab is awkward to climb into, so getting in is a button press.
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Drive"
+	prompt.ActionText = "Get in"
 	prompt.ObjectText = vehicle.name
 	prompt.MaxActivationDistance = 16
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = seat
 	prompt.Triggered:Connect(function(player: Player)
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if humanoid and not seat.Occupant then
-			seat:Sit(humanoid)
+		if not humanoid or humanoid.SeatPart then
+			return
+		elseif player == owner then
+			if not seat.Occupant then
+				seat:Sit(humanoid)
+			end
+		elseif may(player) then
+			for _, place in places do
+				if not place.Occupant then
+					place:Sit(humanoid)
+					return
+				end
+			end
 		end
 	end)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		prompt.Enabled = seat.Occupant == nil
+		local occupant = seat.Occupant
+		if occupant and Players:GetPlayerFromCharacter(occupant.Parent) ~= owner then
+			occupant.Sit = false
+		end
 	end)
 
 	local mass = 0
@@ -245,7 +288,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		wake = spray
 	end
 
-	model.Parent = workspace
+	model.Parent = parent
 
 	local steer, speed, stopped = 0, 0, false
 	local driving = false
@@ -308,6 +351,24 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 			if not driving and not chassis.Anchored then
 				chassis.Anchored = true
 			end
+		end,
+		setOff = function()
+			prompt.Enabled = false
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CollisionGroup = "Moving"
+				end
+			end
+		end,
+		riders = function(): { Player }
+			local found = {}
+			for _, place in places do
+				local rider = place.Occupant and Players:GetPlayerFromCharacter(place.Occupant.Parent)
+				if rider then
+					table.insert(found, rider)
+				end
+			end
+			return found
 		end,
 		stop = function()
 			stopped = true

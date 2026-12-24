@@ -1,5 +1,5 @@
 --!strict
--- Packing -> Driving -> Results -> Packing. The server decides the pay.
+-- One lane's runs: Packing -> Driving -> Results -> Packing. The server decides the pay.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,31 +14,16 @@ local Progress = require(script.Parent:WaitForChild("Progress"))
 local Van = require(script.Parent:WaitForChild("Van"))
 local World = require(script.Parent:WaitForChild("World"))
 
+export type Round = {
+	restart: () -> (),
+	pick: (level: number) -> (), -- ignored during a drive
+	refit: () -> boolean, -- puts on new upgrades; false if they have to wait
+	rotate: (player: Player) -> (),
+	forget: (player: Player) -> (),
+	close: () -> (),
+}
+
 local Round = {}
-
-local van: Van.Van? = nil
-local madeAt = 0
-local phase = "Packing"
-local level, builtLevel = 1, 0
-local startedAt = 0
-local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
-local run = 0 -- counts resets, so a late timer can tell its run is over
-local remotes: Folder
-local order: Orders.Order? = nil
-local random = Random.new()
-local seed = random:NextInteger(1, 1e9) -- the luck at the depot; changes once a drive starts
-
--- The HUD reads these attributes from Workspace.
-local function show(name: string, value: any)
-	if workspace:GetAttribute(name) ~= value then
-		workspace:SetAttribute(name, value)
-	end
-end
-
-local function setPhase(new: string)
-	phase = new
-	show("Phase", new)
-end
 
 local function worth(items: { Cargo.Item }): number
 	local total = 0
@@ -48,231 +33,217 @@ local function worth(items: { Cargo.Item }): number
 	return total
 end
 
-local function newVan(): (Vehicles.Vehicle, Vehicles.Stats)
-	if van then
-		van.destroy()
-	end
-	local vehicle, stats, gold = Progress.vehicle(Levels.list[level].water == true)
-	local made = Van.create(vehicle, stats, gold)
-	van = made
-	madeAt = os.clock()
-	Cargo.setCarryHeight(made.carryHeight)
-	show("TopSpeed", stats.topSpeed)
-	show("Vehicle", vehicle.id)
-	return vehicle, stats
-end
-
-local function reset()
-	run += 1
-	if phase == "Driving" then
-		Progress.breakStreaks()
-	end
-	Cargo.clear()
-	local vehicle, stats = newVan()
-	if builtLevel ~= level then
-		World.build(level)
-		builtLevel = level
-	end
-	local here = Levels.list[level]
-	local items = Cargo.spawn(here, vehicle.items, seed)
-	local wanted = Orders.pick(random, here, vehicle, stats.topSpeed, items)
-	order = wanted
-	show("Order", wanted.text)
-	show("OrderReward", wanted.reward)
-	show("Banked", 0)
-	banked, furthest = 0, 0
-	for _, item in items do
-		if item.rare then
-			for _, player in Players:GetPlayers() do
-				Progress.notice(player, `RARE FIND: {string.upper(item.rare)} {item.name}, worth ${item.value}!`)
-			end
-			break
-		end
-	end
-	show("Level", level)
-	show("Progress", 0)
-	setPhase("Packing")
-	-- Whoever was driving needs a moment to leave the old seat, or they get
-	-- left behind at the finish line.
-	task.delay(0.3, function()
-		for index, player in Players:GetPlayers() do
-			if player.Character then
-				player.Character:PivotTo(CFrame.new(12 + index * 3, 4, 24))
-			end
-		end
+-- `lane` is the folder everything goes in, and `base` the middle of its road.
+-- `may` says who can lend a hand.
+function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, may: (Player) -> boolean): Round
+	local random = Random.new()
+	local seed = random:NextInteger(1, 1e9) -- the luck at the depot; changes once a drive starts
+	local level, builtLevel = Progress.level(owner), 0
+	local phase = "Packing"
+	local van: Van.Van? = nil
+	local order: Orders.Order? = nil
+	local crew: { Player } = {} -- friends who were aboard as it set off
+	local madeAt, startedAt = 0, 0
+	local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
+	local run = 0 -- counts resets, so a late timer can tell its run is over
+	local cargo = Cargo.new(base, lane, may, function(kind, position)
+		(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients(kind, position)
 	end)
-end
 
-local function multiplier(seconds: number): number
-	local left = math.clamp(1 - seconds / Levels.list[level].bonusSeconds, 0, 1)
-	return 1 + (Config.MAX_SPEED_BONUS - 1) * left
-end
-
-local function finish(current: Van.Van, crashed: boolean)
-	setPhase("Results")
-	current.stop()
-	local seconds = os.clock() - startedAt
-	local bonus = if crashed then 1 else multiplier(seconds)
-	local survivors = if crashed then {} else Cargo.inside(current.contains)
-	local survived: { [Cargo.Item]: boolean } = {}
-	for _, item in survivors do
-		survived[item] = true
-	end
-	local value = worth(survivors)
-	local trip = math.floor(banked + 0.5)
-	local pay = math.floor(value * bonus + 0.5) + trip
-	local stars = 0
-	for index, target in Levels.list[level].stars do
-		if pay >= target then
-			stars = index
+	-- Everyone's HUD reads these attributes from the lane.
+	local function show(name: string, value: any)
+		if lane:GetAttribute(name) ~= value then
+			lane:SetAttribute(name, value)
 		end
 	end
-	local list = {}
-	for _, item in Cargo.loadedItems() do
-		table.insert(list, {
-			name = item.name,
-			value = item.value,
-			rare = item.rare,
-			fate = if survived[item] then "safe" elseif item.broken then "broken" else "lost",
-		})
+
+	local function setPhase(new: string)
+		phase = new
+		show("Phase", new)
 	end
-	local arrived: { [string]: number } = {}
-	local rare = false
-	for _, item in survivors do
-		arrived[item.name] = (arrived[item.name] or 0) + 1
-		rare = rare or item.rare ~= nil
+
+	-- Everyone still down the road, or in the vehicle, comes back with it.
+	local function bringBack()
+		for index, player in Players:GetPlayers() do
+			local root = player.Character and player.Character.PrimaryPart
+			local at = root and base:PointToObjectSpace(root.Position)
+			if player.Character and at and at.Z < -24 and at.X > Config.LANE_LEFT and at.X < Config.LANE_LEFT + Config.LANE_SPACING then
+				player.Character:PivotTo(base * CFrame.new(4 + index * 4, 4, Config.STREET_Z - 4))
+			end
+		end
 	end
-	local wanted = order :: Orders.Order
-	local done = not crashed and wanted.done({ loaded = #list, safe = arrived, safeCount = #survivors, rare = rare, value = value, seconds = seconds })
-	local reward = if done then wanted.reward else 0
-	for _, player in Players:GetPlayers() do
-		local extra, streak, best = Progress.recordRun(player, {
+
+	local function newVan(): (Vehicles.Vehicle, Vehicles.Stats)
+		if van then
+			van.destroy()
+		end
+		local vehicle, stats, gold = Progress.vehicle(owner, Levels.list[level].water == true)
+		local made = Van.create(vehicle, stats, gold, base, lane, owner, may)
+		van = made
+		madeAt = os.clock()
+		cargo.setCarryHeight(made.carryHeight)
+		show("TopSpeed", stats.topSpeed)
+		show("Vehicle", vehicle.id)
+		return vehicle, stats
+	end
+
+	local function reset()
+		run += 1
+		if phase == "Driving" then
+			Progress.breakStreak(owner)
+		end
+		cargo.clear()
+		local vehicle, stats = newVan()
+		local here = Levels.list[level]
+		if builtLevel ~= level then
+			World.build(level, base, lane, owner.DisplayName)
+			builtLevel = level
+		end
+		local items = cargo.spawn(here, seed, 1)
+		local wanted = Orders.pick(random, if order then order.kind else "", here, vehicle, stats.topSpeed, items)
+		order = wanted
+		banked, furthest = 0, 0
+		show("Order", wanted.text)
+		show("OrderReward", wanted.reward)
+		show("Banked", 0)
+		show("Multiplier", 1)
+		show("Progress", 0)
+		show("Level", level)
+		setPhase("Packing")
+		local best: Cargo.Item? = nil
+		for _, item in items do
+			if item.rare and (not best or item.value > best.value) then
+				best = item
+			end
+		end
+		if best then
+			Progress.notice(owner, `RARE FIND: {string.upper(best.rare :: string)} {best.name}, worth ${best.value}!`)
+		end
+		-- Whoever was aboard needs a moment to leave the old seat, or they get
+		-- left behind at the finish line.
+		task.delay(0.3, bringBack)
+	end
+
+	-- Every 100 studs driven makes the whole load worth more.
+	local function multiplier(progress: number): number
+		return 1 + Config.DISTANCE_BONUS * progress * Levels.list[level].length / 100
+	end
+
+	local function finish(current: Van.Van, crashed: boolean)
+		setPhase("Results")
+		current.stop()
+		local seconds = os.clock() - startedAt
+		local survivors = if crashed then {} else cargo.inside(current.contains)
+		local survived: { [Cargo.Item]: boolean } = {}
+		local arrived: { [string]: number } = {}
+		local rare = false
+		for _, item in survivors do
+			survived[item] = true
+			arrived[item.name] = (arrived[item.name] or 0) + 1
+			rare = rare or item.rare ~= nil
+		end
+		local value = worth(survivors)
+		local times = multiplier(1)
+		local early = math.clamp(1 - seconds / Levels.list[level].bonusSeconds, 0, 1)
+		local trip = math.floor(banked + 0.5)
+		local speedy = math.floor(value * Config.SPEED_BONUS * early + 0.5)
+		local pay = math.floor(value * times + 0.5) + speedy + trip
+		local stars = 0
+		for index, target in Levels.list[level].stars do
+			if pay >= target then
+				stars = index
+			end
+		end
+		local list = {}
+		for _, item in cargo.loadedItems() do
+			table.insert(list, {
+				name = item.name,
+				value = item.value,
+				rare = item.rare,
+				fate = if survived[item] then "safe" elseif item.broken then "broken" else "lost",
+			})
+		end
+		local wanted = order :: Orders.Order
+		local done = not crashed and wanted.done({ loaded = #list, safe = arrived, safeCount = #survivors, rare = rare, value = value, seconds = seconds })
+		local reward = if done then wanted.reward else 0
+		local extra, streak, best = Progress.recordRun(owner, {
 			level = level, pay = pay, reward = reward, stars = stars,
 			safe = not crashed and #survivors >= #list, counts = #list >= Config.STREAK_ITEMS,
-		});
-		(remotes:FindFirstChild("Result") :: RemoteEvent):FireClient(player, {
-			level = level,
-			crashed = crashed,
-			items = list,
-			value = value,
-			bonus = bonus,
-			trip = trip,
-			best = best,
-			pay = pay,
-			stars = stars,
-			order = wanted.text,
-			reward = reward,
-			extra = extra,
-			streak = streak,
 		})
-	end
-	local thisRun = run
-	task.delay(Config.RESULT_SECONDS, function()
-		if run == thisRun then
-			reset()
+		local result = {
+			level = level, crashed = crashed, items = list, value = value, times = times, speedy = speedy, trip = trip,
+			best = best, pay = pay, stars = stars, order = wanted.text, reward = reward, extra = extra, streak = streak,
+			helped = nil :: string?,
+		}
+		local results = remotes:FindFirstChild("Result") :: RemoteEvent
+		results:FireClient(owner, result)
+		for _, friend in crew do
+			if friend.Parent then
+				local share = table.clone(result)
+				share.helped, share.extra, share.streak, share.best = owner.DisplayName, 0, 0, 0
+				Progress.payHelper(friend, pay + reward)
+				results:FireClient(friend, share)
+			end
 		end
-	end)
-end
+		local thisRun = run
+		task.delay(Config.RESULT_SECONDS, function()
+			if run == thisRun then
+				reset()
+			end
+		end)
+	end
 
-local function step()
-	local current = van
-	if not current then
-		return
-	end
-	local position = current.chassis.Position
-	-- Cargo being dragged could shove the van about, so it is fixed in place
-	-- while packing. It gets a second to settle on its springs first.
-	if phase == "Packing" and os.clock() - madeAt > 1 then
-		current.park()
-	end
-	if phase ~= "Results" then
-		local loaded = Cargo.inside(current.contains)
+	local function step()
+		local current = van
+		if not current or phase == "Results" then
+			return
+		end
+		local position = base:PointToObjectSpace(current.chassis.Position)
+		-- Cargo being dragged could shove the van about, so it is fixed in place
+		-- while packing. It gets a second to settle on its springs first.
+		if phase == "Packing" and os.clock() - madeAt > 1 then
+			current.park()
+		end
+		local loaded = cargo.inside(current.contains)
 		show("LoadCount", #loaded)
 		show("LoadValue", worth(loaded))
 		if phase == "Packing" then
-			Cargo.showLabels(loaded)
-		end
-		if phase == "Packing" and position.Magnitude > Config.DRIVE_AFTER + 3 then
-			startedAt = os.clock()
-			local occupant = current.seat.Occupant
-			Cargo.depart(if occupant then Players:GetPlayerFromCharacter(occupant.Parent) else nil, loaded)
-			setPhase("Driving")
-			seed = random:NextInteger(1, 1e9)
-		elseif phase == "Driving" then
-			show("Bonus", math.floor(multiplier(os.clock() - startedAt) * 100) / 100)
-			local progress = math.clamp(-position.Z / Levels.list[level].length, 0, 1)
-			show("Progress", math.floor(progress * 100) / 100)
-			-- Every stretch pays for whatever is still aboard.
-			if progress > furthest then
-				banked += (progress - furthest) * worth(loaded) * Config.TRIP_PAY
-				furthest = progress
-				show("Banked", math.floor(banked))
+			cargo.showLabels(loaded)
+			if position.Magnitude > Config.DRIVE_AFTER + 3 then
+				startedAt = os.clock()
+				current.setOff()
+				crew = current.riders()
+				cargo.depart(if current.seat.Occupant then owner else nil, loaded)
+				setPhase("Driving")
+				seed = random:NextInteger(1, 1e9)
 			end
-			if position.Y < -12 then
-				finish(current, true)
-			elseif position.Z < -Levels.list[level].length then
-				finish(current, false)
-			end
-		end
-	end
-end
-
-function Round.start(folder: Folder)
-	remotes = folder
-	Cargo.effect = function(kind, position)
-		(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients(kind, position)
-	end
-	Progress.vanChanged = function(): boolean
-		local current = van
-		if not current then
-			return true -- the first run hasn't been set up yet
-		end
-		local vehicle = Progress.vehicle(Levels.list[level].water == true)
-		if vehicle ~= current.vehicle then
-			-- A different vehicle needs a different load, so start again.
-			if phase == "Driving" then
-				return false
-			end
-			reset()
-			return true
-		end
-		-- Swapping it would drop whatever is already packed.
-		if phase == "Packing" and not current.seat.Occupant and #Cargo.inside(current.contains) == 0 then
-			newVan()
-			return true
-		end
-		return false
-	end
-	Progress.levelBought = function(bought)
-		if phase ~= "Driving" then
-			level = bought
-			reset()
-		end
-	end
-	Progress.listen("RotateCargo", 0.1, Cargo.rotateHeld)
-	Progress.listen("RestartRun", 1, function()
-		reset()
-	end)
-	Progress.listen("PickLevel", 1, function(player, choice)
-		if typeof(choice) ~= "number" or not Levels.list[choice] or phase == "Driving" then
 			return
 		end
-		if not Progress.isUnlocked(player, choice) then
-			Progress.notice(player, "That level is still locked")
-			return
+		local progress = math.clamp(-position.Z / Levels.list[level].length, 0, 1)
+		show("Progress", math.floor(progress * 100) / 100)
+		-- Every stretch pays for whatever is still aboard.
+		if progress > furthest then
+			local times = multiplier(progress)
+			banked += (progress - furthest) * worth(loaded) * Config.TRIP_PAY * times
+			furthest = progress
+			show("Banked", math.floor(banked))
+			show("Multiplier", math.floor(times * 100) / 100)
 		end
-		level = choice
-		reset()
-	end)
-	Players.PlayerRemoving:Connect(Cargo.forget)
+		if position.Y < -12 then
+			finish(current, true)
+		elseif position.Z < -Levels.list[level].length then
+			finish(current, false)
+		end
+	end
 
 	reset()
 
+	-- Each lane has its own loop, so trouble in one can't stop the others.
 	local since = 0
-	RunService.Heartbeat:Connect(function(dt)
+	local connection = RunService.Heartbeat:Connect(function(dt)
 		local current = van
 		if phase == "Driving" and current then
-			Cargo.risks(dt, current.contains)
+			cargo.risks(dt, current.contains)
 		end
 		since += dt
 		if since >= 0.1 then
@@ -280,6 +251,48 @@ function Round.start(folder: Folder)
 			step()
 		end
 	end)
+
+	return {
+		restart = reset,
+		pick = function(choice: number)
+			if phase ~= "Driving" then
+				level = choice
+				reset()
+			end
+		end,
+		refit = function(): boolean
+			local current = van
+			if not current then
+				return true
+			end
+			local vehicle = Progress.vehicle(owner, Levels.list[level].water == true)
+			if vehicle ~= current.vehicle then
+				-- A different vehicle needs a different load, so start again.
+				if phase == "Driving" then
+					return false
+				end
+				reset()
+				return true
+			end
+			-- Swapping it would drop whatever is already packed.
+			if phase == "Packing" and not current.seat.Occupant and #current.riders() == 0 and #cargo.inside(current.contains) == 0 then
+				newVan()
+				return true
+			end
+			return false
+		end,
+		rotate = cargo.rotateHeld,
+		forget = cargo.forget,
+		close = function()
+			run += 1
+			connection:Disconnect()
+			cargo.destroy()
+			if van then
+				van.destroy()
+				van = nil
+			end
+		end,
+	}
 end
 
 return Round

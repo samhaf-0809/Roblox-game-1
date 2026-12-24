@@ -12,11 +12,11 @@ local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Data = require(script.Parent:WaitForChild("Data"))
 
 local Progress = {}
-Progress.vanChanged = nil :: (() -> boolean)? -- says whether the van changed straight away
-Progress.levelBought = nil :: ((level: number) -> ())?
+Progress.joined = nil :: ((Player) -> ())? -- their save has loaded
+Progress.vanChanged = nil :: ((Player) -> boolean)? -- says whether their vehicle changed straight away
+Progress.levelBought = nil :: ((Player, level: number) -> ())?
 
 local remotes: Folder
-local lead: Player? = nil -- everyone shares one vehicle: the one this player chose last
 local lastUse: { [Player]: { [string]: number } } = {}
 
 -- Connects a client request, ignoring a player who fires it too often.
@@ -77,28 +77,22 @@ function Progress.isUnlocked(player: Player, level: number): boolean
 	return level == 1 or (profile ~= nil and level <= profile.level)
 end
 
--- What to drive now. It gets the best upgrades among the players.
-function Progress.vehicle(water: boolean): (Vehicles.Vehicle, Vehicles.Stats, boolean)
-	local best: Upgrades.Levels = {}
-	local gold = false
-	for _, player in Players:GetPlayers() do
-		local profile = Data.get(player)
-		if profile then
-			gold = gold or profile.gold
-			for id, level in profile.upgrades do
-				best[id] = math.max(best[id] or 0, level)
-			end
-		end
-	end
-	local chooser = if lead and Data.get(lead) then lead else Players:GetPlayers()[1]
-	local profile = chooser and Data.get(chooser)
+-- The furthest level this player has opened.
+function Progress.level(player: Player): number
+	local profile = Data.get(player)
+	return if profile then math.min(profile.level, #Levels.list) else 1
+end
+
+-- What this player drives, with their upgrades.
+function Progress.vehicle(player: Player, water: boolean): (Vehicles.Vehicle, Vehicles.Stats, boolean)
+	local profile = Data.get(player)
 	local fallback = if water then "raft" else "bicycle"
 	local vehicle = Vehicles.find(if not profile then fallback elseif water then profile.boat else profile.ride)
 	if not vehicle or (vehicle.water == true) ~= water then
 		vehicle = Vehicles.find(fallback)
 	end
 	assert(vehicle)
-	return vehicle, Vehicles.stats(vehicle, best), gold
+	return vehicle, Vehicles.stats(vehicle, if profile then profile.upgrades else {}), profile ~= nil and profile.gold
 end
 
 export type Run = {
@@ -134,15 +128,27 @@ function Progress.recordRun(player: Player, run: Run): (number, number, number)
 	return extra, profile.safeRuns, before
 end
 
--- Abandoning a drive is as bad for the streak as losing something.
-function Progress.breakStreaks()
-	for _, player in Players:GetPlayers() do
-		local profile = Data.get(player)
-		if profile and profile.safeRuns > 0 then
-			profile.safeRuns = 0
-			Progress.send(player)
-		end
+-- A friend who rode along gets paid the same, but it isn't their own run.
+function Progress.payHelper(player: Player, amount: number)
+	local profile = Data.get(player)
+	if profile then
+		profile.cash += amount
+		Progress.send(player)
 	end
+end
+
+-- Abandoning a drive is as bad for the streak as losing something.
+function Progress.breakStreak(player: Player)
+	local profile = Data.get(player)
+	if profile and profile.safeRuns > 0 then
+		profile.safeRuns = 0
+		Progress.send(player)
+	end
+end
+
+-- Puts on what a player just bought or chose. False if it has to wait.
+local function refit(player: Player): boolean
+	return Progress.vanChanged == nil or Progress.vanChanged(player)
 end
 
 local function chooseVehicle(player: Player, profile: Data.Profile, vehicle: Vehicles.Vehicle)
@@ -151,9 +157,8 @@ local function chooseVehicle(player: Player, profile: Data.Profile, vehicle: Veh
 	else
 		profile.ride = vehicle.id
 	end
-	lead = player
 	Progress.send(player)
-	if Progress.vanChanged and not Progress.vanChanged() then
+	if not refit(player) then
 		Progress.notice(player, `{vehicle.name} is ready for your next run`)
 	end
 end
@@ -208,7 +213,7 @@ local function buyLevel(player: Player, choice: unknown)
 	Progress.send(player)
 	Progress.notice(player, `{nextLevel.name} is open!`)
 	if Progress.levelBought then
-		Progress.levelBought(profile.level)
+		Progress.levelBought(player, profile.level)
 	end
 end
 
@@ -233,7 +238,7 @@ local function buyUpgrade(player: Player, id: unknown)
 	profile.cash -= price
 	profile.upgrades[id] = owned + 1
 	Progress.send(player)
-	if Progress.vanChanged and not Progress.vanChanged() then
+	if not refit(player) then
 		Progress.notice(player, "Bought! It goes on for your next run")
 	end
 end
@@ -252,9 +257,7 @@ function Progress.claimDaily(player: Player, today: number): number?
 	if slot == #Config.DAILY_REWARDS and not profile.gold then
 		profile.gold = true
 		Progress.notice(player, "You unlocked GOLD PAINT!")
-		if Progress.vanChanged then
-			Progress.vanChanged()
-		end
+		refit(player)
 	end
 	Progress.send(player)
 	return reward
@@ -271,14 +274,18 @@ local function addPlayer(player: Player)
 	stats.Parent = player
 	if Data.load(player) then
 		Progress.send(player)
-		if Progress.vanChanged then
-			Progress.vanChanged()
+		if Progress.joined then
+			Progress.joined(player)
 		end
 	end
 end
 
-function Progress.start(folder: Folder)
+-- Comes first, so other systems can listen before anybody joins.
+function Progress.prepare(folder: Folder)
 	remotes = folder
+end
+
+function Progress.start()
 	Data.start()
 	Progress.listen("BuyUpgrade", 0.2, buyUpgrade)
 	Progress.listen("BuyLevel", 0.5, buyLevel)
@@ -294,9 +301,6 @@ function Progress.start(folder: Folder)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastUse[player] = nil
-		if lead == player then
-			lead = nil
-		end
 	end)
 end
 

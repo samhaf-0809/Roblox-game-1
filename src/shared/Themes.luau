@@ -1,0 +1,65 @@
+--!strict
+-- The colours, scenery and light of each kind of level.
+
+export type Theme = {
+	ground: Color3,
+	groundMaterial: Enum.Material,
+	road: Color3,
+	roadMaterial: Enum.Material,
+	edge: Color3,
+	hazard: Color3,
+	props: { string },
+	time: number,
+	ambient: Color3,
+	haze: Color3,
+	density: number,
+	pit: Color3,
+	pitMaterial: Enum.Material,
+	sea: Color3?, -- water lies over everything but the depot
+}
+
+local rgb = Color3.fromRGB
+local Smooth = Enum.Material.SmoothPlastic
+
+return {
+	suburb = {
+		ground = rgb(116, 196, 92), groundMaterial = Enum.Material.Grass, road = rgb(92, 96, 110), roadMaterial = Enum.Material.Asphalt,
+		edge = rgb(240, 240, 244), hazard = rgb(255, 196, 50), props = { "house", "tree", "tree", "bush", "lamp" },
+		time = 14, ambient = rgb(150, 160, 180), haze = rgb(200, 226, 255), density = 0.28, pit = rgb(60, 140, 220), pitMaterial = Enum.Material.Glass,
+	},
+	farm = {
+		ground = rgb(168, 200, 84), groundMaterial = Enum.Material.Grass, road = rgb(168, 124, 82), roadMaterial = Enum.Material.Ground,
+		edge = rgb(150, 100, 60), hazard = rgb(120, 82, 50), props = { "barn", "tree", "hay", "hay", "bush", "windmill" },
+		time = 16.6, ambient = rgb(176, 154, 130), haze = rgb(255, 224, 170), density = 0.32, pit = rgb(60, 140, 220), pitMaterial = Enum.Material.Glass,
+	},
+	snow = {
+		ground = rgb(240, 246, 255), groundMaterial = Enum.Material.Snow, road = rgb(122, 134, 156), roadMaterial = Enum.Material.Slate,
+		edge = rgb(200, 222, 244), hazard = rgb(255, 120, 90), props = { "pine", "pine", "pine", "snowman", "rock", "cabin" },
+		time = 9, ambient = rgb(160, 176, 206), haze = rgb(220, 236, 255), density = 0.38, pit = rgb(120, 200, 240), pitMaterial = Enum.Material.Ice,
+	},
+	canyon = {
+		ground = rgb(222, 146, 88), groundMaterial = Enum.Material.Sand, road = rgb(168, 104, 72), roadMaterial = Enum.Material.Sandstone,
+		edge = rgb(130, 74, 50), hazard = rgb(255, 214, 90), props = { "mesa", "cactus", "cactus", "rock", "rock" },
+		time = 17.3, ambient = rgb(184, 140, 120), haze = rgb(255, 196, 140), density = 0.34, pit = rgb(120, 60, 40), pitMaterial = Enum.Material.Rock,
+	},
+	lava = {
+		ground = rgb(104, 84, 118), groundMaterial = Enum.Material.Basalt, road = rgb(150, 140, 176), roadMaterial = Enum.Material.DiamondPlate,
+		edge = rgb(255, 120, 40), hazard = rgb(190, 90, 255), props = { "spike", "spike", "crystal", "volcano", "tank" },
+		time = 18, ambient = rgb(206, 160, 196), haze = rgb(236, 120, 110), density = 0.34, pit = rgb(255, 96, 20), pitMaterial = Enum.Material.Neon,
+	},
+	harbour = {
+		ground = rgb(36, 150, 200), groundMaterial = Smooth, road = rgb(60, 184, 222), roadMaterial = Smooth, sea = rgb(120, 224, 246),
+		edge = rgb(255, 92, 70), hazard = rgb(206, 148, 90), props = { "island", "sailboat", "searock", "lighthouse", "buoy", "buoy" },
+		time = 14.5, ambient = rgb(160, 176, 190), haze = rgb(206, 240, 255), density = 0.26, pit = rgb(20, 90, 150), pitMaterial = Smooth,
+	},
+	shark = {
+		ground = rgb(22, 92, 168), groundMaterial = Smooth, road = rgb(34, 118, 196), roadMaterial = Smooth, sea = rgb(80, 176, 236),
+		edge = rgb(255, 204, 50), hazard = rgb(120, 130, 150), props = { "shark", "shark", "searock", "wreck", "island", "buoy" },
+		time = 17, ambient = rgb(160, 150, 170), haze = rgb(255, 206, 170), density = 0.32, pit = rgb(20, 60, 120), pitMaterial = Smooth,
+	},
+	storm = {
+		ground = rgb(36, 54, 98), groundMaterial = Smooth, road = rgb(48, 74, 126), roadMaterial = Smooth, sea = rgb(92, 126, 184),
+		edge = rgb(190, 90, 255), hazard = rgb(150, 110, 80), props = { "searock", "searock", "wreck", "iceberg", "shark", "lighthouse" },
+		time = 6.4, ambient = rgb(120, 124, 160), haze = rgb(120, 130, 170), density = 0.46, pit = rgb(20, 30, 60), pitMaterial = Smooth,
+	},
+} :: { [string]: Theme }

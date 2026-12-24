@@ -15,7 +15,8 @@ export type Result = {
 	crashed: boolean,
 	items: { { name: string, value: number, rare: string?, fate: string } },
 	value: number,
-	bonus: number,
+	times: number, -- what the distance multiplied the cargo by
+	speedy: number, -- for arriving early
 	trip: number, -- earned along the way
 	best: number, -- the best run before this one
 	pay: number,
@@ -24,6 +25,7 @@ export type Result = {
 	reward: number, -- 0 if the order wasn't met
 	extra: number, -- streak bonus
 	streak: number,
+	helped: string?, -- whose run it was, if you rode along
 }
 
 local C = Kit.color
@@ -59,7 +61,8 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	content:ClearAllChildren()
 	local total = result.pay + result.reward + result.extra
 	local title = panel:FindFirstChild("Title", true) :: TextLabel
-	title.Text = if result.crashed then "LOAD LOST!" elseif result.best > 0 and total > result.best then "NEW BEST!" elseif result.stars == 3 then "PERFECT RUN!" elseif result.stars > 0 then "DELIVERED!" else "NOT ENOUGH..."
+	local best = result.helped == nil and result.best > 0 and total > result.best
+	title.Text = if result.crashed then "LOAD LOST!" elseif best then "NEW BEST!" elseif result.stars == 3 then "PERFECT RUN!" elseif result.stars > 0 then "DELIVERED!" else "NOT ENOUGH..."
 
 	-- Left: what happened to each item.
 	local list = Kit.make("ScrollingFrame", {
@@ -85,10 +88,10 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s on the way  +  $%s cargo x %.2f speed", Kit.number(result.trip), Kit.number(result.value), result.bonus), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 122))
+	Kit.text(content, string.format("$%s on the way + $%s cargo x%.1f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 122))
 	local met = result.reward > 0
 	Kit.text(content, if met then `✓ {result.order}  +${Kit.number(result.reward)}` else `× {result.order}`, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 148), if met then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(190, 192, 206))
-	local streak = if result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
+	local streak = if result.helped then `Same pay as {result.helped}. Thanks for helping!` elseif result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
 	Kit.text(content, streak, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 173), if result.streak > 0 then C.orange else Color3.fromRGB(190, 192, 206))
 	local targets = Levels.list[result.level].stars
 	local goal = if result.stars < 3 then `Next star at ${Kit.number(targets[result.stars + 1])}` else "All three stars!"
@@ -109,10 +112,16 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		goal = if canRide then `You can afford the {vehicle.name}!` else `${Kit.number(vehicle.price - profile.cash)} to go for the {vehicle.name}`
 	end
 	Kit.text(content, goal, 23, UDim2.fromOffset(400, 30), UDim2.fromOffset(362, 202), C.yellow)
-	Kit.button(content, "GO AGAIN", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(364, 240), C.green, actions.again)
-	Kit.button(content, "GARAGE", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(570, 240), C.purple, function()
-		actions.open("Garage")
-	end)
+	if result.helped then
+		-- It's a friend's run, so there is nothing to restart or spend here.
+		affordable, canRide = false, false
+		Kit.button(content, "NICE!", 28, UDim2.fromOffset(398, 52), UDim2.fromOffset(364, 240), C.green, Results.hide)
+	else
+		Kit.button(content, "GO AGAIN", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(364, 240), C.green, actions.again)
+		Kit.button(content, "GARAGE", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(570, 240), C.purple, function()
+			actions.open("Garage")
+		end)
+	end
 	if canRide and vehicle then
 		Kit.pulse(Kit.button(content, `GET THE {string.upper(vehicle.name)}`, 24, UDim2.fromOffset(398, 48), UDim2.fromOffset(364, 304), C.orange, function()
 			actions.open("Vehicles")
@@ -122,7 +131,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 			actions.buyLevel(nextIndex)
 		end)
 		Kit.pulse(open, true)
-	elseif profile then
+	elseif profile and not result.helped then
 		-- Otherwise offer the cheapest upgrade there is money for.
 		local cheapest, cost = nil :: Upgrades.Def?, profile.cash
 		for _, def in Upgrades.list do

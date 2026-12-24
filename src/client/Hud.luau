@@ -10,6 +10,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
+local Lane = require(script.Parent:WaitForChild("Lane"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 
 local C = Kit.color
@@ -29,13 +30,15 @@ local chips: { { frame: Frame, value: TextLabel } } = {}
 local vanIcon: GuiObject
 local vanShown = ""
 local fill: Frame
-local bonus: TextLabel
+local times: TextLabel
+local helping: TextLabel
 local orders: { TextLabel } = {}
 local streak: TextLabel
 local driveLoad: TextLabel
 local speed: TextLabel
 local tools: Frame
 local rotate: TextButton
+local startOver: TextButton
 local toast: TextLabel
 local shownCash: number? = nil
 local toastId = 0
@@ -97,11 +100,11 @@ function Hud.setSpeed(value: number)
 end
 
 local function refresh()
-	local phase = workspace:GetAttribute("Phase")
-	local index = workspace:GetAttribute("Level") or 1
+	local phase = Lane.get("Phase")
+	local index = Lane.get("Level") or 1
 	local level = Levels.list[index]
-	local count, value = workspace:GetAttribute("LoadCount") or 0, workspace:GetAttribute("LoadValue") or 0
-	local ride = Vehicles.find(workspace:GetAttribute("Vehicle"))
+	local count, value = Lane.get("LoadCount") or 0, Lane.get("LoadValue") or 0
+	local ride = Vehicles.find(Lane.get("Vehicle"))
 	if ride and ride.id ~= vanShown then
 		vanShown = ride.id
 		local track = vanIcon.Parent
@@ -110,9 +113,11 @@ local function refresh()
 	end
 	packing.Visible = phase == "Packing"
 	driving.Visible = phase == "Driving"
-	tools.Visible = phase ~= "Results"
+	tools.Visible = phase == "Packing" or phase == "Driving"
+	startOver.Visible = Lane.isMine()
+	helping.Text = if phase and not Lane.isMine() then `Helping {Lane.get("OwnerName")}` else ""
 	rotate.Visible = phase == "Packing"
-	earned.Text = `+${Kit.number(workspace:GetAttribute("Banked") or 0)}`
+	earned.Text = `+${Kit.number(Lane.get("Banked") or 0)}`
 	load.Text = if count == 0 then "Drag things aboard, then hop in and drive!" else `Loaded: {count} {if count == 1 then "item" else "items"} worth ${Kit.number(value)}`
 	-- A chip lights up once the load is worth enough for that many stars.
 	for index, chip in chips do
@@ -120,11 +125,11 @@ local function refresh()
 		chip.frame.BackgroundColor3 = if value >= level.stars[index] then C.green else C.grey
 	end
 	for _, label in orders do
-		label.Text = `📋 {workspace:GetAttribute("Order") or ""}  +${Kit.number(workspace:GetAttribute("OrderReward") or 0)}`
+		label.Text = `📋 {Lane.get("Order") or ""}  +${Kit.number(Lane.get("OrderReward") or 0)}`
 	end
 	driveLoad.Text = `{count} {if count == 1 then "item" else "items"}  ${Kit.number(value)}`
-	bonus.Text = string.format("x%.2f", workspace:GetAttribute("Bonus") or 1)
-	local progress = workspace:GetAttribute("Progress") or 0
+	times.Text = string.format("x%.1f pay", Lane.get("Multiplier") or 1)
+	local progress = Lane.get("Progress") or 0
 	TweenService:Create(fill, TweenInfo.new(0.15), { Size = UDim2.fromScale(progress, 1) }):Play()
 	TweenService:Create(vanIcon, TweenInfo.new(0.15), { Position = UDim2.fromScale(progress, 0.42) }):Play()
 end
@@ -184,7 +189,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	Kit.icon(driving, "box", 44, UDim2.fromOffset(58, 136), "📦")
 	driveLoad = Kit.text(driving, "", 26, UDim2.fromOffset(186, 40), UDim2.fromOffset(86, 116), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 	Kit.icon(driving, "bolt", 44, UDim2.fromOffset(312, 136), "⚡")
-	bonus = Kit.text(driving, "", 26, UDim2.fromOffset(150, 40), UDim2.fromOffset(338, 116), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
+	times = Kit.text(driving, "", 26, UDim2.fromOffset(150, 40), UDim2.fromOffset(338, 116), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
 	earned = Kit.text(driving, "+$0", 50, UDim2.new(1, 0, 0, 54), UDim2.fromOffset(0, 58), MONEY)
 
 	orders[2] = Kit.text(driving, "", 18, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 158), C.white)
@@ -194,12 +199,14 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	Kit.make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14) }, tools)
 	Kit.fit(gui, tools, 1000, 600)
 	rotate = Kit.button(tools, "Rotate (R)", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.purple, actions.rotate)
-	Kit.button(tools, "Start over", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.red, actions.restart)
+	startOver = Kit.button(tools, "Start over", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.red, actions.restart)
 
 	local dial = Kit.box(gui, UDim2.fromOffset(150, 96), UDim2.new(1, -18, 1, -190), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1) })
 	Kit.fit(gui, dial, 1000, 600)
 	speed = Kit.text(dial, "0", 66, UDim2.new(1, 0, 0, 66), UDim2.new(), C.white)
 	Kit.text(dial, "SPEED", 22, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 64), C.yellow)
+
+	helping = Kit.text(gui, "", 26, UDim2.fromOffset(420, 34), UDim2.new(0.5, 0, 1, -84), C.yellow, { AnchorPoint = Vector2.new(0.5, 1) })
 
 	toast = Kit.text(gui, "", 22, UDim2.fromOffset(0, 46), UDim2.new(0.5, 0, 1, -140), C.white, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -215,10 +222,11 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, toast)
 
 	local function showDial()
-		side.Visible = workspace:GetAttribute("Phase") == "Packing"
-		dial.Visible = workspace:GetAttribute("Phase") == "Driving"
+		local phase = Lane.get("Phase")
+		side.Visible = phase ~= "Driving" and phase ~= "Results"
+		dial.Visible = phase == "Driving"
 	end
-	workspace.AttributeChanged:Connect(function()
+	Lane.changed:Connect(function()
 		refresh()
 		showDial()
 	end)

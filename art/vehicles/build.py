@@ -1,11 +1,14 @@
 """Builds the Pack the Van vehicles, renders them and exports one .glb each.
 
 blender -b --factory-startup -P build.py -- <absolute out folder> [samples] [vehicle ...]
+samples 0 only exports. game_<name>.glb is the one the game uses: its body is cut
+into slices, so the bed can grow longer and its walls taller (see SLICE), and
+game_meta.json says where every piece goes.
 
 1 unit is 1 stud, the ground is z = 0 and the front is +Y (which lands on -Z in
 Roblox). Every carry area is open at the top so cargo can be dropped in.
 """
-import bpy, bmesh, math, os, sys
+import bpy, bmesh, json, math, os, sys
 from mathutils import Vector, Matrix
 
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -170,6 +173,24 @@ def wheel(name, x, y, r, width, hub, spokes=5, hub_r=0.6, tilt=0):
     ball((x + out * (width / 2 + 0.04), y, r), r * 0.17, INK, (0.7, 1, 1))
     GROUP = "Body"
 
+def open_cab(shell, inside, width, lean, windows, screen):
+    """Hollows a cab and cuts its windows out, so you can see who is driving."""
+    cut(shell, side(inside, width - 1.1, INK, 0, 0, lean))
+    if windows:
+        cut(shell, side(windows, width + 4, INK, 0))
+    y1, z1, y2, z2, w = screen
+    cut(shell, pane(y1, z1, y2, z2, w - 0.3, INK, 2.2, 0, 0))
+
+def side_glass(points, width, lean=None):
+    """The two side windows as thin sheets, with nothing between them."""
+    ob = side(points, width, GLASS, 0, 0, lean)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if abs(f.normal.x) < 0.5], context="FACES")
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
 def arches(ob, spots, r, width):
     for y, z in spots:
         cut(ob, disc((0, y, z), r, width, INK, 0))
@@ -229,43 +250,50 @@ def bicycle():
     rod((0, 2.5, 4.6), (0, 3.3, 4.5), 0.08, STEEL)
     ball((0, 3.05, 4.0), 0.24, LAMP)
     # Trailer: a crate on two borrowed wheels, tied on with a bent bar.
-    rod((0, back - 0.1, 2.9), (0, -4.0, 2.7), 0.1, STEEL)
+    rod((0, back - 0.1, 2.9), (0, -4.0, 2.75), 0.1, STEEL)
     rod((0, -0.5, 3.6), (0, back - 0.1, 2.9), 0.1, STEEL)
-    rod((0, -4.0, 2.7), (0, -4.7, 1.65), 0.1, STEEL)
+    rod((0, -4.0, 2.75), (0, -5.2, 2.7), 0.1, STEEL)
     for i in range(5):
-        box((0.86, 4.9, 0.16), (-1.84 + i * 0.92, -7.0, 1.72), WOOD if i % 2 else WOOD2, 0.04)
-    for i, z in enumerate((2.15, 2.8, 3.45)):
+        box((1.04, 8.4, 0.16), (-2.16 + i * 1.08, -8.8, 2.82), WOOD if i % 2 else WOOD2, 0.04)
+    for i, z in enumerate((3.25, 3.9, 4.55)):
         for s in (-1, 1):
-            box((0.16, 5.0, 0.52), (s * 2.3, -7.0, z), WOOD if (i + s) % 2 else WOOD2, 0.04, (1.6 * s * (i - 1), 0, 0))
-        for y in (-9.45, -4.55):
-            box((4.5, 0.16, 0.52), (0, y, z), WOOD2 if i % 2 else WOOD, 0.04, (0, 2.2 * (i - 1), 0))
-    for x in (-2.12, 2.12):
-        for y in (-9.27, -4.73):
-            box((0.3, 0.3, 2.25), (x, y, 2.75), WOOD2, 0.05)
-    box((1.3, 0.1, 0.5), (0.5, -9.56, 2.8), TAPE, 0.03, (0, 20, 0))
-    ball((-1.6, -9.6, 2.15), 0.2, TAIL, (1, 0.5, 1))
-    rod((-2.6, -7, 1.1), (2.6, -7, 1.1), 0.1, STEEL)
-    wheel("WheelTrailerL", -2.75, -7, 1.1, 0.4, AMBER, 5, 0.5)
-    wheel("WheelTrailerR", 2.75, -7, 1.1, 0.4, CHROME, 5, 0.6)
+            box((0.16, 8.5, 0.52), (s * 2.72, -8.8, z), WOOD if (i + s) % 2 else WOOD2, 0.04, (0.7 * s * (i - 1), 0, 0))
+        for y in (-13.0, -4.6):
+            box((5.34, 0.16, 0.52), (0, y, z), WOOD2 if i % 2 else WOOD, 0.04, (0, 1.6 * (i - 1), 0))
+    for x in (-2.54, 2.54):
+        for y in (-12.82, -4.78):
+            box((0.3, 0.3, 2.25), (x, y, 3.85), WOOD2, 0.05)
+    box((1.3, 0.1, 0.5), (0.5, -13.11, 3.9), TAPE, 0.03, (0, 20, 0))
+    ball((-1.6, -13.05, 2.78), 0.2, TAIL, (1, 0.5, 1))
+    rod((-3.1, -8.9, 1.4), (3.1, -8.9, 1.4), 0.12, STEEL)
+    for x in (-2.2, 2.2):
+        box((0.25, 0.7, 1.4), (x, -8.9, 2.1), STEEL, 0.05)
+    wheel("WheelTrailerL", -3.1, -8.9, 1.4, 0.45, AMBER, 5, 0.5)
+    wheel("WheelTrailerR", 3.1, -8.9, 1.4, 0.45, CHROME, 5, 0.6)
     # A flag, because nobody can see this thing coming.
-    rod((2.1, -9.2, 3.6), (2.1, -9.5, 7.4), 0.05, CREAM, 8)
-    side([(-9.5, 7.4), (-9.44, 6.5), (-10.9, 6.75)], 0.06, mat("Flag", "FF8A33"), 0, 2.1)
+    rod((2.5, -12.8, 4.85), (2.5, -13.05, 8.2), 0.05, CREAM, 8)
+    side([(-13.05, 8.2), (-12.98, 7.3), (-14.4, 7.55)], 0.06, mat("Flag", "FF8A33"), 0, 2.5)
 
 def saloon():
     paint = mat("SaloonSand", "D9BE7C", 0.5, 0, 0, 0.3)
     door = mat("SaloonDoor", "6FA8C9", 0.5, 0, 0, 0.3)
-    W = 7.6
-    low = side([(-8.7, 1.5), (-9.0, 2.5), (-8.8, 4.15), (-4.5, 4.35), (3.6, 4.35), (8.2, 3.95), (8.8, 3.2), (8.7, 1.5)], W, paint, 0.28)
-    spots = ((-5.6, 1.55), (5.6, 1.55))
+    W = 8.2
+    low = side([(-11.5, 1.5), (-11.8, 2.5), (-11.6, 4.35), (-4.5, 4.35), (3.6, 4.35), (8.2, 3.95), (8.8, 3.2), (8.7, 1.5)], W, paint, 0.28)
+    spots = ((-8.3, 1.55), (5.6, 1.55))
     arches(low, spots, 1.95, W + 1)
-    cut(low, box((W - 1.3, 3.5, 3.4), (0, -6.75, 4.1), INK, 0))
-    box((W - 1.5, 15.5, 1.4), (0, 0, 2.1), INK, 0.1)
-    box((W - 1.4, 3.4, 0.14), (0, -6.75, 2.75), WOOD2, 0.03)
+    cut(low, box((W - 1.3, 6.1, 3.4), (0, -8.1, 4.4), INK, 0))
+    cut(low, box((W - 1.3, 7.0, 3.4), (0, -0.8, 4.2), INK, 0))
+    box((W - 1.5, 18.6, 1.0), (0, -1.6, 1.9), INK, 0.1)
+    box((W - 1.2, 6.2, 0.35), (0, -8.1, 2.875), WOOD2, 0.03)
     lean = (4.2, 7.0, 0.82)
-    side([(-4.9, 4.2), (-3.5, 6.9), (1.1, 7.0), (3.7, 4.2)], W - 0.5, paint, 0.25, 0, lean)
+    cab = side([(-4.9, 4.2), (-3.5, 6.9), (1.1, 7.0), (3.7, 4.2)], W - 0.5, paint, 0.25, 0, lean)
+    open_cab(cab, [(-4.4, 4.1), (-3.2, 6.55), (0.9, 6.65), (3.2, 4.1)], W - 0.5, lean, None, (3.38, 4.75, 1.38, 6.6, W - 1.9))
+    for w in ([(-3.9, 4.65), (-3.0, 6.35), (-1.35, 6.4), (-1.35, 4.65)], [(-0.75, 4.65), (-0.75, 6.4), (0.9, 6.45), (2.6, 4.65)]):
+        cut(cab, side(w, W + 4, INK, 0))
+    cut(cab, pane(-4.65, 4.85, -3.68, 6.45, W - 2.2, INK, 1.4, 0, 0))
     # Windows sit just proud of the body.
-    side([(-4.0, 4.55), (-3.05, 6.45), (-1.25, 6.5), (-1.25, 4.55)], W - 0.42, GLASS, 0.05, 0, lean)
-    side([(-0.85, 4.55), (-0.85, 6.5), (0.95, 6.55), (2.75, 4.55)], W - 0.42, GLASS, 0.05, 0, lean)
+    side_glass([(-4.0, 4.55), (-3.05, 6.45), (-1.25, 6.5), (-1.25, 4.55)], W - 0.46, lean)
+    side_glass([(-0.85, 4.55), (-0.85, 6.5), (0.95, 6.55), (2.75, 4.55)], W - 0.46, lean)
     pane(3.38, 4.55, 1.38, 6.7, W - 1.9)
     pane(-4.65, 4.7, -3.68, 6.55, W - 1.9)
     # Odd door on one side only, and rust creeping up from the sills.
@@ -275,7 +303,7 @@ def saloon():
         box((0.12, 0.75, 0.2), (s * (W / 2 + 0.14), -0.3, 3.6), CHROME, 0.04)
         box((0.14, 6.6, 0.4), (s * (W / 2), 0, 1.7), RUST, 0.05)
         box((0.7, 0.35, 0.55), (s * (W / 2 + 0.15), 3.1, 4.8), INK, 0.1)
-    box((0.1, 1.3, 0.8), (W / 2 + 0.02, -8.0, 3.2), RUST, 0.04, (24, 0, 0))
+    box((0.1, 1.3, 0.8), (W / 2 + 0.02, -10.95, 2.75), RUST, 0.04, (24, 0, 0))
     box((0.1, 1.0, 0.7), (-W / 2 - 0.02, 7.5, 2.9), RUST, 0.04, (-18, 0, 0))
     # Face: one lamp shines, the other is taped over.
     box((3.6, 0.2, 0.9), (0, 8.75, 2.95), INK, 0.08)
@@ -287,24 +315,30 @@ def saloon():
     box((1.3, 0.08, 0.24), (2.75, 9.08, 2.98), TAPE, 0.02, (0, 42, 0))
     box((1.3, 0.08, 0.24), (2.75, 9.1, 2.98), TAPE, 0.02, (0, -42, 0))
     box((W + 0.3, 0.55, 0.55), (0, 8.95, 1.75), CHROME, 0.16, (0, 3.5, 0))
-    box((W + 0.3, 0.55, 0.55), (0, -9.05, 1.8), CHROME, 0.16)
-    box((1.9, 0.1, 0.65), (0.2, -9.36, 1.85), CREAM, 0.04, (0, -9, 0))
+    box((W + 0.3, 0.55, 0.55), (0, -11.85, 1.8), CHROME, 0.16)
+    box((1.9, 0.1, 0.65), (0.2, -12.16, 1.85), CREAM, 0.04, (0, -9, 0))
     for s in (-1, 1):
-        box((1.1, 0.25, 0.75), (s * 3.0, -8.92, 3.3), TAIL, 0.08)
-    rod((-2.2, -8.2, 1.1), (-2.2, -9.7, 0.85), 0.2, RUST, 16, 0.03)
+        box((1.1, 0.25, 0.75), (s * 3.2, -11.72, 3.1), TAIL, 0.08)
+    rod((-2.2, -11.0, 1.1), (-2.2, -12.4, 0.85), 0.2, RUST, 16, 0.03)
     # The boot no longer shuts.
-    box((W - 1.2, 4.1, 0.3), (0, -5.75, 6.1), paint, 0.12, (-62, 0, 0))
-    rod((2.6, -4.7, 4.3), (2.6, -5.6, 5.7), 0.07, STEEL, 8)
-    # Roof rack.
+    global GROUP
+    GROUP = "Fix"
+    box((W - 1.2, 3.0, 0.28), (0, -5.55, 5.75), paint, 0.12, (-72, 0, 0))
+    rod((2.9, -5.0, 4.3), (2.9, -5.6, 5.4), 0.07, STEEL, 8)
+    GROUP = "Body"
+    # Roof rack, with rails to keep things on it.
     for s in (-1, 1):
-        rod((s * 2.75, -3.4, 7.55), (s * 2.75, 1.2, 7.65), 0.13, STEEL)
-        for y in (-3.0, -1.1, 0.8):
-            rod((s * 2.65, y, 6.85), (s * 2.75, y, 7.6), 0.1, STEEL)
-    for i in range(5):
-        y = -3.2 + i * 1.05
-        rod((-2.75, y, 7.58 + 0.02 * i), (2.75, y, 7.58 + 0.02 * i), 0.1, STEEL)
-    for i, (n, x, y) in enumerate((("WheelFL", -1, 5.6), ("WheelFR", 1, 5.6), ("WheelBL", -1, -5.6), ("WheelBR", 1, -5.6))):
-        wheel(n, x * (W / 2 - 0.35), y, 1.55, 1.05, INK if i == 1 else CHROME, 5, 0.58)
+        for z in (7.55, 8.35):
+            rod((s * 3.4, -4.0, z), (s * 3.4, 1.7, z), 0.13, STEEL)
+        for y in (-3.6, -1.15, 1.3):
+            rod((s * 2.8, y, 6.85), (s * 3.3, y, 7.5), 0.1, STEEL)
+            rod((s * 3.4, y, 7.55), (s * 3.4, y, 8.35), 0.1, STEEL)
+    for y in (-4.0, 1.7):
+        rod((-3.4, y, 8.35), (3.4, y, 8.35), 0.13, STEEL)
+    for i in range(6):
+        rod((-3.4, -4.0 + i * 1.14, 7.55), (3.4, -4.0 + i * 1.14, 7.55), 0.1, STEEL)
+    for i, (n, x, y) in enumerate((("WheelFL", -1, 5.6), ("WheelFR", 1, 5.6), ("WheelBL", -1, -8.3), ("WheelBR", 1, -8.3))):
+        wheel(n, x * (W / 2 - 0.1), y, 1.55, 1.05, INK if i == 1 else CHROME, 5, 0.58)
 
 def pickup():
     paint = mat("PickupOrange", "FF7A30", 0.35, 0, 0, 0.6)
@@ -312,14 +346,17 @@ def pickup():
     W = 8.8
     low = side([(-10.4, 2.1), (-10.5, 5.1), (3.6, 5.1), (8.6, 4.9), (9.6, 4.3), (9.8, 2.1)], W, paint, 0.3)
     spots = ((-6.3, 2.0), (6.3, 2.0))
-    arches(low, spots, 2.55, W + 1)
+    arches(low, spots, 2.4, W + 1)
     cut(low, box((W - 1.1, 10.6, 4), (0, -4.7, 5.35), INK, 0))
     box((W - 1.6, 18.6, 1.3), (0, -0.2, 2.6), INK, 0.1)
     for i in range(6):
-        box((1.18, 10.4, 0.14), (-3.1 + i * 1.24, -4.7, 3.4), WOOD if i % 2 else WOOD2, 0.03)
+        box((1.18, 10.4, 0.2), (-3.1 + i * 1.24, -4.7, 3.45), WOOD if i % 2 else WOOD2, 0.03)
     lean = (5.0, 8.3, 0.88)
-    side([(0.75, 4.95), (0.85, 8.2), (3.4, 8.3), (5.9, 4.95)], W - 0.4, paint, 0.3, 0, lean)
-    side([(1.4, 5.35), (1.45, 7.6), (3.2, 7.65), (4.9, 5.35)], W - 0.3, GLASS, 0.05, 0, lean)
+    cab = side([(0.75, 4.95), (0.85, 8.2), (3.4, 8.3), (5.9, 4.95)], W - 0.4, paint, 0.3, 0, lean)
+    cut(low, box((W - 1.4, 3.9, 4), (0, 3.2, 5.6), INK, 0))
+    open_cab(cab, [(1.25, 4.8), (1.3, 7.8), (3.2, 7.85), (5.3, 4.8)], W - 0.4, lean, [(1.55, 5.45), (1.6, 7.5), (3.15, 7.55), (4.7, 5.45)], (5.55, 5.6, 3.68, 7.85, W - 2.1))
+    cut(cab, box((5.1, 1.6, 1.6), (0, 0.9, 6.6), INK, 0))
+    side_glass([(1.4, 5.35), (1.45, 7.6), (3.2, 7.65), (4.9, 5.35)], W - 0.36, lean)
     pane(5.55, 5.4, 3.68, 7.95, W - 2.1)
     box((5.4, 0.12, 1.9), (0, 0.74, 6.6), GLASS, 0.05)
     box((W - 0.9, 2.5, 0.25), (0, 2.1, 8.4), CREAM, 0.1)
@@ -328,8 +365,8 @@ def pickup():
     # Chunky arch lips, stripe, side steps.
     for s in (-1, 1):
         for y, z in spots:
-            lip = rod((s * (W / 2 - 0.2), y, z), (s * (W / 2 + 0.35), y, z), 2.85, INK, 36, 0.1)
-            cut(lip, disc((0, y, z), 2.45, W + 4, INK, 0))
+            lip = rod((s * (W / 2 - 0.2), y, z), (s * (W / 2 + 0.35), y, z), 2.65, INK, 36, 0.1)
+            cut(lip, disc((0, y, z), 2.35, W + 4, INK, 0))
             cut(lip, box((W + 4, 8, 3), (0, y, z - 1.62), INK, 0))
         box((0.1, 6.0, 0.4), (s * (W / 2 + 0.02), -0.0, 3.9), CREAM, 0.03)
         box((0.8, 6.4, 0.3), (s * (W / 2 + 0.2), 0, 1.75), STEEL, 0.08)
@@ -337,16 +374,16 @@ def pickup():
         box((1.0, 0.45, 1.0), (s * (W / 2 + 0.35), 5.0, 5.9), INK, 0.14)
         box((0.5, 10.6, 0.22), (s * (W / 2 - 0.28), -5.0, 5.16), INK, 0.06)
         box((1.5, 0.3, 1.1), (s * 3.2, 9.72, 3.85), LAMP, 0.14)
-        box((0.8, 0.25, 1.3), (s * 3.75, -10.5, 4.1), TAIL, 0.1)
+        box((0.8, 0.25, 1.3), (s * 3.75, -10.5, 3.9), TAIL, 0.1)
     box((4.4, 0.25, 1.1), (0, 9.72, 3.85), INK, 0.1)
     for i in range(3):
         box((4.2, 0.14, 0.12), (0, 9.86, 3.5 + i * 0.34), CHROME, 0.03)
     box((W + 0.5, 0.9, 0.9), (0, 9.95, 2.35), STEEL, 0.24)
     box((W + 0.3, 0.8, 0.7), (0, -10.7, 2.4), STEEL, 0.2)
-    box((5.6, 0.16, 1.2), (0, -10.5, 4.15), dark, 0.06)
+    box((5.6, 0.16, 1.0), (0, -10.5, 4.1), dark, 0.06)
     box((2.2, 0.1, 0.7), (0, -10.62, 3.95), CREAM, 0.04)
     for n, x, y in (("WheelFL", -1, 6.3), ("WheelFR", 1, 6.3), ("WheelBL", -1, -6.3), ("WheelBR", 1, -6.3)):
-        wheel(n, x * (W / 2 - 0.1), y, 2.05, 1.5, CREAM, 6, 0.52)
+        wheel(n, x * (W / 2 + 0.2), y, 2.05, 1.5, CREAM, 6, 0.52)
 
 def van():
     paint = mat("VanBlue", "3F9BFF", 0.35, 0, 0, 0.6)
@@ -358,21 +395,21 @@ def van():
     cut(low, box((W - 1.1, 13.2, 8), (0, -4.55, 7.2), INK, 0))
     box((W - 1.5, 20.4, 1.3), (0, -0.4, 2.45), INK, 0.1)
     for i in range(7):
-        box((1.14, 13.0, 0.14), (-3.6 + i * 1.2, -4.55, 3.25), WOOD if i % 2 else WOOD2, 0.03)
+        box((1.14, 13.0, 0.24), (-3.6 + i * 1.2, -4.55, 3.33), WOOD if i % 2 else WOOD2, 0.03)
     # Front cab glass.
-    side([(2.7, 5.9), (2.7, 8.4), (3.3, 8.4), (5.9, 5.9)], W + 0.08, GLASS, 0.05)
+    open_cab(low, [(2.55, 3.6), (2.55, 8.75), (3.3, 8.75), (6.3, 5.6), (6.3, 3.6)], W, None, [(2.95, 6.0), (2.95, 8.3), (3.25, 8.3), (5.7, 6.0)], (6.62, 6.3, 3.72, 8.8, W - 1.5))
+    side_glass([(2.8, 5.9), (2.8, 8.4), (3.3, 8.4), (5.9, 5.9)], W + 0.05)
     pane(6.62, 6.12, 3.72, 8.95, W - 1.5, None, 0.12, 0.04)
     # Cream swoosh and rim.
     for s in (-1, 1):
-        side([(-11.3, 5.0), (-11.3, 6.6), (1.0, 5.4), (6.5, 4.6), (6.5, 4.1), (0.5, 4.6)], 0.12, CREAM, 0.03, s * (W / 2 + 0.02))
+        side([(-11.3, 5.0), (-11.3, 5.95), (1.0, 5.4), (6.5, 4.6), (6.5, 4.1), (0.5, 4.6)], 0.12, CREAM, 0.03, s * (W / 2 + 0.02))
         box((0.75, 13.6, 0.35), (s * (W / 2 - 0.28), -4.7, 9.25), INK, 0.1)
         box((0.1, 0.12, 4.6), (s * (W / 2 + 0.02), 2.2, 6.0), INK, 0.02)
         box((0.16, 1.0, 0.26), (s * (W / 2 + 0.06), 3.0, 5.1), CHROME, 0.05)
-        box((0.14, 9.6, 0.2), (s * (W / 2 + 0.04), -4.9, 8.0), INK, 0.04)
         box((1.0, 0.5, 1.3), (s * (W / 2 + 0.4), 6.3, 6.6), INK, 0.16)
         side([(8.8, 3.9), (9.2, 4.9), (10.4, 4.6), (10.75, 3.9)], 1.9, LAMP, 0.12, s * 3.75)
-        box((0.7, 0.25, 2.2), (s * 4.25, -11.65, 5.2), TAIL, 0.1)
-        for z in (3.6, 7.6):
+        box((0.7, 0.25, 2.2), (s * 4.25, -11.65, 4.85), TAIL, 0.1)
+        for z in (3.4, 5.5):
             box((0.3, 0.3, 0.8), (s * 4.55, -11.75, z), STEEL, 0.06)
         box((0.7, 8.6, 0.35), (s * (W / 2 + 0.05), 0, 1.75), INK, 0.1)
     box((W - 0.4, 0.75, 0.35), (0, -11.35, 9.25), INK, 0.1)
@@ -387,7 +424,7 @@ def van():
     box((2.2, 0.1, 0.7), (0, 11.12, 2.4), CREAM, 0.04)
     box((2.2, 0.1, 0.7), (0, -12.24, 2.4), CREAM, 0.04)
     for n, x, y in (("WheelFL", -1, 7.2), ("WheelFR", 1, 7.2), ("WheelBL", -1, -7.2), ("WheelBR", 1, -7.2)):
-        wheel(n, x * (W / 2 - 0.35), y, 1.95, 1.4, CHROME, 6, 0.55)
+        wheel(n, x * (W / 2 + 0.15), y, 1.95, 1.4, CHROME, 6, 0.55)
 
 def truck():
     paint = mat("TruckRed", "EE4540", 0.32, 0, 0, 0.7)
@@ -399,9 +436,10 @@ def truck():
     # Bonneted cab.
     bonnet = side([(8.6, 2.4), (8.6, 7.0), (14.0, 6.6), (14.8, 5.8), (14.9, 2.4)], W - 3.4, paint, 0.4)
     cab = side([(3.3, 2.6), (3.3, 11.2), (7.4, 11.3), (8.9, 7.0), (9.0, 2.6)], W - 0.8, paint, 0.4, 0, (7.0, 11.3, 0.92))
+    open_cab(cab, [(3.8, 5.1), (3.8, 10.8), (7.1, 10.85), (8.45, 7.0), (8.45, 5.1)], W - 0.8, (7.0, 11.3, 0.92), [(4.45, 7.35), (4.45, 10.15), (7.0, 10.2), (8.0, 7.35)], (8.78, 7.55, 7.55, 10.7, W - 2.3))
     for ob in (bonnet, cab):
         cut(ob, disc((0, 11.3, 2.3), 2.7, W + 4, INK, 0))
-    side([(4.3, 7.2), (4.3, 10.3), (7.1, 10.35), (8.2, 7.2)], W - 0.7, GLASS, 0.05, 0, (7.0, 11.3, 0.92))
+    side_glass([(4.3, 7.2), (4.3, 10.3), (7.1, 10.35), (8.2, 7.2)], W - 0.76, (7.0, 11.3, 0.92))
     pane(8.78, 7.35, 7.55, 10.85, W - 2.3, None, 0.12, 0.05)
     box((W - 1.4, 3.6, 0.3), (0, 5.4, 11.4), CREAM, 0.12)
     for i in range(5):
@@ -431,14 +469,14 @@ def truck():
     box((W - 0.4, 1.0, 1.2), (0, 15.3, 2.4), CHROME, 0.3)
     box((2.3, 0.1, 0.75), (0, 15.83, 2.4), CREAM, 0.04)
     # Flat bed with tall slatted sides.
-    box((W, 18.6, 0.7), (0, -7.2, 4.6), dark, 0.12)
+    box((W, 18.4, 0.7), (0, -7.4, 4.6), dark, 0.12)
     for i in range(8):
-        box((1.3, 18.3, 0.14), (-4.62 + i * 1.32, -7.2, 5.0), WOOD if i % 2 else WOOD2, 0.03)
+        box((1.3, 18.1, 0.14), (-4.62 + i * 1.32, -7.4, 5.0), WOOD if i % 2 else WOOD2, 0.03)
     for i in range(4):
         z = 5.7 + i * 1.25
         for s in (-1, 1):
-            box((0.3, 18.4, 0.95), (s * (W / 2 - 0.2), -7.2, z), WOOD if i % 2 else WOOD2, 0.07)
-        for y in (-16.35, 1.95):
+            box((0.3, 18.2, 0.95), (s * (W / 2 - 0.2), -7.4, z), WOOD if i % 2 else WOOD2, 0.07)
+        for y in (-16.35, 1.65):
             box((W - 0.7, 0.3, 0.95), (0, y, z), WOOD2 if i % 2 else WOOD, 0.07)
     for i in range(5):
         for s in (-1, 1):
@@ -449,7 +487,7 @@ def truck():
     for s in (-1, 1):
         box((1.5, 0.25, 0.6), (s * 4.4, -16.8, 4.5), TAIL, 0.08)
         box((2.0, 0.14, 2.2), (s * (W / 2 - 1.2), -15.6, 2.3), INK, 0.04)
-        for y in (-13, -9, -5, -1):
+        for y in (-13.5, -9.4, -5):
             ball((s * (W / 2 + 0.02), y, 4.6), 0.18, AMBER)
     for y in (-12.4, -7.6, 11.3):
         rod((-4, y, 2.3), (4, y, 2.3), 0.35, STEEL)
@@ -458,6 +496,17 @@ def truck():
             wheel("Wheel" + n + l, s * (W / 2 - 1.05), y, 2.3, 1.9, CHROME, 8, 0.56)
 
 VEHICLES = [("1_bicycle", bicycle), ("2_saloon", saloon), ("3_pickup", pickup), ("4_van", van), ("5_truck", truck)]
+
+# How the game may stretch each body. Between y1 and y2 it gets longer and
+# everything behind moves back; behind yw it gets taller between z1 and z2.
+# Inside those bands nothing may change shape: no arches, lamps or bevels.
+SLICE = {
+    "1_bicycle": dict(yw=-4.4, y1=-5.0, y2=-7.0, z1=3.0, z2=4.7),
+    "2_saloon": dict(yw=-5.1, y1=-5.1, y2=-6.2, z1=3.55, z2=4.0),
+    "3_pickup": dict(yw=0.5, y1=0.5, y2=-3.4, z1=4.67, z2=4.78),
+    "4_van": dict(yw=1.9, y1=1.9, y2=-4.6, z1=6.0, z2=8.85),
+    "5_truck": dict(yw=1.9, y1=1.2, y2=-2.4, z1=5.2, z2=9.9),
+}
 
 # ----------------------------------------------------------- build and bake
 def settle(col, name):
@@ -495,7 +544,7 @@ def settle(col, name):
         ob.parent = root
         tris += sum(len(p.vertices) - 2 for p in me.polygons)
     # Give every wheel one shared centre.
-    for group in {g for g, _ in groups if g != "Body"}:
+    for group in {g for g, _ in groups if g.startswith("Wheel")}:
         parts = [o for o in col.objects if o.type == "MESH" and o.name.startswith(group + "_")]
         pts = [v.co for o in parts for v in o.data.vertices]
         mid = Vector([(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in range(3)])
@@ -524,6 +573,84 @@ for name, col, root, lo, hi in built:
     for o in col.objects:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_yup=True)
+
+def clip(bm, axis, low, high):
+    """Keeps only what lies between two planes across an axis."""
+    way = [0, 0, 0]
+    way[axis] = 1
+    for at, sign in ((low, -1), (high, 1)):
+        if at is not None:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=[at * w for w in way], plane_no=[sign * w for w in way], clear_outer=True)
+
+def extent(points):
+    lo = [min(p[i] for p in points) for i in range(3)]
+    hi = [max(p[i] for p in points) for i in range(3)]
+    # Blender (x, y, z) is Roblox (x, z, -y).
+    size = (hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1])
+    mid = ((hi[0] + lo[0]) / 2, (hi[2] + lo[2]) / 2, -(hi[1] + lo[1]) / 2)
+    return [round(v, 4) for v in size], [round(v, 4) for v in mid]
+
+meta = {}
+for name, col, root, lo, hi in built:
+    cutting = SLICE[name]
+    short = name[2:]
+    out = bpy.data.collections.new("game_" + name)
+    scene.collection.children.link(out)
+    parts, wheels, seen = [], {}, {}
+    def add(label, me, where):
+        ob = bpy.data.objects.new(f"{short}_{label}", me)
+        out.objects.link(ob)
+        ob.location = where
+        return ob
+    for o in [o for o in col.objects if o.type == "MESH"]:
+        group, material = o.name.split("_")[0], o.data.materials[0].name
+        if group.startswith("Wheel"):
+            size, mid = extent([v.co for v in o.data.vertices])
+            kind = (group[-1], material, len(o.data.vertices), *[round(v, 2) for v in size])
+            if kind not in seen:
+                seen[kind] = f"{group}_{material}"
+                add(seen[kind], o.data.copy(), o.location)
+            place = extent([o.location, o.location])[1]
+            wheels.setdefault(group, dict(at=place, parts=[]))["parts"].append(dict(mesh=f"{short}_{seen[kind]}", mat=material, size=size, at=mid))
+            continue
+        c = cutting
+        zones = [("Front", c["yw"], None, None)] if group == "Body" else [("Front", None, None, None)]
+        if group == "Body":
+            for long, back, front in (("Head", c["y1"], c["yw"]), ("Mid", c["y2"], c["y1"]), ("Rear", None, c["y2"])):
+                if front != back:
+                    zones += [(long + "Low", back, front, (None, c["z1"])), (long + "Wall", back, front, (c["z1"], c["z2"])), (long + "Cap", back, front, (c["z2"], None))]
+        for label, back, front, tall in zones:
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            clip(bm, 1, back, front)
+            if tall:
+                clip(bm, 2, *tall)
+            if len(bm.faces) == 0:
+                bm.free()
+                continue
+            me = bpy.data.meshes.new(f"{label}_{material}")
+            bmesh.ops.triangulate(bm, faces=bm.faces)
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(MATS[material])
+            if group == "Fix":
+                label = "Fix"
+            size, mid = extent([v.co for v in me.vertices])
+            add(f"{label}_{material}", me, (0, 0, 0))
+            parts.append(dict(mesh=f"{short}_{label}_{material}", zone="Front" if label == "Fix" else label, mat=material, size=size, at=mid))
+    meta[short] = dict(front=round(hi.y, 3), back=round(lo.y, 3), slice=cutting, parts=parts, wheels=wheels)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in out.objects:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"game_{short}.glb"), use_selection=True, export_yup=True)
+    print("GAME", short, "meshes", len(out.objects), "tris", sum(len(o.data.polygons) for o in out.objects), "front", meta[short]["front"], "back", meta[short]["back"], flush=True)
+    for o in list(out.objects):
+        bpy.data.objects.remove(o)
+if not ONLY:
+    with open(os.path.join(OUT, "game_meta.json"), "w") as f:
+        json.dump(meta, f, separators=(",", ":"))
+if SAMPLES == 0:
+    sys.exit()
 
 # ------------------------------------------------------------------- studio
 bpy.ops.mesh.primitive_plane_add(size=600)

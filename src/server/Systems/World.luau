@@ -1,78 +1,28 @@
 --!strict
--- Builds a level: the depot, the road, the finish and the scenery.
-local Lighting = game:GetService("Lighting")
+-- Builds the street everyone shares, and a level in each player's lane: the
+-- depot, the road, the finish and the scenery. Lanes lie side by side.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Themes = require(Shared:WaitForChild("Themes"))
 
-type Theme = {
-	ground: Color3,
-	groundMaterial: Enum.Material,
-	road: Color3,
-	roadMaterial: Enum.Material,
-	edge: Color3,
-	hazard: Color3,
-	props: { string },
-	time: number,
-	ambient: Color3,
-	haze: Color3,
-	density: number,
-	pit: Color3,
-	pitMaterial: Enum.Material,
-	sea: Color3?, -- water lies over everything but the depot
-}
+type Theme = Themes.Theme
 
 local rgb = Color3.fromRGB
 local Smooth, Wood = Enum.Material.SmoothPlastic, Enum.Material.Wood
 
-local THEMES: { [string]: Theme } = {
-	suburb = {
-		ground = rgb(116, 196, 92), groundMaterial = Enum.Material.Grass, road = rgb(92, 96, 110), roadMaterial = Enum.Material.Asphalt,
-		edge = rgb(240, 240, 244), hazard = rgb(255, 196, 50), props = { "house", "tree", "tree", "bush", "lamp" },
-		time = 14, ambient = rgb(150, 160, 180), haze = rgb(200, 226, 255), density = 0.28, pit = rgb(60, 140, 220), pitMaterial = Enum.Material.Glass,
-	},
-	farm = {
-		ground = rgb(168, 200, 84), groundMaterial = Enum.Material.Grass, road = rgb(168, 124, 82), roadMaterial = Enum.Material.Ground,
-		edge = rgb(150, 100, 60), hazard = rgb(120, 82, 50), props = { "barn", "tree", "hay", "hay", "bush", "windmill" },
-		time = 16.6, ambient = rgb(176, 154, 130), haze = rgb(255, 224, 170), density = 0.32, pit = rgb(60, 140, 220), pitMaterial = Enum.Material.Glass,
-	},
-	snow = {
-		ground = rgb(240, 246, 255), groundMaterial = Enum.Material.Snow, road = rgb(122, 134, 156), roadMaterial = Enum.Material.Slate,
-		edge = rgb(200, 222, 244), hazard = rgb(255, 120, 90), props = { "pine", "pine", "pine", "snowman", "rock", "cabin" },
-		time = 9, ambient = rgb(160, 176, 206), haze = rgb(220, 236, 255), density = 0.38, pit = rgb(120, 200, 240), pitMaterial = Enum.Material.Ice,
-	},
-	canyon = {
-		ground = rgb(222, 146, 88), groundMaterial = Enum.Material.Sand, road = rgb(168, 104, 72), roadMaterial = Enum.Material.Sandstone,
-		edge = rgb(130, 74, 50), hazard = rgb(255, 214, 90), props = { "mesa", "cactus", "cactus", "rock", "rock" },
-		time = 17.3, ambient = rgb(184, 140, 120), haze = rgb(255, 196, 140), density = 0.34, pit = rgb(120, 60, 40), pitMaterial = Enum.Material.Rock,
-	},
-	lava = {
-		ground = rgb(104, 84, 118), groundMaterial = Enum.Material.Basalt, road = rgb(150, 140, 176), roadMaterial = Enum.Material.DiamondPlate,
-		edge = rgb(255, 120, 40), hazard = rgb(190, 90, 255), props = { "spike", "spike", "crystal", "volcano", "tank" },
-		time = 18, ambient = rgb(206, 160, 196), haze = rgb(236, 120, 110), density = 0.34, pit = rgb(255, 96, 20), pitMaterial = Enum.Material.Neon,
-	},
-	harbour = {
-		ground = rgb(36, 150, 200), groundMaterial = Smooth, road = rgb(60, 184, 222), roadMaterial = Smooth, sea = rgb(120, 224, 246),
-		edge = rgb(255, 92, 70), hazard = rgb(206, 148, 90), props = { "island", "sailboat", "searock", "lighthouse", "buoy", "buoy" },
-		time = 14.5, ambient = rgb(160, 176, 190), haze = rgb(206, 240, 255), density = 0.26, pit = rgb(20, 90, 150), pitMaterial = Smooth,
-	},
-	shark = {
-		ground = rgb(22, 92, 168), groundMaterial = Smooth, road = rgb(34, 118, 196), roadMaterial = Smooth, sea = rgb(80, 176, 236),
-		edge = rgb(255, 204, 50), hazard = rgb(120, 130, 150), props = { "shark", "shark", "searock", "wreck", "island", "buoy" },
-		time = 17, ambient = rgb(160, 150, 170), haze = rgb(255, 206, 170), density = 0.32, pit = rgb(20, 60, 120), pitMaterial = Smooth,
-	},
-	storm = {
-		ground = rgb(36, 54, 98), groundMaterial = Smooth, road = rgb(48, 74, 126), roadMaterial = Smooth, sea = rgb(92, 126, 184),
-		edge = rgb(190, 90, 255), hazard = rgb(150, 110, 80), props = { "searock", "searock", "wreck", "iceberg", "shark", "lighthouse" },
-		time = 6.4, ambient = rgb(120, 124, 160), haze = rgb(120, 130, 170), density = 0.46, pit = rgb(20, 30, 60), pitMaterial = Smooth,
-	},
-}
-
 local World = {}
 
+-- Where the lane being built is, and what it goes in. Everything below works
+-- in lane coordinates: the road runs from z = 0 towards negative Z.
+local origin = CFrame.identity
 local folder: Folder? = nil
+
+-- A lane's own strip of land, from its left edge to its right edge.
+local LEFT, RIGHT = Config.LANE_LEFT, Config.LANE_SPACING + Config.LANE_LEFT
+local STREET, END, SIDE = Config.STREET_Z, -1400, 420 -- where the land ends, and how far it goes on either side
 
 local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
@@ -82,7 +32,7 @@ local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, 
 		p.Shape = shape
 	end
 	p.Size = size
-	p.CFrame = cframe
+	p.CFrame = origin * cframe
 	p.Color = color
 	p.Material = material or Smooth
 	p.TopSurface = Enum.SurfaceType.Smooth
@@ -112,7 +62,7 @@ local function wedge(size: Vector3, cframe: CFrame, color: Color3, material: Enu
 	w.CanTouch = false
 	w.CanQuery = false
 	w.Size = size
-	w.CFrame = cframe
+	w.CFrame = origin * cframe
 	w.Color = color
 	w.Material = material
 	w.Parent = folder
@@ -286,7 +236,7 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 	end,
 }
 -- Big things stand further back.
-local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 60, volcano = 95, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, iceberg = 24, sailboat = 24, searock = 14, shark = 16 }
+local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 50, volcano = 80, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, iceberg = 24, sailboat = 24, searock = 14, shark = 16 }
 
 local function textBoard(board: BasePart, text: string)
 	local gui = Instance.new("SurfaceGui")
@@ -316,7 +266,11 @@ local function arch(text: string, z: number, color: Color3)
 	textBoard(part("Board", Vector3.new(half * 2 - 1, 5.6, 1.4), CFrame.new(0, 17, z), color), text)
 end
 
--- The sea is one see-through sheet, cut away around the depot's dry dock.
+-- The yard where cargo waits, to the right of the road.
+local DEPOT = { left = 21, right = 69, long = 54 }
+
+-- The sea is one see-through sheet, cut away around the depot's dry dock,
+-- with a low harbour wall where it meets the next lane.
 local SEA_LEVEL = 0.6
 local function sea(color: Color3, near: number, far: number)
 	local function sheet(x1: number, x2: number, z1: number, z2: number)
@@ -325,9 +279,12 @@ local function sea(color: Color3, near: number, far: number)
 		s.Reflectance = 0.08
 		s.CastShadow = false
 	end
-	sheet(-350, 21, near, far)
-	sheet(21, 350, near, 24)
-	sheet(21, 350, -24, far)
+	sheet(LEFT, 21, near, far)
+	sheet(DEPOT.right, RIGHT, near, -DEPOT.long / 2)
+	sheet(21, RIGHT, -DEPOT.long / 2, far)
+	for _, x in { LEFT + 1, RIGHT - 1 } do
+		part("Quay", Vector3.new(2, 2, near - far), CFrame.new(x, 0, (near + far) / 2), rgb(190, 186, 178), Enum.Material.Concrete)
+	end
 end
 
 -- A long smooth swell with foam along the top.
@@ -341,39 +298,31 @@ local function swell(z: number, height: number, width: number, theme: Theme)
 	end
 end
 
-local function light(theme: Theme)
-	Lighting.ClockTime = theme.time
-	Lighting.Brightness = 2.4
-	Lighting.Ambient = theme.ambient
-	Lighting.OutdoorAmbient = theme.ambient
-	Lighting.EnvironmentDiffuseScale = 0.5
-	Lighting.EnvironmentSpecularScale = 0.4
-	Lighting.GlobalShadows = true
-	local function effect(class: string): any
-		local old = Lighting:FindFirstChildOfClass(class)
-		if old then
-			return old
-		end
-		local new = Instance.new(class :: any)
-		new.Parent = Lighting
-		return new
+-- Starts a fresh folder of scenery in a lane, replacing what was there.
+local function begin(base: CFrame, parent: Folder): Folder
+	local old = parent:FindFirstChild("World")
+	if old then
+		old:Destroy()
 	end
-	local air = effect("Atmosphere")
-	air.Density, air.Color, air.Decay, air.Haze, air.Glare, air.Offset = theme.density, theme.haze, theme.haze, 1.4, 0.2, 0.1
-	local bloom = effect("BloomEffect")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 24, 1.6
-	local grade = effect("ColorCorrectionEffect")
-	grade.Saturation, grade.Contrast = 0.16, 0.06
-	effect("SunRaysEffect").Intensity = 0.06
+	local built = Instance.new("Folder")
+	built.Name = "World"
+	origin = base
+	folder = built
+	return built
 end
 
-function World.build(index: number)
-	local level = Levels.list[index]
-	local theme = THEMES[level.theme]
-	local finish = -level.length
-	if folder then
-		folder:Destroy()
+-- A big sign by the street that says whose lane this is.
+local function sign(top: string, bottom: string, color: Color3)
+	for _, x in { 30, 60 } do
+		part("Post", Vector3.new(1.6, 14, 1.6), CFrame.new(x, 7, STREET + 3), rgb(44, 32, 66))
 	end
+	part("Sign", Vector3.new(38, 13, 1.2), CFrame.new(45, 17, STREET + 3), rgb(44, 32, 66))
+	textBoard(part("Sign", Vector3.new(37, 7, 1.5), CFrame.new(45, 19.5, STREET + 3), color), top)
+	textBoard(part("Sign", Vector3.new(37, 4, 1.5), CFrame.new(45, 13.4, STREET + 3), rgb(66, 50, 96)), bottom)
+end
+
+-- The street along the top of every lane, and the land around them.
+function World.street(parent: Instance): { SpawnLocation }
 	for _, name in { "Baseplate", "SpawnLocation" } do
 		local old = workspace:FindFirstChild(name)
 		if old then
@@ -381,17 +330,63 @@ function World.build(index: number)
 		end
 	end
 	local built = Instance.new("Folder")
-	built.Name = "World"
+	built.Name = "Street"
+	origin = CFrame.identity
 	folder = built
+	local grass, last = rgb(116, 196, 92), (Config.LANES - 1) * Config.LANE_SPACING + RIGHT
+	local middle, wide = (LEFT + last) / 2, last - LEFT + SIDE * 2
+	part("Ground", Vector3.new(wide, 6, 200), CFrame.new(middle, -3.2, STREET + 100), grass, Enum.Material.Grass)
+	for _, x in { LEFT - SIDE / 2, last + SIDE / 2 } do
+		part("Ground", Vector3.new(SIDE, 6, STREET - END), CFrame.new(x, -3.2, (STREET + END) / 2), grass, Enum.Material.Grass)
+	end
+	part("Pavement", Vector3.new(last - LEFT, 1, 40), CFrame.new(middle, -0.42, STREET + 24), rgb(214, 206, 196), Enum.Material.Pavement)
+	for x = LEFT + 6, last - 6, 12 do
+		prop(Vector3.new(6, 0.06, 1.2), CFrame.new(x, 0.1, STREET + 24), rgb(255, 196, 50))
+	end
+	local random = Random.new(5)
+	for x = LEFT, last, 24 do
+		local kind = if (x - LEFT) / 24 % 3 == 0 then "lamp" elseif (x - LEFT) / 24 % 3 == 1 then "tree" else "bush"
+		BUILD[kind](CFrame.new(x, 0, STREET + 52 + random:NextNumber(0, 6)), random)
+	end
+	local pads = {}
+	for index = 1, Config.LANES do
+		local pad = Instance.new("SpawnLocation")
+		pad.Name = `Spawn{index}`
+		pad.Anchored = true
+		pad.Neutral = true
+		pad.Size = Vector3.new(10, 0.4, 10)
+		pad.CFrame = CFrame.new((index - 1) * Config.LANE_SPACING + 8, 0.2, STREET + 12)
+		pad.Color = rgb(255, 138, 51)
+		pad.Material = Smooth
+		pad.TopSurface = Enum.SurfaceType.Smooth
+		pad.Parent = built
+		table.insert(pads, pad)
+	end
+	built.Parent = parent
+	return pads
+end
 
-	light(theme)
+-- A lane nobody has yet.
+function World.vacant(base: CFrame, parent: Folder)
+	local built = begin(base, parent)
+	part("Ground", Vector3.new(RIGHT - LEFT, 6, STREET - END), CFrame.new((LEFT + RIGHT) / 2, -3.2, (STREET + END) / 2), rgb(116, 196, 92), Enum.Material.Grass)
+	sign("FREE LANE", "Invite a friend!", rgb(132, 136, 152))
+	built.Parent = parent
+end
+
+function World.build(index: number, base: CFrame, parent: Folder, owner: string)
+	local level = Levels.list[index]
+	local theme = Themes[level.theme]
+	local finish = -level.length
+	local built = begin(base, parent)
 	local width = Config.ROAD_WIDTH
-	local near, far = 110, finish - 130
+	local near, far = STREET, finish - 130
+	local wide, across = RIGHT - LEFT, (LEFT + RIGHT) / 2
 
 	-- Ground and road are laid in stretches, leaving a pit under each bridge.
 	local function stretch(from: number, to: number)
 		local long, middle = from - to, (from + to) / 2
-		part("Ground", Vector3.new(700, 6, long), CFrame.new(0, -3.2, middle), theme.ground, theme.groundMaterial)
+		part("Ground", Vector3.new(wide, 6, long), CFrame.new(across, -3.2, middle), theme.ground, theme.groundMaterial)
 		part("Road", Vector3.new(width, 1, long), CFrame.new(0, -0.5, middle), theme.road, theme.roadMaterial)
 	end
 	local cursor = near
@@ -402,21 +397,24 @@ function World.build(index: number)
 			stretch(cursor, o.z)
 			cursor = to
 			table.insert(pits, { from = o.z, to = to })
-			local long, middle, wide = o.z - to, (o.z + to) / 2, o.width or 20
-			part("Road", Vector3.new(wide, 1, long), CFrame.new(0, -0.5, middle), rgb(170, 118, 74), Wood)
+			local long, middle, planks = o.z - to, (o.z + to) / 2, o.width or 20
+			part("Road", Vector3.new(planks, 1, long), CFrame.new(0, -0.5, middle), rgb(170, 118, 74), Wood)
 			for z = o.z - 4, to, -8 do
-				prop(Vector3.new(wide + 1, 0.12, 1), CFrame.new(0, 0.02, z), rgb(126, 84, 52), Wood)
+				prop(Vector3.new(planks + 1, 0.12, 1), CFrame.new(0, 0.02, z), rgb(126, 84, 52), Wood)
 			end
-			local pit = prop(Vector3.new(700, 2, long), CFrame.new(0, -26, middle), theme.pit, theme.pitMaterial)
-			pit.Transparency = 0
+			prop(Vector3.new(wide, 2, long), CFrame.new(across, -26, middle), theme.pit, theme.pitMaterial)
 			for _, z in { o.z, to } do
-				prop(Vector3.new(700, 24, 1), CFrame.new(0, -14, z), theme.ground, Enum.Material.Rock)
+				prop(Vector3.new(wide, 24, 1), CFrame.new(across, -14, z), theme.ground, Enum.Material.Rock)
+			end
+			for _, x in { LEFT, RIGHT } do
+				prop(Vector3.new(1, 26, long), CFrame.new(x, -13.2, middle), theme.ground, Enum.Material.Rock)
 			end
 		end
 	end
 	stretch(cursor, far)
+	part("Ground", Vector3.new(wide, 6, far - END), CFrame.new(across, -3.2, (far + END) / 2), theme.ground, theme.groundMaterial)
 	if theme.sea then
-		sea(theme.sea, near, far)
+		sea(theme.sea, near, END)
 	end
 
 	for z = Config.START_Z, finish, -24 do
@@ -492,12 +490,12 @@ function World.build(index: number)
 	-- Scenery, the same every time a level loads.
 	local random = Random.new(index * 97)
 	for _, side in { -1, 1 } do
-		local z = if side == 1 then -50 else 40
+		local z = if side == 1 then -60 else -6
 		while z > far do
 			local kind = theme.props[random:NextInteger(1, #theme.props)]
 			local back = (SETBACK[kind] or 8) + random:NextNumber(0, 14)
 			local x = side * (width / 2 + back)
-			local clear = true
+			local clear = z < -80 or back < 60 -- keep the giants off the next lane's depot
 			for _, pit in pits do
 				clear = clear and not (z < pit.from + 16 and z > pit.to - 16)
 			end
@@ -510,20 +508,22 @@ function World.build(index: number)
 	end
 
 	-- The depot, with a warehouse behind it.
-	part("Depot", Vector3.new(34, 1, 48), CFrame.new(38, -0.45, 0), rgb(206, 198, 186), Enum.Material.Concrete)
-	for _, rim in {
-		{ x = 21.5, z = 0, sx = 1, sz = 48 }, { x = 54.5, z = 0, sx = 1, sz = 48 },
-		{ x = 38, z = -23.5, sx = 32, sz = 1 }, { x = 38, z = 23.5, sx = 32, sz = 1 },
-	} do
-		part("Rim", Vector3.new(rim.sx, 0.9, rim.sz), CFrame.new(rim.x, 0.45, rim.z), rgb(255, 196, 50))
+	local depth, yard = DEPOT.long, (DEPOT.left + DEPOT.right) / 2
+	part("Depot", Vector3.new(DEPOT.right - DEPOT.left, 1, depth), CFrame.new(yard, -0.45, 0), rgb(206, 198, 186), Enum.Material.Concrete)
+	for _, x in { DEPOT.left + 0.5, DEPOT.right - 0.5 } do
+		part("Rim", Vector3.new(1, 0.9, depth), CFrame.new(x, 0.45, 0), rgb(255, 196, 50))
 	end
-	local house = CFrame.new(68, 0, 0)
+	for _, z in { -depth / 2 + 0.5, depth / 2 - 0.5 } do
+		part("Rim", Vector3.new(DEPOT.right - DEPOT.left - 2, 0.9, 1), CFrame.new(yard, 0.45, z), rgb(255, 196, 50))
+	end
+	local house = CFrame.new(DEPOT.right + 14, 0, 0)
 	prop(Vector3.new(24, 20, 56), house * CFrame.new(0, 10, 0), rgb(66, 128, 220))
 	prop(Vector3.new(26, 2, 58), house * CFrame.new(0, 21, 0), rgb(44, 32, 66))
 	for _, z in { -17, 0, 17 } do
 		prop(Vector3.new(0.6, 13, 13), house * CFrame.new(-12.1, 6.5, z), rgb(230, 234, 244))
 		prop(Vector3.new(4, 0.8, 14), house * CFrame.new(-13.6, 14, z), rgb(255, 138, 51))
 	end
+	sign(owner, level.name, level.color)
 	local bay = part("Bay", Vector3.new(16, 0.1, 30), CFrame.new(0, 0.01, 0), rgb(255, 196, 50))
 	bay.CanCollide = false
 	bay.CanQuery = false
@@ -539,21 +539,7 @@ function World.build(index: number)
 		end
 	end
 
-	local pad = Instance.new("SpawnLocation")
-	pad.Name = "DepotSpawn"
-	pad.Anchored = true
-	pad.Neutral = true
-	pad.Size = Vector3.new(9, 0.4, 9)
-	pad.CFrame = CFrame.new(16, 0.2, 28)
-	pad.Color = rgb(255, 138, 51)
-	pad.Material = Smooth
-	pad.TopSurface = Enum.SurfaceType.Smooth
-	for _, decal in pad:GetChildren() do
-		decal:Destroy()
-	end
-	pad.Parent = built
-
-	built.Parent = workspace
+	built.Parent = parent
 end
 
 return World
