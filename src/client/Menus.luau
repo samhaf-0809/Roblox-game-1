@@ -23,6 +23,7 @@ export type Profile = {
 	ride: string,
 	boat: string,
 	safeRuns: number,
+	runs: number,
 	stars: { [string]: number },
 	canClaim: boolean,
 	streak: number,

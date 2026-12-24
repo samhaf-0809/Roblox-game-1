@@ -65,6 +65,7 @@ function Progress.send(player: Player)
 		ride = profile.ride,
 		boat = profile.boat,
 		safeRuns = profile.safeRuns,
+		runs = profile.runs,
 		stars = profile.stars,
 		canClaim = Daily.canClaim(profile.daily, today),
 		streak = if Daily.canClaim(profile.daily, today) then Daily.nextStreak(profile.daily, today) else profile.daily.streak,

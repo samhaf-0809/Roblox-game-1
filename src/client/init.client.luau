@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Effects = require(script:WaitForChild("Effects"))
+local Guide = require(script:WaitForChild("Guide"))
 local Hud = require(script:WaitForChild("Hud"))
 local Kit = require(script:WaitForChild("Kit"))
 local Lane = require(script:WaitForChild("Lane"))
@@ -103,15 +104,20 @@ Menus.start(gui, {
 })
 Effects.start(Hud.setSpeed)
 Showroom.start()
+Guide.start(gui)
 
 local greeted = false
+local owed = false -- the daily rewards wait until a new player has been shown how to play
 remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
 	latest = profile
 	Hud.setProfile(profile)
 	Menus.refresh(profile)
+	Guide.setProfile(profile)
 	if not greeted then
 		greeted = true
-		if profile.canClaim then
+		if Guide.needed(profile) then
+			owed = true
+		elseif profile.canClaim then
 			Menus.open("Daily")
 		end
 		if not profile.saving then
@@ -136,6 +142,12 @@ Lane.changed:Connect(function()
 		phase = Lane.get("Phase")
 		if phase ~= "Results" then
 			Results.hide()
+		end
+		if owed and phase == "Packing" and latest and not Guide.needed(latest) then
+			owed = false
+			if latest.canClaim then
+				Menus.open("Daily")
+			end
 		end
 	end
 end)
