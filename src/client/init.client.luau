@@ -31,6 +31,7 @@ local rotateCargo, restartRun, pickLevel = remote("RotateCargo"), remote("Restar
 local buyUpgrade, buyLevelRemote = remote("BuyUpgrade"), remote("BuyLevel")
 local buyVehicle, useVehicle = remote("BuyVehicle"), remote("UseVehicle")
 local keepFind, sellFind, collectShowroom = remote("KeepFind"), remote("SellFind"), remote("CollectShowroom")
+local admin = remote("Admin")
 local claimDaily, ready = remote("ClaimDaily"), remote("Ready")
 
 local function pick(level: number)
@@ -94,6 +95,9 @@ Menus.start(gui, {
 	end,
 	collect = function()
 		collectShowroom:FireServer()
+	end,
+	admin = function(request: string)
+		admin:FireServer(request)
 	end,
 })
 Effects.start(Hud.setSpeed)

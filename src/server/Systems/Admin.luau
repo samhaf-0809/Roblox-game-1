@@ -1,0 +1,175 @@
+--!strict
+-- Test controls for whoever owns the game. The first one used freezes their real
+-- save, so nothing done here is ever kept: it comes back on leaving, or when asked.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Daily = require(Shared:WaitForChild("Daily"))
+local EventKinds = require(Shared:WaitForChild("EventKinds"))
+local Levels = require(Shared:WaitForChild("Levels"))
+local Powerups = require(Shared:WaitForChild("Powerups"))
+local Upgrades = require(Shared:WaitForChild("Upgrades"))
+local Vehicles = require(Shared:WaitForChild("Vehicles"))
+local Cargo = require(script.Parent:WaitForChild("Cargo"))
+local Data = require(script.Parent:WaitForChild("Data"))
+local Events = require(script.Parent:WaitForChild("Events"))
+local Lanes = require(script.Parent:WaitForChild("Lanes"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
+local Showroom = require(script.Parent:WaitForChild("Showroom"))
+
+local Admin = {}
+
+local MOST_CASH = 1e12
+
+-- The client only hides the button. This is what keeps everyone else out.
+function Admin.allowed(userId: number): boolean
+	return game.CreatorType == Enum.CreatorType.User and userId == game.CreatorId
+end
+
+type Act = (player: Player, profile: Data.Profile, value: string) -> ()
+
+local function goTo(player: Player, level: number)
+	local round = Lanes.roundOf(player)
+	if round then
+		round.restart() -- even in the middle of a drive
+		round.pick(level)
+	end
+end
+
+local acts: { [string]: Act } = {
+	cash = function(player, profile, value)
+		local amount = tonumber(value)
+		if amount and amount == amount then
+			profile.cash = if amount == 0 then 0 else math.clamp(profile.cash + math.floor(amount), 0, MOST_CASH)
+		end
+	end,
+	level = function(player, profile, value)
+		local level = tonumber(value)
+		if level and Levels.list[level] then
+			profile.level = math.max(profile.level, level)
+			goTo(player, level)
+		end
+	end,
+	vehicle = function(player, profile, value)
+		local vehicle = Vehicles.find(value)
+		if not vehicle then
+			return
+		end
+		profile.fleet[vehicle.id] = true
+		if vehicle.water then
+			profile.boat = vehicle.id
+			profile.level = math.max(profile.level, Levels.firstWater)
+		else
+			profile.ride = vehicle.id
+		end
+		local round = Lanes.roundOf(player)
+		local at = if round then round.level() else 1
+		if (Levels.list[at].water == true) ~= (vehicle.water == true) then
+			at = if vehicle.water then Levels.firstWater else 1
+		end
+		goTo(player, at)
+	end,
+	-- One more level of it, then back to none. "all" and "none" do every one.
+	upgrade = function(player, profile, value)
+		for _, def in Upgrades.list do
+			local owned = profile.upgrades[def.id] or 0
+			if value == "all" then
+				profile.upgrades[def.id] = def.max
+			elseif value == "none" then
+				profile.upgrades[def.id] = 0
+			elseif value == def.id then
+				profile.upgrades[def.id] = if owned >= def.max then 0 else owned + 1
+			end
+		end
+		if Progress.vanChanged and not Progress.vanChanged(player) then
+			Progress.notice(player, "Vehicle upgrades go on for your next run")
+		end
+	end,
+	-- Swaps the depot now, with one find of these kinds in it ("giant golden").
+	depot = function(player, _, value)
+		local kinds: { [string]: boolean } = {}
+		for _, kind in string.split(value, " ") do
+			kinds[kind] = true
+		end
+		local find = Cargo.combine(kinds)
+		local round = Lanes.roundOf(player)
+		if round and not round.restock(if find.label ~= "" then find else nil) then
+			Progress.notice(player, "Cargo can only be swapped while you're packing")
+		end
+	end,
+	event = function(_, _, value)
+		Events.force(EventKinds.find(value))
+	end,
+	power = function(player, _, value)
+		local kind, round = Powerups.find(value), Lanes.roundOf(player)
+		if kind and round then
+			round.power(kind)
+			Progress.notice(player, `{kind.name} will be on the road next time you set off`)
+		end
+	end,
+	daily = function(_, profile)
+		profile.daily.day = Daily.today(os.time()) - 1
+	end,
+	fresh = function(player)
+		Data.reset(player)
+		Showroom.refresh(player)
+		goTo(player, 1)
+	end,
+}
+
+local function restore(player: Player)
+	if not Data.isTesting(player) then
+		return
+	end
+	local round = Lanes.roundOf(player)
+	if round then
+		round.restart() -- first, so a test run can't pay into the real save
+	end
+	Data.restore(player)
+	player:SetAttribute("Testing", nil)
+	Showroom.refresh(player)
+	Progress.send(player)
+	if round then
+		round.pick(Progress.level(player))
+	end
+	Progress.notice(player, "Your real save is back")
+end
+
+-- Requests look like "cash:1000". False if it wasn't allowed or made no sense.
+function Admin.run(player: Player, userId: number, request: unknown): boolean
+	if not Admin.allowed(userId) or typeof(request) ~= "string" or #request > 60 then
+		return false
+	end
+	local name, value = string.match(request, "^(%a+):?(.*)$")
+	if name == "restore" then
+		restore(player)
+		return true
+	end
+	local act = if name then acts[name] else nil
+	if not act or not Data.get(player) then
+		return false
+	end
+	Data.test(player)
+	player:SetAttribute("Testing", true)
+	act(player, Data.get(player) :: Data.Profile, value or "")
+	Progress.send(player)
+	return true
+end
+
+function Admin.start()
+	local function mark(player: Player)
+		if Admin.allowed(player.UserId) then
+			player:SetAttribute("Admin", true) -- shows them the button
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		mark(player)
+	end
+	Players.PlayerAdded:Connect(mark)
+	Progress.listen("Admin", 0.15, function(player, request)
+		Admin.run(player, player.UserId, request)
+	end)
+end
+
+return Admin

@@ -225,8 +225,8 @@ export type Bed = { model: Model, frame: CFrame, width: number, front: number, b
 
 export type Cargo = {
 	spawn: (level: Levels.Level, seed: number, lucky: number) -> { Item },
-	-- Swaps what is waiting for new things and returns those.
-	swap: (level: Levels.Level, seed: number, lucky: number, contains: (Vector3) -> boolean, keep: Item?) -> { Item },
+	-- Swaps what is waiting for new things and returns those. One is certain to be `sure`.
+	swap: (level: Levels.Level, seed: number, lucky: number, contains: (Vector3) -> boolean, keep: Item?, sure: Find?) -> { Item },
 	clear: () -> (),
 	destroy: () -> (),
 	inside: (contains: (Vector3) -> boolean) -> { Item },
@@ -486,7 +486,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end,
 
 		-- Leaves whatever is aboard, being carried or lately set down, and `keep`.
-		swap = function(level: Levels.Level, seed: number, lucky: number, contains: (Vector3) -> boolean, keep: Item?): { Item }
+		swap = function(level: Levels.Level, seed: number, lucky: number, contains: (Vector3) -> boolean, keep: Item?, sure: Find?): { Item }
 			random = Random.new(seed)
 			lastSeed, certain = seed, false
 			local carried: { [Item]: boolean } = {}
@@ -528,6 +528,9 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 					end
 				end
 				if free then
+					if sure then
+						rare, sure = sure, nil
+					end
 					if rare then
 						dry = 0
 					end

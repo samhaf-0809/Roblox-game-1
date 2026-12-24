@@ -19,6 +19,9 @@ seconds) and rare finds likelier (up to twice as likely).
 A timed event starts every eight minutes and lasts three: low gravity (1.5x cash), lucky
 finds (3x more rare finds) or cash rush (2x cash).
 
+About one drive in four has a power-up on the road, marked by a tall beam: 1.1x cash or
+1.5x speed until the end of that run.
+
 A rare find you deliver can be kept instead of sold. It goes in the showroom beside your
 road and earns cash, for up to eight hours while you are away.
 
@@ -39,10 +42,15 @@ Where to change things, all in `src/shared`:
 - `VehicleParts.luau`: where the Blender parts go (made by `art/vehicles/parts.py`), and `VehicleMeshes.luau`: their asset ids once uploaded
 - `ShowroomRules.luau`: what kept rare finds earn
 - `EventKinds.luau`: the timed events
+- `Powerups.luau`: the power-ups on the road
 - `Themes.luau`: the colours and scenery of each kind of level
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape
 - `Upgrades.luau`: what the garage sells
+
+The account that owns the game gets an Admin button with controls for testing: cash, levels,
+vehicles, upgrades, rare cargo, events and power-ups. The first one used freezes the real
+save, which comes back on leaving or with "Put my real save back". The server checks who asks.
 
 Progress only saves in a published place. In an unpublished copy the game runs
 normally but forgets everything when you stop.

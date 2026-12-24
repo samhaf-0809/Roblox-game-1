@@ -1,5 +1,6 @@
 --!strict
 -- What you see while playing: cash, menu buttons, the load, the drive.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -15,6 +16,7 @@ local Lane = require(script.Parent:WaitForChild("Lane"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 
 local C = Kit.color
+local me = Players.LocalPlayer
 local Hud = {}
 
 local cash: TextLabel
@@ -36,6 +38,7 @@ local helping: TextLabel
 local orders: { TextLabel } = {}
 local streak: TextLabel
 local driveLoad: TextLabel
+local power: TextLabel
 local speed: TextLabel
 local tools: Frame
 local rotate: TextButton
@@ -116,7 +119,8 @@ local function refresh()
 	driving.Visible = phase == "Driving"
 	tools.Visible = phase == "Packing" or phase == "Driving"
 	startOver.Visible = Lane.isMine()
-	helping.Text = if phase and not Lane.isMine() then `Helping {Lane.get("OwnerName")}` else ""
+	power.Text = Lane.get("Power") or ""
+	helping.Text = if me:GetAttribute("Testing") then "TEST MODE: your real save is frozen" elseif phase and not Lane.isMine() then `Helping {Lane.get("OwnerName")}` else ""
 	rotate.Visible = phase == "Packing"
 	earned.Text = `+${Kit.number(Lane.get("Banked") or 0)}`
 	load.Text = if count == 0 then "Drag things aboard, then hop in and drive!" else `Loaded: {count} {if count == 1 then "item" else "items"} worth ${Kit.number(value)}`
@@ -212,6 +216,14 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 			Kit.pulse(dailyDot, true)
 		end
 	end
+	local admin = Kit.tile(side, "Admin", "wrench", 90, C.red, function()
+		Menus.open("Admin")
+	end, { Position = UDim2.fromOffset(200, first + 100) })
+	local function showAdmin()
+		admin.Visible = me:GetAttribute("Admin") == true
+	end
+	me:GetAttributeChangedSignal("Admin"):Connect(showAdmin)
+	showAdmin()
 	cashRow = Kit.box(side, UDim2.fromOffset(250, 48), UDim2.fromOffset(0, if touch then 0 else 204), C.ink, clear)
 	Kit.icon(cashRow, "cash", 52, UDim2.fromOffset(24, 24))
 	cash = Kit.text(cashRow, "$0", 38, UDim2.fromOffset(196, 48), UDim2.fromOffset(56, 0), MONEY, { TextXAlignment = Enum.TextXAlignment.Left })
@@ -250,6 +262,8 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 
 	orders[2] = Kit.text(driving, "", 18, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 158), C.white)
 
+	power = Kit.text(driving, "", 26, UDim2.new(1, 0, 0, 32), UDim2.fromOffset(0, 184), C.yellow)
+
 	-- Bottom: tools, and a speedometer.
 	tools = Kit.box(gui, UDim2.fromOffset(350, 60), UDim2.new(0.5, 0, 1, -12), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1) })
 	Kit.make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14) }, tools)
@@ -283,6 +297,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 		side.Visible = phase ~= "Driving" and phase ~= "Results"
 		dial.Visible = phase == "Driving"
 	end
+	me:GetAttributeChangedSignal("Testing"):Connect(refresh)
 	Lane.changed:Connect(function()
 		refresh()
 		showDial()

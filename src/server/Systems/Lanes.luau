@@ -39,6 +39,11 @@ local function laneOf(player: Player): Lane?
 	return nil
 end
 
+function Lanes.roundOf(player: Player): Round.Round?
+	local lane = laneOf(player)
+	return if lane then lane.round else nil
+end
+
 -- Checking takes a moment, so it's done once for each pair as they arrive.
 local function areFriends(a: Player, b: Player): boolean
 	if RunService:IsStudio() and (a.UserId < 0 or b.UserId < 0) then

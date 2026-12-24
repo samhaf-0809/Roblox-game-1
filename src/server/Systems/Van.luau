@@ -23,6 +23,7 @@ export type Van = {
 	park: () -> (), -- fixed to the spot until someone drives off
 	setOff: () -> (), -- nobody else can climb in, and nobody can stand in its way
 	riders: () -> { Player }, -- friends aboard
+	boost: (times: number) -> (), -- raises its top speed
 	stop: () -> (),
 	destroy: () -> (),
 }
@@ -51,6 +52,7 @@ end
 -- whoever `may` lets in can ride along.
 -- `started` runs the moment someone drives, before the van moves.
 function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: boolean, base: CFrame, parent: Instance, owner: Player, may: (Player) -> boolean, started: (Player) -> ()): Van
+	stats = table.clone(stats) -- a boost only changes this one
 	local radius = vehicle.wheel
 	local width, length = vehicle.width, Body.length(vehicle, stats)
 	local front, back = -length / 2, length / 2
@@ -450,6 +452,10 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 				end
 			end
 			return found
+		end,
+		boost = function(times: number)
+			stats.topSpeed *= times
+			stats.acceleration *= times
 		end,
 		stop = function()
 			stopped = true

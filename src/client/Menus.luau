@@ -9,6 +9,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local Rules = require(Shared:WaitForChild("ShowroomRules"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
+local Admin = require(script.Parent:WaitForChild("Admin"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
@@ -373,7 +374,7 @@ function Menus.refresh(profile: Profile)
 	end
 end
 
-function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), sell: (number) -> (), collect: () -> () })
+function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), sell: (number) -> (), collect: () -> (), admin: (string) -> () })
 	shade = Kit.box(gui, UDim2.new(1, 0, 1, 200), UDim2.fromOffset(0, -100), C.ink, { BackgroundTransparency = 0.5, Visible = false, ZIndex = 5 })
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
 	Kit.fit(gui, holder, 1080, 590)
@@ -382,6 +383,9 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	garage(holder, actions.buy)
 	daily(holder, actions.claim)
 	showroom(holder, actions.sell, actions.collect)
+	local adminPanel, adminRefresh = Admin.build(holder, Menus.close, actions.admin)
+	panels.Admin = adminPanel
+	table.insert(refreshers, adminRefresh)
 end
 
 return Menus

@@ -45,6 +45,9 @@ function Effects.play(kind: string, position: Vector3)
 		Kit.play("boom", pitch)
 		burst(position, Color3.fromRGB(255, 150, 50), 70, 46)
 		shake = 1
+	elseif kind == "power" then
+		Kit.play("win")
+		burst(position, Color3.fromRGB(255, 230, 90), 60, 34)
 	elseif kind == "chicken" then
 		Kit.play("chicken", pitch)
 		burst(position, Color3.fromRGB(255, 255, 255), 10, 9)

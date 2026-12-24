@@ -99,6 +99,12 @@ function Showroom.open(player: Player, folder: Folder, base: CFrame)
 	show(player)
 end
 
+-- Their profile was swapped for another one.
+function Showroom.refresh(player: Player)
+	offers[player], waiting[player] = nil, nil
+	show(player)
+end
+
 function Showroom.close(player: Player)
 	local room = rooms[player]
 	local built = room and room.folder:FindFirstChild("Showroom")

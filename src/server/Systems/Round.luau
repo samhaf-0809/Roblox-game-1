@@ -10,7 +10,10 @@ local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Cargo = require(script.Parent:WaitForChild("Cargo"))
+local Data = require(script.Parent:WaitForChild("Data"))
 local Events = require(script.Parent:WaitForChild("Events"))
+local Pickup = require(script.Parent:WaitForChild("Pickup"))
+local Powerups = require(Shared:WaitForChild("Powerups"))
 local Orders = require(script.Parent:WaitForChild("Orders"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Showroom = require(script.Parent:WaitForChild("Showroom"))
@@ -21,7 +24,9 @@ export type Round = {
 	restart: () -> (),
 	pick: (level: number) -> (), -- ignored during a drive
 	refit: () -> boolean, -- puts on new upgrades; false if they have to wait
-	restock: () -> (), -- new things at the depot right away
+	restock: (sure: Cargo.Find?) -> boolean, -- new things at the depot right away; false if it can't
+	level: () -> number,
+	power: (kind: Powerups.Kind) -> (), -- certain to be on the road next drive
 	rotate: (player: Player) -> (),
 	forget: (player: Player) -> (),
 	close: () -> (),
@@ -51,6 +56,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local madeAt, startedAt = 0, 0
 	local swapAt = 0 -- when the depot next gets new things
 	local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
+	local pickup: Pickup.Pickup? = nil -- the power-up on this road
+	local certain: Powerups.Kind? = nil -- which one the next drive gets, when testing
+	local powerPay = 1 -- what one they drove through does to the pay
 	local run = 0 -- counts resets, so a late timer can tell its run is over
 	local cargo = Cargo.new(base, lane, may, function(kind, position)
 		(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients(kind, position)
@@ -118,9 +126,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		show("SwapAt", workspace:GetServerTimeNow() + seconds)
 	end
 
-	local function swap(current: Van.Van)
+	local function swap(current: Van.Van, sure: Cargo.Find?)
 		seed = random:NextInteger(1, 1e9)
-		announce(cargo.swap(Levels.list[level], seed, luck(), current.contains, if order then order.item else nil))
+		announce(cargo.swap(Levels.list[level], seed, luck(), current.contains, if order then order.item else nil, sure))
 		countdown()
 	end
 
@@ -137,6 +145,12 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			builtLevel = level
 		end
 		event = nil
+		powerPay = 1
+		show("Power", nil)
+		if pickup then
+			pickup.model:Destroy()
+			pickup = nil
+		end
 		local items = cargo.spawn(here, seed, luck())
 		local wanted = Orders.pick(random, if order then order.kind else "", here, vehicle, stats.topSpeed, items)
 		order = wanted
@@ -184,7 +198,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		-- Setting off before an event ends is enough to get its bonus.
 		local lucky = event or Events.current()
 		local boost = if lucky then lucky.pay else 1
-		local pay = math.floor((math.floor(value * times + 0.5) + speedy + trip) * boost + 0.5)
+		local pay = math.floor((math.floor(value * times + 0.5) + speedy + trip) * boost * powerPay + 0.5)
 		local stars = 0
 		for index, target in Levels.list[level].stars do
 			if pay >= target then
@@ -219,12 +233,15 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			level = level, crashed = crashed, items = list, value = value, times = times, speedy = speedy, trip = trip,
 			best = best, pay = pay, stars = stars, order = wanted.text, reward = reward, extra = extra, streak = streak,
 			event = if lucky and boost > 1 then lucky.id else nil,
+			power = if powerPay > 1 then powerPay else nil,
 			helped = nil :: string?,
 		}
 		local results = remotes:FindFirstChild("Result") :: RemoteEvent
 		results:FireClient(owner, result)
 		for _, friend in crew do
-			if friend.Parent then
+			if friend.Parent and Data.isTesting(owner) then
+				Progress.notice(friend, `{owner.DisplayName} is testing, so that run doesn't pay`)
+			elseif friend.Parent then
 				local share = table.clone(result)
 				share.helped, share.extra, share.streak, share.best = owner.DisplayName, 0, 0, 0
 				Progress.payHelper(friend, pay + reward)
@@ -266,8 +283,27 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				cargo.depart(if current.seat.Occupant then owner else nil, loaded)
 				setPhase("Driving")
 				seed = random:NextInteger(1, 1e9)
+				-- Only once they are off, so starting over can't be used to look for one.
+				local kind = certain or (if random:NextNumber() < Config.POWER_CHANCE then Powerups.list[random:NextInteger(1, #Powerups.list)] else nil)
+				certain = nil
+				if kind then
+					pickup = Pickup.place(kind, Levels.list[level], base, lane, random)
+					Progress.notice(owner, "POWER-UP ahead! Drive through the beam")
+				end
 			end
 			return
+		end
+		local ahead = pickup
+		if ahead and position.Z - current.chassis.Size.Z / 2 <= ahead.z then
+			pickup = nil
+			ahead.model:Destroy()
+			if math.abs(position.X - ahead.x) <= current.chassis.Size.X / 2 + 4 then
+				powerPay = ahead.kind.pay
+				current.boost(ahead.kind.speed)
+				show("Power", ahead.kind.name)
+				Progress.notice(owner, `{ahead.kind.name} for the rest of this run!`);
+				(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients("power", base:PointToWorldSpace(Vector3.new(ahead.x, 5, ahead.z)))
+			end
 		end
 		local progress = math.clamp(-position.Z / Levels.list[level].length, 0, 1)
 		show("Progress", math.floor(progress * 100) / 100)
@@ -278,7 +314,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			furthest = progress
 			show("Banked", math.floor(banked))
 			local now = event or Events.current()
-			show("Multiplier", math.floor(times * (if now then now.pay else 1) * 100) / 100)
+			show("Multiplier", math.floor(times * powerPay * (if now then now.pay else 1) * 100) / 100)
 		end
 		if position.Y < -12 then
 			finish(current, true)
@@ -332,11 +368,19 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			end
 			return false
 		end,
-		restock = function()
+		restock = function(sure: Cargo.Find?): boolean
 			local current = van
 			if phase == "Packing" and current then
-				swap(current)
+				swap(current, sure)
+				return true
 			end
+			return false
+		end,
+		level = function(): number
+			return level
+		end,
+		power = function(kind: Powerups.Kind)
+			certain = kind
 		end,
 		rotate = cargo.rotateHeld,
 		forget = cargo.forget,

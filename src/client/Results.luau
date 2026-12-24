@@ -25,6 +25,7 @@ export type Result = {
 	pay: number,
 	stars: number,
 	event: string?, -- the timed event that raised the pay
+	power: number?, -- what a power-up did to the pay
 	order: string,
 	reward: number, -- 0 if the order wasn't met
 	extra: number, -- streak bonus
@@ -125,7 +126,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
+	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)) .. (if result.power then `, all x{result.power}` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
 	local event = EventKinds.find(result.event)
 	if event then
 		Kit.text(content, `{event.icon} {event.name}: everything x{event.pay}`, 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 137), event.color:Lerp(C.white, 0.35))

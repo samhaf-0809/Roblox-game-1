@@ -15,8 +15,11 @@ function Events.current(): Kinds.Kind?
 	return current
 end
 
+local endsAt = 0
+
 local function set(kind: Kinds.Kind?, seconds: number)
 	current = kind
+	endsAt = os.clock() + seconds
 	workspace.Gravity = Config.GRAVITY * (if kind then kind.gravity else 1)
 	-- When this one ends, or when the next one starts.
 	workspace:SetAttribute("EventClock", workspace:GetServerTimeNow() + seconds)
@@ -24,7 +27,11 @@ local function set(kind: Kinds.Kind?, seconds: number)
 	if kind and Events.began then
 		Events.began(kind)
 	end
-	task.wait(seconds)
+end
+
+-- Starts one now, or with nil stops the one going on.
+function Events.force(kind: Kinds.Kind?)
+	set(kind, if kind then Config.EVENT_SECONDS else Config.EVENT_GAP)
 end
 
 function Events.start()
@@ -33,6 +40,13 @@ function Events.start()
 		local last = 0
 		set(nil, Config.EVENT_FIRST)
 		while true do
+			repeat
+				task.wait(0.25)
+			until os.clock() >= endsAt
+			if current then
+				set(nil, Config.EVENT_GAP)
+				continue
+			end
 			-- Any of them but the one before.
 			local pick = random:NextInteger(1, #Kinds.list - 1)
 			if last > 0 and pick >= last then
@@ -40,7 +54,6 @@ function Events.start()
 			end
 			last = pick
 			set(Kinds.list[pick], Config.EVENT_SECONDS)
-			set(nil, Config.EVENT_GAP)
 		end
 	end)
 end

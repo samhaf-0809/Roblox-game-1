@@ -33,6 +33,7 @@ local Data = {}
 Data.saving = true -- false when progress can't be kept (an unpublished place)
 
 local profiles: { [Player]: Profile } = {}
+local real: { [Player]: Profile } = {} -- while testing, the save to keep instead
 local store: Store? = nil
 
 local function fresh(): Profile
@@ -143,13 +144,50 @@ function Data.load(player: Player): Profile?
 	return nil
 end
 
-local function save(player: Player, release: boolean)
+local function copy(value: any): any
+	if typeof(value) ~= "table" then
+		return value
+	end
+	local new = {}
+	for key, inner in value do
+		new[key] = copy(inner)
+	end
+	return new
+end
+
+-- From here until `restore`, or until they leave, nothing they do is kept.
+function Data.test(player: Player)
 	local profile = profiles[player]
+	if profile and not real[player] then
+		real[player] = copy(profile)
+	end
+end
+
+function Data.isTesting(player: Player): boolean
+	return real[player] ~= nil
+end
+
+function Data.restore(player: Player)
+	if real[player] and profiles[player] then
+		profiles[player] = real[player]
+	end
+	real[player] = nil
+end
+
+-- A brand new profile, only ever while testing.
+function Data.reset(player: Player)
+	if real[player] and profiles[player] then
+		profiles[player] = fresh()
+	end
+end
+
+local function save(player: Player, release: boolean)
+	local profile = real[player] or profiles[player]
 	if profile and store then
 		Data.write(store, keyOf(player), owner(), os.time(), profile, release)
 	end
 	if release then
-		profiles[player] = nil
+		profiles[player], real[player] = nil, nil
 	end
 end
 

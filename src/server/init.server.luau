@@ -9,7 +9,7 @@ remotes.Name = "Remotes"
 for _, name in {
 	-- client to server
 	"RotateCargo", "RestartRun", "PickLevel", "BuyUpgrade", "BuyLevel", "BuyVehicle", "UseVehicle", "ClaimDaily", "Ready",
-	"KeepFind", "SellFind", "CollectShowroom",
+	"KeepFind", "SellFind", "CollectShowroom", "Admin",
 	-- server to client
 	"Profile", "Result", "Effect", "Notice",
 } do
@@ -24,4 +24,5 @@ Progress.prepare(remotes)
 require(Systems:WaitForChild("Lanes")).start(remotes)
 require(Systems:WaitForChild("Showroom")).start()
 require(Systems:WaitForChild("Events")).start()
+require(Systems:WaitForChild("Admin")).start()
 Progress.start()
