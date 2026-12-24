@@ -2,12 +2,15 @@
 -- Builds the van and drives it from its VehicleSeat. The front faces -Z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Upgrades = require(Shared:WaitForChild("Upgrades"))
 
 export type Van = {
 	model: Model,
 	chassis: Part,
 	seat: VehicleSeat,
+	carryHeight: number, -- just above the walls
 	contains: (position: Vector3) -> boolean,
 	stop: () -> (),
 	destroy: () -> (),
@@ -15,14 +18,14 @@ export type Van = {
 
 local Van = {}
 
-local WIDTH, LENGTH, FLOOR = 9, 20, 1
+local WIDTH, BASE_LENGTH, FLOOR = 9, 20, 1
 local CAB_LENGTH = 6
 local UP = Vector3.yAxis
 
-function Van.create(): Van
-	local tune = Config.VAN
-	local wall = tune.bedWallHeight
-	local radius = tune.wheelRadius
+function Van.create(stats: Upgrades.Stats, gold: boolean): Van
+	local wall = stats.wallHeight
+	local radius = Config.WHEEL_RADIUS
+	local LENGTH = BASE_LENGTH + stats.bedExtra
 	local origin = CFrame.new(0, radius + 1.2, 0)
 
 	local model = Instance.new("Model")
@@ -55,21 +58,61 @@ function Van.create(): Van
 		return p
 	end
 
-	local paint = Color3.fromRGB(240, 120, 60)
+	-- Trim is only for looks: it weighs nothing and touches nothing.
+	local function trim(size: Vector3, offset: Vector3, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+		local p = body("Trim", size, offset, color)
+		if shape then
+			p.Shape = shape
+			p.Size = size
+		end
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.Massless = true
+		return p
+	end
+
+	local paint = if gold then Color3.fromRGB(255, 196, 46) else Color3.fromRGB(255, 122, 48)
+	local dark = if gold then Color3.fromRGB(206, 142, 20) else Color3.fromRGB(206, 84, 28)
+	local cream, ink, chrome = Color3.fromRGB(255, 244, 222), Color3.fromRGB(44, 36, 58), Color3.fromRGB(206, 214, 226)
 	local top = FLOOR / 2
-	local bedFront = -LENGTH / 2 + CAB_LENGTH
+	local front = -LENGTH / 2
+	local bedFront = front + CAB_LENGTH
 	local bedLength = LENGTH - CAB_LENGTH
 	local bedMiddle = bedFront + bedLength / 2
-	for _, x in { -WIDTH / 2 + 0.25, WIDTH / 2 - 0.25 } do
+	local side = WIDTH / 2
+
+	for _, x in { -side + 0.25, side - 0.25 } do
 		body("Side", Vector3.new(0.5, wall, bedLength), Vector3.new(x, top + wall / 2, bedMiddle), paint)
+		local out = math.sign(x)
+		trim(Vector3.new(0.7, 0.35, bedLength), Vector3.new(x, top + wall, bedMiddle), cream)
+		trim(Vector3.new(0.1, 0.5, LENGTH - 0.4), Vector3.new(out * (side + 0.03), top + 0.6, 0), cream)
+		body("Door", Vector3.new(0.5, 2.6, CAB_LENGTH - 1.5), Vector3.new(x, top + 1.3, front + 1.5 + (CAB_LENGTH - 1.5) / 2), paint)
+		trim(Vector3.new(0.12, 0.25, 0.9), Vector3.new(out * (side + 0.05), top + 2, front + 4.6), chrome, Enum.Material.Metal)
+		body("Pillar", Vector3.new(0.5, 5.6, 0.5), Vector3.new(x, top + 2.8, front + 1.75), paint)
+		trim(Vector3.new(0.4, 1.1, 0.8), Vector3.new(out * (side + 0.6), top + 3.2, front + 2), ink)
+		-- Lights, front and back.
+		trim(Vector3.new(0.3, 1.3, 1.3), Vector3.new(x * 0.78, top + 0.9, front - 0.1), Color3.fromRGB(255, 250, 214), Enum.Material.Neon, Enum.PartType.Ball)
+		trim(Vector3.new(0.8, 0.7, 0.2), Vector3.new(x * 0.86, top + 0.7, LENGTH / 2 + 0.05), Color3.fromRGB(255, 60, 50), Enum.Material.Neon)
 	end
-	body("Tailgate", Vector3.new(WIDTH - 1, wall, 0.5), Vector3.new(0, top + wall / 2, LENGTH / 2 - 0.25), paint)
-	body("CabBack", Vector3.new(WIDTH, 5.5, 0.5), Vector3.new(0, top + 2.75, bedFront - 0.25), paint)
-	body("Bonnet", Vector3.new(WIDTH, 2, 1.5), Vector3.new(0, top + 1, -LENGTH / 2 + 0.75), paint)
-	for _, x in { -WIDTH / 2 + 0.25, WIDTH / 2 - 0.25 } do
-		body("Pillar", Vector3.new(0.5, 5.5, 0.5), Vector3.new(x, top + 2.75, -LENGTH / 2 + 1.25), paint)
+	body("Tailgate", Vector3.new(WIDTH - 1, wall, 0.5), Vector3.new(0, top + wall / 2, LENGTH / 2 - 0.25), dark)
+	trim(Vector3.new(WIDTH, 0.35, 0.7), Vector3.new(0, top + wall, LENGTH / 2 - 0.25), cream)
+	trim(Vector3.new(2.6, 0.9, 0.12), Vector3.new(0, top + 0.7, LENGTH / 2 + 0.03), cream)
+	body("CabBack", Vector3.new(WIDTH, 5.6, 0.5), Vector3.new(0, top + 2.8, bedFront - 0.25), dark)
+	trim(Vector3.new(5, 1.7, 0.56), Vector3.new(0, top + 4, bedFront - 0.25), Color3.fromRGB(150, 216, 244), Enum.Material.Glass)
+	body("Bonnet", Vector3.new(WIDTH, 2.4, 1.6), Vector3.new(0, top + 1.2, front + 0.8), paint)
+	trim(Vector3.new(4, 0.9, 0.2), Vector3.new(0, top + 0.9, front - 0.05), ink)
+	trim(Vector3.new(WIDTH + 0.4, 0.7, 0.7), Vector3.new(0, 0, front - 0.2), chrome, Enum.Material.Metal)
+	trim(Vector3.new(WIDTH + 0.4, 0.7, 0.7), Vector3.new(0, 0, LENGTH / 2 + 0.2), chrome, Enum.Material.Metal)
+	local glass = trim(Vector3.new(WIDTH - 1, 3, 0.15), Vector3.new(0, top + 3.9, front + 1.7), Color3.fromRGB(170, 226, 250), Enum.Material.Glass)
+	glass.Transparency = 0.6
+	body("Roof", Vector3.new(WIDTH + 0.2, 0.5, CAB_LENGTH - 1), Vector3.new(0, top + 5.8, front + 1.2 + (CAB_LENGTH - 1) / 2), cream)
+	trim(Vector3.new(3, 0.6, 1.2), Vector3.new(0, top + 6.3, front + 3.8), Color3.fromRGB(255, 196, 50), Enum.Material.Neon)
+	-- Planks on the bed floor.
+	for i = 0, 3 do
+		trim(Vector3.new(1.9, 0.08, bedLength - 0.6), Vector3.new(-3 + i * 2, top + 0.02, bedMiddle), if i % 2 == 0 then Color3.fromRGB(176, 124, 78) else Color3.fromRGB(158, 108, 66), Enum.Material.WoodPlanks)
 	end
-	body("Roof", Vector3.new(WIDTH, 0.4, CAB_LENGTH), Vector3.new(0, top + 5.7, -LENGTH / 2 + CAB_LENGTH / 2), paint)
 
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "DriverSeat"
@@ -103,13 +146,13 @@ function Van.create(): Van
 
 	local mass = 0
 	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") then
+		if p:IsA("BasePart") and not p.Massless then
 			mass += p:GetMass()
 		end
 	end
 	local perWheel = mass / 4
-	local stiffness = perWheel * workspace.Gravity / tune.springSag
-	local damping = 2 * tune.springDamping * math.sqrt(stiffness * perWheel)
+	local stiffness = perWheel * workspace.Gravity / stats.springSag
+	local damping = 2 * stats.springDamping * math.sqrt(stiffness * perWheel)
 
 	local motors: { CylindricalConstraint } = {}
 	local steering: { Attachment } = {}
@@ -133,13 +176,30 @@ function Van.create(): Van
 		wheel.Parent = model
 		-- Without this a turned wheel jams against the body and stops the van dead.
 		for _, other in model:GetChildren() do
-			if other:IsA("BasePart") and other.Name ~= "Wheel" then
+			if other:IsA("BasePart") and other.CanCollide and other.Name ~= "Wheel" then
 				local ignore = Instance.new("NoCollisionConstraint")
 				ignore.Part0 = wheel
 				ignore.Part1 = other
 				ignore.Parent = wheel
 			end
 		end
+
+		local cap = Instance.new("Part")
+		cap.Name = "Wheel"
+		cap.Shape = Enum.PartType.Cylinder
+		cap.Size = Vector3.new(1.36, radius * 1.1, radius * 1.1)
+		cap.CFrame = wheel.CFrame
+		cap.Color = if gold then Color3.fromRGB(255, 224, 120) else Color3.fromRGB(226, 230, 238)
+		cap.Material = Enum.Material.Metal
+		cap.CanCollide = false
+		cap.CanTouch = false
+		cap.CanQuery = false
+		cap.Massless = true
+		local bolt = Instance.new("WeldConstraint")
+		bolt.Part0 = wheel
+		bolt.Part1 = cap
+		bolt.Parent = cap
+		cap.Parent = model
 
 		local axle = Instance.new("Attachment")
 		axle.Parent = wheel
@@ -161,7 +221,7 @@ function Van.create(): Van
 		joint.LowerLimit = -1
 		joint.UpperLimit = 1
 		joint.AngularActuatorType = Enum.ActuatorType.Motor
-		joint.MotorMaxTorque = tune.motorTorque
+		joint.MotorMaxTorque = Config.MOTOR_TORQUE
 		joint.MotorMaxAngularAcceleration = 60
 		joint.Parent = chassis
 		table.insert(motors, joint)
@@ -169,7 +229,7 @@ function Van.create(): Van
 		local spring = Instance.new("SpringConstraint")
 		spring.Attachment0 = springTop
 		spring.Attachment1 = axle
-		spring.FreeLength = springHeight + tune.springSag
+		spring.FreeLength = springHeight + stats.springSag
 		spring.Stiffness = stiffness
 		spring.Damping = damping
 		spring.Parent = chassis
@@ -185,10 +245,10 @@ function Van.create(): Van
 	local connection = RunService.Heartbeat:Connect(function(dt)
 		local occupied = seat.Occupant ~= nil and not stopped
 		local throttle = if occupied then seat.ThrottleFloat else 0
-		local target = throttle * (if throttle >= 0 then tune.topSpeed else tune.reverseSpeed)
+		local target = throttle * (if throttle >= 0 then stats.topSpeed else Config.REVERSE_SPEED)
 		-- Ease towards the target so setting off doesn't throw the load out.
 		local slowing = math.abs(target) < math.abs(speed) or target * speed < 0
-		local change = (if slowing then tune.braking else tune.acceleration) * dt
+		local change = (if slowing then Config.BRAKING else stats.acceleration) * dt
 		speed += math.clamp(target - speed, -change, change)
 		for _, motor in motors do
 			motor.AngularVelocity = -speed / radius
@@ -196,8 +256,8 @@ function Van.create(): Van
 		local goal = if occupied then seat.SteerFloat else 0
 		steer += (goal - steer) * math.min(1, dt * 8)
 		-- Turn the wheels less at speed, or a tap would spin the van.
-		local fast = math.clamp(math.abs(speed) / tune.topSpeed, 0, 1)
-		local degrees = tune.maxSteerDegrees + (tune.fastSteerDegrees - tune.maxSteerDegrees) * fast
+		local fast = math.clamp(math.abs(speed) / stats.topSpeed, 0, 1)
+		local degrees = Config.STEER_DEGREES + (Config.FAST_STEER_DEGREES - Config.STEER_DEGREES) * fast
 		local axleDirection = CFrame.Angles(0, -math.rad(degrees) * steer, 0) * Vector3.xAxis
 		for _, mount in steering do
 			mount.CFrame = CFrame.fromMatrix(mount.Position, UP, axleDirection)
@@ -208,6 +268,7 @@ function Van.create(): Van
 		model = model,
 		chassis = chassis,
 		seat = seat,
+		carryHeight = origin.Y + top + wall + 0.5,
 		contains = function(position: Vector3): boolean
 			local p = chassis.CFrame:PointToObjectSpace(position)
 			return math.abs(p.X) <= WIDTH / 2 and p.Z >= bedFront and p.Z <= LENGTH / 2 and p.Y > 0 and p.Y < 14

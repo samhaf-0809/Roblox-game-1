@@ -1,79 +1,95 @@
 --!strict
--- The HUD and the rotate key. Everything that matters is decided by the server.
+-- The only client entry point. It draws what the server says and asks for
+-- things; it never decides anything that matters.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Effects = require(script:WaitForChild("Effects"))
+local Hud = require(script:WaitForChild("Hud"))
+local Menus = require(script:WaitForChild("Menus"))
+local Results = require(script:WaitForChild("Results"))
+
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local rotate = remotes:WaitForChild("RotateCargo") :: RemoteEvent
-local restart = remotes:WaitForChild("RestartRun") :: RemoteEvent
+local function remote(name: string): RemoteEvent
+	return remotes:WaitForChild(name) :: RemoteEvent
+end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "HUD"
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local function style(object: TextLabel | TextButton, size: UDim2, position: UDim2, textSize: number)
-	object.AnchorPoint = Vector2.new(0.5, 0)
-	object.Size = size
-	object.Position = position
-	object.BackgroundColor3 = Color3.fromRGB(28, 30, 38)
-	object.BackgroundTransparency = 0.2
-	object.Font = Enum.Font.FredokaOne
-	object.TextColor3 = Color3.new(1, 1, 1)
-	object.TextSize = textSize
-	object.TextWrapped = true
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = object
-	object.Parent = gui
+local rotateCargo, restartRun, pickLevel = remote("RotateCargo"), remote("RestartRun"), remote("PickLevel")
+local buyUpgrade, claimDaily, ready = remote("BuyUpgrade"), remote("ClaimDaily"), remote("Ready")
+
+local function pick(level: number)
+	if workspace:GetAttribute("Phase") == "Driving" then
+		Hud.notice("Finish this drive first, or start over")
+		return
+	end
+	Menus.close()
+	Results.hide()
+	pickLevel:FireServer(level)
+end
+local function restart()
+	Results.hide()
+	restartRun:FireServer()
+end
+local function rotate()
+	rotateCargo:FireServer()
 end
 
-local status = Instance.new("TextLabel")
-style(status, UDim2.new(0.9, 0, 0, 60), UDim2.new(0.5, 0, 0, 8), 17)
-local limit = Instance.new("UISizeConstraint")
-limit.MaxSize = Vector2.new(430, 60)
-limit.Parent = status
+Hud.start(gui, { rotate = rotate, restart = restart })
+Results.start(gui, {
+	again = restart,
+	pick = pick,
+	garage = function()
+		Menus.open("Garage")
+	end,
+})
+Menus.start(gui, {
+	pick = pick,
+	buy = function(id: string)
+		buyUpgrade:FireServer(id)
+	end,
+	claim = function()
+		claimDaily:FireServer()
+	end,
+})
+Effects.start(Hud.setSpeed)
 
-local result = Instance.new("TextLabel")
-style(result, UDim2.new(0.9, 0, 0, 120), UDim2.fromScale(0.5, 0.35), 28)
-local resultLimit = Instance.new("UISizeConstraint")
-resultLimit.MaxSize = Vector2.new(560, 120)
-resultLimit.Parent = result
-
-local rotateButton = Instance.new("TextButton")
-style(rotateButton, UDim2.fromOffset(110, 44), UDim2.new(0.5, -62, 1, -110), 18)
-rotateButton.Text = "Rotate (R)"
-
-local restartButton = Instance.new("TextButton")
-style(restartButton, UDim2.fromOffset(110, 44), UDim2.new(0.5, 62, 1, -110), 18)
-restartButton.Text = "Start over"
-
-rotateButton.Activated:Connect(function()
-	rotate:FireServer()
+local greeted = false
+remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
+	Hud.setProfile(profile)
+	Menus.refresh(profile)
+	if not greeted then
+		greeted = true
+		if profile.canClaim then
+			Menus.open("Daily")
+		end
+		if not profile.saving then
+			Hud.notice("Test copy: progress isn't being saved")
+		end
+	end
 end)
-restartButton.Activated:Connect(function()
-	restart:FireServer()
+remote("Result").OnClientEvent:Connect(function(result: Results.Result)
+	Menus.close()
+	Results.show(result)
 end)
+remote("Effect").OnClientEvent:Connect(Effects.play)
+remote("Notice").OnClientEvent:Connect(Hud.notice)
+workspace:GetAttributeChangedSignal("Phase"):Connect(function()
+	if workspace:GetAttribute("Phase") ~= "Results" then
+		Results.hide()
+	end
+end)
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == Enum.KeyCode.R then
-		rotate:FireServer()
+		rotate()
 	end
 end)
 
-local function refresh()
-	local phase = workspace:GetAttribute("Phase")
-	local load = `{workspace:GetAttribute("LoadCount") or 0} items, ${workspace:GetAttribute("LoadValue") or 0}`
-	if phase == "Driving" then
-		status.Text = string.format("In the van: %s   Speed bonus x%.1f", load, workspace:GetAttribute("Bonus") or 1)
-	else
-		status.Text = `Drag stuff into the van, then hop in and drive.\nIn the van: {load}`
-	end
-	local text = workspace:GetAttribute("Result") or ""
-	result.Text = text
-	result.Visible = text ~= ""
-	rotateButton.Visible = phase == "Packing"
-end
-
-workspace.AttributeChanged:Connect(refresh)
-refresh()
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+ready:FireServer()

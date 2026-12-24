@@ -1,0 +1,198 @@
+--!strict
+-- Loads and saves player profiles. One server owns a profile at a time, so
+-- hopping servers can't duplicate or lose anything.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+export type Profile = {
+	version: number,
+	cash: number,
+	runs: number,
+	gold: boolean, -- owns the gold van paint
+	upgrades: { [string]: number },
+	stars: { [string]: number }, -- best stars, by level number as text
+	daily: { day: number, streak: number },
+}
+type Store = { UpdateAsync: (any, string, (any) -> any) -> any }
+
+local VERSION = 1
+local AUTOSAVE = 60
+local LOCK_STALE = 180
+
+local Data = {}
+Data.saving = true -- false when progress can't be kept (an unpublished place)
+
+local profiles: { [Player]: Profile } = {}
+local store: Store? = nil
+
+local function fresh(): Profile
+	return { version = VERSION, cash = 0, runs = 0, gold = false, upgrades = {}, stars = {}, daily = { day = 0, streak = 0 } }
+end
+
+-- Fills in anything a older save is missing.
+local function complete(data: any): Profile
+	local base: any = fresh()
+	for key, value in base do
+		if typeof(data[key]) ~= typeof(value) then
+			data[key] = value
+		end
+	end
+	data.version = VERSION
+	return data
+end
+
+local function retry(fn: () -> any): (boolean, any)
+	local pause = 1
+	local ok, result = false, nil
+	for attempt = 1, 4 do
+		ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		warn(`Saving: attempt {attempt} failed: {result}`)
+		if attempt < 4 then
+			task.wait(pause)
+			pause *= 2
+		end
+	end
+	return false, result
+end
+
+-- Takes ownership of a profile. Returns nil and a reason when it can't.
+function Data.claim(from: Store, key: string, owner: string, now: number): (Profile?, string?)
+	local busy = false
+	local ok, saved = retry(function()
+		return from:UpdateAsync(key, function(old: any)
+			busy = false
+			old = old or { profile = fresh() }
+			if old.owner and old.owner ~= owner and now - (old.time or 0) < LOCK_STALE then
+				busy = true
+				return nil
+			end
+			old.owner = owner
+			old.time = now
+			old.profile = complete(old.profile)
+			return old
+		end)
+	end)
+	if not ok then
+		return nil, "failed"
+	elseif busy or not saved then
+		return nil, "busy"
+	end
+	return saved.profile, nil
+end
+
+-- Writes a profile back, unless another server has taken it since.
+function Data.write(to: Store, key: string, owner: string, now: number, profile: Profile, release: boolean): boolean
+	return (retry(function()
+		return to:UpdateAsync(key, function(old: any)
+			if old and old.owner and old.owner ~= owner then
+				return nil
+			end
+			return { owner = if release then nil else owner, time = now, profile = profile }
+		end)
+	end))
+end
+
+local function keyOf(player: Player): string
+	return `player_{player.UserId}`
+end
+
+-- Studio gives every session an empty JobId.
+local function owner(): string
+	return if game.JobId ~= "" then game.JobId else "studio"
+end
+
+function Data.get(player: Player): Profile?
+	return profiles[player]
+end
+
+function Data.load(player: Player): Profile?
+	if not store then
+		profiles[player] = fresh()
+		return profiles[player]
+	end
+	for attempt = 1, 5 do
+		local profile, problem = Data.claim(store, keyOf(player), owner(), os.time())
+		if profile then
+			if not player.Parent then
+				Data.write(store, keyOf(player), owner(), os.time(), profile, true)
+				return nil
+			end
+			profiles[player] = profile
+			return profile
+		end
+		if problem == "failed" then
+			break
+		end
+		task.wait(3)
+	end
+	-- Playing on with an empty profile would overwrite the real one.
+	player:Kick("Your save couldn't be loaded, so we stopped to keep it safe. Please rejoin in a minute.")
+	return nil
+end
+
+local function save(player: Player, release: boolean)
+	local profile = profiles[player]
+	if profile and store then
+		Data.write(store, keyOf(player), owner(), os.time(), profile, release)
+	end
+	if release then
+		profiles[player] = nil
+	end
+end
+
+function Data.start()
+	if game.PlaceId == 0 then
+		Data.saving = false -- never published, so Roblox has nowhere to save
+	else
+		local ok, result = pcall(function()
+			return DataStoreService:GetDataStore("PackTheVan_v1")
+		end)
+		if ok then
+			store = result :: any
+		end
+		if RunService:IsStudio() then
+			local allowed = ok and pcall(function()
+				(result :: any):GetAsync("studio_check")
+			end)
+			if not allowed then
+				store = nil
+			end
+		elseif not ok then
+			error("Data stores are unavailable: " .. tostring(result))
+		end
+		Data.saving = store ~= nil
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		save(player, true)
+	end)
+	game:BindToClose(function()
+		local waiting = 0
+		for player in profiles do
+			waiting += 1
+			task.spawn(function()
+				save(player, true)
+				waiting -= 1
+			end)
+		end
+		local started = os.clock()
+		while waiting > 0 and os.clock() - started < 25 do
+			task.wait(0.1)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE)
+			for player in table.clone(profiles) do
+				task.spawn(save, player, false)
+				task.wait(0.5)
+			end
+		end
+	end)
+end
+
+return Data

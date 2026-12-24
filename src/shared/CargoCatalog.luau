@@ -1,0 +1,162 @@
+--!strict
+-- Every item: one simple solid shape for the physics, plus pieces to look at.
+
+export type Piece = { size: Vector3, at: Vector3, color: Color3, shape: Enum.PartType, material: Enum.Material, upright: boolean?, clear: number? }
+export type Def = {
+	value: number,
+	size: Vector3,
+	shape: Enum.PartType,
+	color: Color3,
+	material: Enum.Material?,
+	hidden: boolean?, -- only the pieces are drawn
+	risk: ("glass" | "bomb" | "chicken")?,
+	pieces: { Piece }?,
+}
+
+local Block, Ball, Cylinder = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
+local Smooth, Wood, Metal, Glass, Neon = Enum.Material.SmoothPlastic, Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Glass, Enum.Material.Neon
+local v = Vector3.new
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+local function box(size: Vector3, at: Vector3, color: Color3, material: Enum.Material?): Piece
+	return { size = size, at = at, color = color, shape = Block, material = material or Smooth }
+end
+local function ball(diameter: number, at: Vector3, color: Color3, material: Enum.Material?): Piece
+	return { size = v(diameter, diameter, diameter), at = at, color = color, shape = Ball, material = material or Smooth }
+end
+-- A cylinder standing up.
+local function can(diameter: number, height: number, at: Vector3, color: Color3, material: Enum.Material?): Piece
+	return { size = v(height, diameter, diameter), at = at, color = color, shape = Cylinder, material = material or Smooth, upright = true }
+end
+-- A cylinder lying along X.
+local function rod(diameter: number, length: number, at: Vector3, color: Color3, material: Enum.Material?): Piece
+	return { size = v(length, diameter, diameter), at = at, color = color, shape = Cylinder, material = material or Smooth }
+end
+local function clear(piece: Piece, amount: number): Piece
+	piece.clear = amount
+	return piece
+end
+
+local white, black, gold = rgb(245, 245, 245), rgb(35, 35, 42), rgb(255, 200, 50)
+local red, blue, brown = rgb(214, 62, 58), rgb(66, 130, 230), rgb(140, 90, 50)
+
+local function present(paper: Color3, ribbon: Color3): Def
+	return {
+		value = 160, size = v(2.8, 2.8, 2.8), shape = Block, color = paper,
+		pieces = { box(v(0.5, 2.9, 2.9), v(0, 0, 0), ribbon), box(v(2.9, 2.9, 0.5), v(0, 0, 0), ribbon), ball(0.9, v(-0.4, 1.6, 0), ribbon), ball(0.9, v(0.4, 1.6, 0), ribbon) },
+	}
+end
+
+local function bird(body: Color3, comb: Color3, material: Enum.Material?): { Piece }
+	return {
+		ball(2.4, v(0, -0.2, 0.2), body, material), ball(1.4, v(0, 1.1, -0.6), body, material),
+		box(v(0.35, 0.3, 0.6), v(0, 1.1, -1.4), rgb(255, 160, 40)), box(v(0.25, 0.5, 0.8), v(0, 1.9, -0.6), comb),
+		ball(0.25, v(-0.5, 1.3, -1.1), black), ball(0.25, v(0.5, 1.3, -1.1), black), box(v(0.3, 1.2, 1), v(0, 0.5, 1.4), body, material),
+		box(v(0.2, 0.6, 0.2), v(-0.4, -1.5, 0), rgb(255, 160, 40)), box(v(0.2, 0.6, 0.2), v(0.4, -1.5, 0), rgb(255, 160, 40)),
+	}
+end
+
+local Catalog: { [string]: Def } = {
+	-- Maple Street
+	["Sofa"] = {
+		value = 110, size = v(7, 2.6, 3), shape = Block, color = red, hidden = true,
+		pieces = {
+			box(v(7, 1.1, 3), v(0, -0.75, 0), rgb(180, 50, 48)), box(v(7, 2.6, 0.9), v(0, 0, 1.05), red),
+			box(v(0.9, 2, 3), v(-3.05, -0.3, 0), red), box(v(0.9, 2, 3), v(3.05, -0.3, 0), red),
+			box(v(2.5, 0.5, 2), v(-1.3, 0.05, -0.4), rgb(236, 104, 92)), box(v(2.5, 0.5, 2), v(1.3, 0.05, -0.4), rgb(236, 104, 92)),
+		},
+	},
+	["Fridge"] = {
+		value = 120, size = v(3, 6, 3), shape = Block, color = rgb(225, 234, 240),
+		pieces = { box(v(3.05, 0.12, 3.05), v(0, 1, 0), rgb(130, 140, 150)), box(v(0.2, 1.4, 0.25), v(1, 2, -1.6), rgb(120, 130, 140), Metal), box(v(0.2, 2, 0.25), v(1, -0.6, -1.6), rgb(120, 130, 140), Metal), box(v(0.7, 0.7, 0.1), v(-0.6, 2, -1.53), gold) },
+	},
+	["Telly"] = {
+		value = 130, size = v(4.6, 3, 0.8), shape = Block, color = black, risk = "glass",
+		pieces = { box(v(4.2, 2.5, 0.1), v(0, 0.05, -0.4), rgb(90, 200, 240), Neon) },
+	},
+	["Fish tank"] = {
+		value = 160, size = v(3.6, 2.6, 2.4), shape = Block, color = blue, hidden = true, risk = "glass",
+		pieces = {
+			clear(box(v(3.6, 2.4, 2.4), v(0, 0, 0), rgb(150, 215, 255), Glass), 0.55), box(v(3.5, 0.4, 2.3), v(0, -1, 0), rgb(235, 205, 140), Enum.Material.Sand),
+			box(v(3.7, 0.25, 2.5), v(0, 1.2, 0), black), ball(0.8, v(-0.7, 0.1, 0), rgb(255, 130, 40)), box(v(0.5, 0.5, 0.1), v(-0.1, 0.1, 0), rgb(255, 130, 40)), box(v(0.3, 1.2, 0.3), v(1.1, -0.4, 0.4), rgb(60, 180, 90)),
+		},
+	},
+	["Beach ball"] = {
+		value = 60, size = v(3.4, 3.4, 3.4), shape = Ball, color = rgb(255, 214, 70),
+		pieces = { can(3.1, 0.6, v(0, 0.8, 0), red), can(3.1, 0.6, v(0, -0.8, 0), blue), can(1, 3.42, v(0, 0, 0), white) },
+	},
+	["Bowling ball"] = {
+		value = 80, size = v(2, 2, 2), shape = Ball, color = rgb(84, 52, 168),
+		pieces = { ball(0.35, v(-0.25, 0.85, -0.3), black), ball(0.35, v(0.25, 0.85, -0.3), black), ball(0.35, v(0, 0.9, 0.2), black) },
+	},
+	["Washing machine"] = {
+		value = 110, size = v(3.2, 3.6, 3), shape = Block, color = white,
+		pieces = { { size = v(0.2, 2.1, 2.1), at = v(1.6, -0.3, 0), color = rgb(150, 160, 170), shape = Cylinder, material = Metal }, { size = v(0.3, 1.6, 1.6), at = v(1.6, -0.3, 0), color = rgb(90, 180, 230), shape = Cylinder, material = Glass }, box(v(0.1, 0.5, 2.6), v(1.6, 1.4, 0), rgb(180, 190, 200)) },
+	},
+	["Rolled rug"] = {
+		value = 70, size = v(7, 1.6, 1.6), shape = Cylinder, color = rgb(70, 160, 140), material = Enum.Material.Fabric,
+		pieces = { rod(1.66, 0.5, v(-2.4, 0, 0), gold), rod(1.66, 0.5, v(2.4, 0, 0), gold), rod(0.7, 7.05, v(0, 0, 0), rgb(236, 224, 190)) },
+	},
+	["Moving box"] = {
+		value = 40, size = v(3, 3, 3), shape = Block, color = rgb(208, 166, 112), material = Enum.Material.Cardboard,
+		pieces = { box(v(0.6, 3.04, 3.04), v(0, 0, 0), rgb(236, 208, 150)) },
+	},
+	["Tall lamp"] = {
+		value = 120, size = v(1.8, 6.4, 1.8), shape = Block, color = gold, hidden = true, risk = "glass",
+		pieces = { can(1.8, 0.4, v(0, -3, 0), black), can(0.3, 5, v(0, -0.6, 0), gold, Metal), can(1.9, 1.7, v(0, 2.3, 0), rgb(255, 238, 170), Neon) },
+	},
+
+	-- Farm Lane
+	["Hay bale"] = { value = 100, size = v(4, 3, 3), shape = Cylinder, color = rgb(232, 196, 96), material = Enum.Material.Grass, pieces = { rod(3.06, 0.3, v(-1.1, 0, 0), brown), rod(3.06, 0.3, v(1.1, 0, 0), brown) } },
+	["Milk churn"] = { value = 140, size = v(2.2, 3.8, 2.2), shape = Block, color = white, hidden = true, pieces = { can(2.2, 2.6, v(0, -0.6, 0), rgb(190, 200, 210), Metal), can(1.4, 0.8, v(0, 1.1, 0), rgb(190, 200, 210), Metal), can(1.7, 0.4, v(0, 1.7, 0), rgb(150, 160, 172), Metal) } },
+	["Pumpkin"] = { value = 110, size = v(3, 3, 3), shape = Ball, color = rgb(244, 130, 40), pieces = { can(0.5, 0.8, v(0, 1.6, 0), rgb(70, 130, 60)), box(v(0.5, 0.5, 0.2), v(-0.6, 0.3, -1.38), black), box(v(0.5, 0.5, 0.2), v(0.6, 0.3, -1.38), black), box(v(1.4, 0.25, 0.2), v(0, -0.4, -1.42), black) } },
+	["Egg crate"] = {
+		value = 200, size = v(3.4, 1.8, 2.4), shape = Block, color = brown, hidden = true, risk = "glass",
+		pieces = { box(v(3.4, 1, 2.4), v(0, -0.4, 0), rgb(176, 124, 76), Wood), ball(0.9, v(-1, 0.3, -0.5), white), ball(0.9, v(0, 0.3, -0.5), rgb(248, 226, 196)), ball(0.9, v(1, 0.3, -0.5), white), ball(0.9, v(-1, 0.3, 0.5), rgb(248, 226, 196)), ball(0.9, v(0, 0.3, 0.5), white), ball(0.9, v(1, 0.3, 0.5), rgb(248, 226, 196)) },
+	},
+	["Apple crate"] = {
+		value = 120, size = v(3.2, 2.2, 2.6), shape = Block, color = brown, hidden = true,
+		pieces = { box(v(3.2, 1.6, 2.6), v(0, -0.3, 0), rgb(190, 136, 82), Wood), ball(1, v(-0.9, 0.6, -0.5), red), ball(1, v(0.1, 0.6, -0.6), rgb(120, 190, 70)), ball(1, v(1, 0.6, -0.3), red), ball(1, v(-0.5, 0.6, 0.6), red), ball(1, v(0.6, 0.6, 0.6), red) },
+	},
+	["Scarecrow"] = { value = 150, size = v(4, 5.6, 1.2), shape = Block, color = brown, hidden = true, pieces = { box(v(0.4, 5.6, 0.4), v(0, 0, 0), brown, Wood), box(v(4, 0.9, 0.9), v(0, 0.8, 0), blue), box(v(1.6, 2, 1), v(0, 0, 0), blue), ball(1.4, v(0, 1.9, 0), rgb(236, 206, 140)), can(2, 0.2, v(0, 2.4, 0), brown), can(1.2, 0.7, v(0, 2.6, 0), brown) } },
+	["Barrel"] = { value = 100, size = v(3.6, 2.8, 2.8), shape = Cylinder, color = rgb(158, 104, 58), material = Wood, pieces = { rod(2.9, 0.25, v(-1.1, 0, 0), rgb(90, 95, 105), Metal), rod(2.9, 0.25, v(1.1, 0, 0), rgb(90, 95, 105), Metal) } },
+	["Beehive"] = { value = 170, size = v(2.8, 3.2, 2.8), shape = Block, color = gold, hidden = true, pieces = { can(2.8, 0.9, v(0, -1.1, 0), rgb(240, 186, 70)), can(2.5, 0.9, v(0, -0.2, 0), rgb(252, 204, 92)), can(1.9, 0.9, v(0, 0.7, 0), rgb(240, 186, 70)), can(1, 0.5, v(0, 1.35, 0), rgb(252, 204, 92)), ball(0.7, v(0, -0.9, -1.2), black) } },
+	["Chicken"] = { value = 260, size = v(2.4, 3.6, 2.8), shape = Block, color = white, hidden = true, risk = "chicken", pieces = bird(white, red) },
+
+	-- Frosty Pass
+	["Red present"] = present(red, gold),
+	["Blue present"] = present(blue, white),
+	["Snow globe"] = { value = 300, size = v(3, 3.8, 3), shape = Block, color = white, hidden = true, risk = "glass", pieces = { can(2.8, 0.9, v(0, -1.4, 0), brown, Wood), clear(ball(3, v(0, 0.4, 0), rgb(200, 235, 255), Glass), 0.6), can(2.3, 0.3, v(0, -0.5, 0), white), can(1, 1.2, v(0, 0.2, 0), rgb(50, 150, 80)) } },
+	["Ice swan"] = { value = 280, size = v(3.4, 3.6, 2), shape = Block, color = blue, hidden = true, risk = "glass", pieces = { ball(2, v(-0.3, -0.7, 0), rgb(176, 228, 255), Glass), box(v(2.4, 0.5, 2), v(0, -1.5, 0), rgb(176, 228, 255), Glass), box(v(0.5, 2.4, 0.5), v(1, 0.4, 0), rgb(176, 228, 255), Glass), box(v(1.1, 0.5, 0.5), v(1.2, 1.5, 0), rgb(176, 228, 255), Glass), box(v(1.6, 1, 0.3), v(-0.9, 0.3, 0), rgb(210, 240, 255), Glass) } },
+	["Christmas tree"] = { value = 220, size = v(3, 5.6, 3), shape = Block, color = brown, hidden = true, pieces = { can(0.7, 1, v(0, -2.3, 0), brown, Wood), can(3, 1.2, v(0, -1.3, 0), rgb(44, 130, 70)), can(2.3, 1.2, v(0, -0.1, 0), rgb(54, 150, 80)), can(1.5, 1.2, v(0, 1.1, 0), rgb(44, 130, 70)), ball(0.8, v(0, 2.2, 0), gold, Neon), ball(0.5, v(1.1, -0.8, -0.9), red), ball(0.5, v(-0.8, 0.3, -0.9), blue), ball(0.5, v(0.5, 1.2, -0.6), gold) } },
+	["Penguin"] = { value = 210, size = v(2.4, 3.8, 2.2), shape = Block, color = black, hidden = true, pieces = { can(2.3, 2.6, v(0, -0.5, 0), black), can(1.6, 2.2, v(0, -0.6, -0.45), white), ball(2, v(0, 1, 0), black), box(v(0.5, 0.3, 0.7), v(0, 0.9, -1.1), rgb(255, 160, 40)), ball(0.4, v(-0.4, 1.3, -0.85), white), ball(0.4, v(0.4, 1.3, -0.85), white) } },
+	["Sled"] = { value = 180, size = v(5.4, 1.4, 2.4), shape = Block, color = red, hidden = true, pieces = { box(v(5.2, 0.35, 2.2), v(0, 0.4, 0), red, Wood), box(v(5.4, 0.25, 0.25), v(0, -0.55, -0.9), rgb(150, 160, 170), Metal), box(v(5.4, 0.25, 0.25), v(0, -0.55, 0.9), rgb(150, 160, 170), Metal), box(v(0.3, 0.8, 2), v(-1.6, -0.1, 0), brown), box(v(0.3, 0.8, 2), v(1.6, -0.1, 0), brown) } },
+	["Giant snowball"] = { value = 140, size = v(3.6, 3.6, 3.6), shape = Ball, color = rgb(240, 248, 255), material = Enum.Material.Snow },
+
+	-- Dynamite Canyon
+	["Dynamite"] = {
+		value = 420, size = v(2.6, 3.2, 2.6), shape = Block, color = red, hidden = true, risk = "bomb",
+		pieces = { can(1.2, 2.6, v(-0.6, -0.3, -0.6), red), can(1.2, 2.6, v(0.6, -0.3, -0.6), red), can(1.2, 2.6, v(-0.6, -0.3, 0.6), red), can(1.2, 2.6, v(0.6, -0.3, 0.6), red), box(v(2.6, 0.5, 2.6), v(0, -0.3, 0), black), can(0.2, 0.8, v(0, 1.2, 0), brown), ball(0.4, v(0, 1.6, 0), gold, Neon) },
+	},
+	["Gold crate"] = { value = 320, size = v(3, 2.2, 2.4), shape = Block, color = brown, hidden = true, pieces = { box(v(3, 1.5, 2.4), v(0, -0.35, 0), brown, Wood), box(v(1.2, 0.5, 2), v(-0.7, 0.5, 0), gold, Metal), box(v(1.2, 0.5, 2), v(0.7, 0.5, 0), gold, Metal), box(v(1.2, 0.5, 2), v(0, 0.9, 0), gold, Metal) } },
+	["Cactus"] = { value = 200, size = v(3, 5, 1.8), shape = Block, color = brown, hidden = true, pieces = { can(1.8, 1.3, v(0, -1.85, 0), rgb(200, 104, 62)), can(1.2, 3.6, v(0, 0.5, 0), rgb(72, 160, 84)), box(v(3, 0.6, 0.6), v(0, 0.3, 0), rgb(72, 160, 84)), can(0.6, 1.4, v(-1.2, 0.9, 0), rgb(72, 160, 84)), can(0.6, 1.8, v(1.2, 1, 0), rgb(72, 160, 84)), ball(0.7, v(0, 2.3, 0), rgb(250, 120, 170)) } },
+	["Dino egg"] = { value = 380, size = v(2.6, 2.6, 2.6), shape = Ball, color = rgb(150, 214, 160), risk = "glass", pieces = { ball(0.8, v(0.7, 0.6, -0.7), rgb(80, 160, 100)), ball(0.7, v(-0.8, 0.2, -0.7), rgb(80, 160, 100)), ball(0.8, v(0.2, -0.6, 0.9), rgb(80, 160, 100)), ball(0.6, v(-0.2, 1, 0.4), rgb(80, 160, 100)) } },
+	["Wagon wheel"] = { value = 210, size = v(0.9, 4.4, 4.4), shape = Cylinder, color = brown, material = Wood, pieces = { rod(3.6, 0.94, v(0, 0, 0), rgb(214, 160, 100), Wood), box(v(1, 0.5, 3.8), v(0, 0, 0), brown), box(v(1, 3.8, 0.5), v(0, 0, 0), brown), rod(1, 1.1, v(0, 0, 0), black) } },
+	["Safe"] = { value = 360, size = v(2.8, 2.8, 2.8), shape = Block, color = rgb(96, 106, 122), material = Metal, pieces = { box(v(2.2, 2.2, 0.15), v(0, 0, -1.4), rgb(126, 138, 156), Metal), ball(0.8, v(0.2, 0, -1.45), gold, Metal) } },
+	["Dino skull"] = { value = 280, size = v(3, 2.6, 4), shape = Block, color = white, hidden = true, pieces = { box(v(2.6, 2, 2), v(0, 0.2, 0.9), rgb(238, 226, 200)), box(v(2, 1.2, 2.2), v(0, 0, -0.9), rgb(238, 226, 200)), box(v(1.8, 0.4, 2.2), v(0, -1, -0.7), rgb(220, 206, 178)), ball(0.8, v(-1.1, 0.5, 0.5), black), ball(0.8, v(1.1, 0.5, 0.5), black) } },
+	["Water jug"] = { value = 240, size = v(2.2, 3.4, 2.2), shape = Block, color = blue, hidden = true, risk = "glass", pieces = { clear(can(2.2, 2.6, v(0, -0.4, 0), rgb(120, 200, 255), Glass), 0.35), can(1, 0.8, v(0, 1.2, 0), rgb(170, 225, 255), Glass) } },
+
+	-- Lava Lab
+	["Mini nuke"] = { value = 800, size = v(5, 2.4, 2.4), shape = Cylinder, color = rgb(110, 134, 84), material = Metal, risk = "bomb", pieces = { ball(2.4, v(-2.4, 0, 0), rgb(230, 190, 50)), box(v(1.2, 3, 0.2), v(2.2, 0, 0), rgb(80, 100, 62)), box(v(1.2, 0.2, 3), v(2.2, 0, 0), rgb(80, 100, 62)), rod(2.46, 0.5, v(-0.6, 0, 0), rgb(230, 190, 50)) } },
+	["Robo chicken"] = { value = 700, size = v(2.4, 3.6, 2.8), shape = Block, color = white, hidden = true, risk = "chicken", pieces = bird(rgb(160, 176, 196), rgb(80, 240, 255), Metal) },
+	["Disco ball"] = { value = 520, size = v(3, 3, 3), shape = Ball, color = rgb(214, 224, 250), material = Enum.Material.DiamondPlate, risk = "glass", pieces = { can(0.5, 0.5, v(0, 1.6, 0), black), can(3.02, 0.12, v(0, 0, 0), rgb(255, 110, 220), Neon) } },
+	["Golden statue"] = { value = 560, size = v(2.4, 5.2, 2.4), shape = Block, color = gold, hidden = true, pieces = { box(v(2.4, 0.8, 2.4), v(0, -2.2, 0), black), box(v(1.4, 2.2, 0.9), v(0, 0.2, 0), gold, Metal), box(v(0.6, 1.1, 0.8), v(-0.35, -1.3, 0), gold, Metal), box(v(0.6, 1.1, 0.8), v(0.35, -1.3, 0), gold, Metal), ball(1.2, v(0, 1.8, 0), gold, Metal), box(v(0.5, 1.8, 0.6), v(-0.95, 1, 0), gold, Metal), box(v(0.5, 1.8, 0.6), v(0.95, 1, 0), gold, Metal) } },
+	["Arcade machine"] = { value = 480, size = v(2.8, 5.6, 2.6), shape = Block, color = rgb(110, 60, 200), pieces = { box(v(2.3, 1.7, 0.15), v(0, 1, -1.28), rgb(80, 250, 190), Neon), box(v(2.8, 0.7, 0.2), v(0, 2.4, -1.3), rgb(255, 90, 160), Neon), box(v(2.4, 0.3, 0.9), v(0, -0.3, -1.6), black), ball(0.4, v(-0.6, 0.1, -1.6), red), ball(0.3, v(0.4, -0.1, -1.6), gold) } },
+	["Lava lamp"] = { value = 460, size = v(1.8, 4.6, 1.8), shape = Block, color = red, hidden = true, risk = "glass", pieces = { can(1.8, 1, v(0, -1.8, 0), rgb(90, 95, 110), Metal), clear(can(1.4, 2.8, v(0, 0.1, 0), rgb(255, 110, 70), Glass), 0.3), ball(0.9, v(0, -0.4, 0), gold, Neon), ball(0.6, v(0.1, 0.8, 0), gold, Neon), can(1.1, 0.7, v(0, 1.85, 0), rgb(90, 95, 110), Metal) } },
+	["Piano"] = { value = 620, size = v(6, 4, 2.4), shape = Block, color = rgb(44, 32, 36), pieces = { box(v(5.6, 0.3, 1), v(0, -0.2, -1.6), white), box(v(5.6, 0.32, 0.4), v(0, -0.15, -1.4), black), box(v(6, 0.3, 1.2), v(0, -0.5, -1.6), rgb(44, 32, 36)) } },
+	["Crystal"] = { value = 600, size = v(2.4, 4.4, 2.4), shape = Block, color = rgb(190, 110, 255), hidden = true, risk = "glass", pieces = { box(v(1.3, 4.4, 1.3), v(0, 0, 0), rgb(196, 120, 255), Neon), box(v(0.9, 2.6, 0.9), v(-0.8, -0.9, 0.3), rgb(150, 90, 240), Glass), box(v(0.9, 3, 0.9), v(0.7, -0.7, -0.4), rgb(220, 160, 255), Glass) } },
+}
+
+return Catalog

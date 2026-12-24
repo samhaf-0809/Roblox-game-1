@@ -1,78 +1,46 @@
 --!strict
--- Every number worth tuning lives here.
-
-export type CargoDef = {
-	name: string,
-	value: number,
-	size: Vector3,
-	shape: Enum.PartType,
-	color: Color3,
-}
-
-export type Obstacle = { kind: "bump" | "ramp" | "leftBump" | "rightBump", z: number, height: number }
-
-local function item(name: string, value: number, size: Vector3, shape: Enum.PartType, color: Color3): CargoDef
-	return { name = name, value = value, size = size, shape = shape, color = color }
-end
-
-local Block, Ball, Cylinder = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
+-- Numbers worth tuning. Levels are in Levels.luau, items in CargoCatalog.luau.
 
 local Config = {
-	-- The road runs from the depot (z = 0) towards negative Z.
-	START_Z = -25,
-	DRIVE_AFTER = 2, -- packing ends once the van has moved this far
-	FINISH_Z = -650,
+	START_Z = -25, -- the road runs from the depot (z = 0) towards negative Z
 	ROAD_WIDTH = 40,
+	DRIVE_AFTER = 2, -- packing ends once the van has moved this far
 
-	-- Finishing quickly multiplies the pay, so crawling is safe but poor.
 	MAX_SPEED_BONUS = 2,
-	BONUS_FADE_SECONDS = 45,
-	RESULT_SECONDS = 7,
+	RESULT_SECONDS = 25, -- then the next run starts by itself
+	STARS_TO_UNLOCK = 2, -- stars needed on a level to open the next one
+	GOLDEN_MULTIPLIER = 3, -- one random item each run is golden
 
-	VAN = {
-		topSpeed = 65, -- studs per second
-		reverseSpeed = 25,
-		acceleration = 16, -- studs per second, per second
-		braking = 32,
-		motorTorque = 60000,
-		maxSteerDegrees = 26,
-		fastSteerDegrees = 7, -- how far the wheels turn at top speed
-		wheelRadius = 1.75,
-		springSag = 0.35, -- studs the van sinks at rest; higher is softer
-		springDamping = 0.25, -- 1 is no bounce at all
-		bedWallHeight = 1.8,
-	},
+	WHEEL_RADIUS = 1.75,
+	MOTOR_TORQUE = 60000,
+	REVERSE_SPEED = 25,
+	BRAKING = 32,
+	STEER_DEGREES = 26,
+	FAST_STEER_DEGREES = 7, -- how far the wheels turn at top speed
 
-	CARRY_HEIGHT = 6, -- just above the van's walls
 	CARGO_DENSITY = 0.15,
-	CARGO = {
-		item("Sofa", 120, Vector3.new(7, 2.5, 3), Block, Color3.fromRGB(196, 72, 60)),
-		item("Fridge", 150, Vector3.new(3, 6, 3), Block, Color3.fromRGB(225, 232, 236)),
-		item("Telly", 90, Vector3.new(4.5, 3, 0.8), Block, Color3.fromRGB(40, 42, 50)),
-		item("Beach ball", 60, Vector3.new(3.5, 3.5, 3.5), Ball, Color3.fromRGB(255, 196, 61)),
-		item("Bowling ball", 80, Vector3.new(2, 2, 2), Ball, Color3.fromRGB(70, 48, 140)),
-		item("Barrel", 70, Vector3.new(4, 3, 3), Cylinder, Color3.fromRGB(150, 98, 54)),
-		item("Rolled rug", 65, Vector3.new(8, 1.5, 1.5), Cylinder, Color3.fromRGB(80, 160, 130)),
-		item("Moving box", 30, Vector3.new(3, 3, 3), Block, Color3.fromRGB(205, 165, 115)),
-		item("Small box", 20, Vector3.new(2, 2, 2), Block, Color3.fromRGB(215, 178, 130)),
-		item("Tall lamp", 100, Vector3.new(1.2, 7, 1.2), Block, Color3.fromRGB(240, 220, 150)),
-	} :: { CargoDef },
 
-	OBSTACLES = {
-		{ kind = "bump", z = -80, height = 0.9 },
-		{ kind = "bump", z = -120, height = 1.3 },
-		{ kind = "leftBump", z = -165, height = 1.8 },
-		{ kind = "rightBump", z = -190, height = 1.8 },
-		{ kind = "ramp", z = -250, height = 4.5 },
-		{ kind = "bump", z = -320, height = 1.3 },
-		{ kind = "bump", z = -332, height = 1.3 },
-		{ kind = "bump", z = -344, height = 1.3 },
-		{ kind = "rightBump", z = -400, height = 2.3 },
-		{ kind = "leftBump", z = -430, height = 2.3 },
-		{ kind = "ramp", z = -500, height = 6 },
-		{ kind = "bump", z = -580, height = 1.8 },
-		{ kind = "bump", z = -605, height = 1.8 },
-	} :: { Obstacle },
+	-- Risky cargo. An "impact" is a sudden change of speed, in studs per second.
+	GLASS_SAFE_IMPACT = 9,
+	GLASS_DAMAGE = 1.2, -- damage out of 100 for each point above the safe impact
+	BOMB_SAFE_IMPACT = 7,
+	BOMB_HEAT = 4.5,
+	BOMB_COOLING = 5, -- per second
+	CHICKEN_HOP_SECONDS = { 2.5, 4.5 },
+	CHICKEN_HOP_SPEED = 34,
+
+	DAILY_REWARDS = { 150, 250, 400, 600, 900, 1300, 2500 },
+
+	SOUNDS = {
+		click = "rbxassetid://15675059323",
+		cash = "rbxassetid://9113728049",
+		glass = "rbxassetid://9114614830",
+		boom = "rbxassetid://9117876706",
+		chicken = "rbxassetid://77584650945481",
+		engine = "rbxassetid://80317022777602",
+		win = "rbxassetid://9042409054",
+		music = "rbxassetid://9040143305",
+	},
 }
 
 return Config

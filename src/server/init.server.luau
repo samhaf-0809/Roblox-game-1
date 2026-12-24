@@ -6,13 +6,17 @@ local Systems = script:WaitForChild("Systems")
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
-for _, name in { "RotateCargo", "RestartRun" } do
+for _, name in {
+	-- client to server
+	"RotateCargo", "RestartRun", "PickLevel", "BuyUpgrade", "ClaimDaily", "Ready",
+	-- server to client
+	"Profile", "Result", "Effect", "Notice",
+} do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remotes
 end
-
-require(Systems:WaitForChild("World")).build()
-require(Systems:WaitForChild("Round")).start(remotes)
-
 remotes.Parent = ReplicatedStorage
+
+require(Systems:WaitForChild("Progress")).start(remotes)
+require(Systems:WaitForChild("Round")).start(remotes)
