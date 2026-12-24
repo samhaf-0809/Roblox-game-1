@@ -12,6 +12,7 @@ local Data = require(script.Parent:WaitForChild("Data"))
 
 local Progress = {}
 Progress.vanChanged = nil :: (() -> ())?
+Progress.levelBought = nil :: ((level: number) -> ())?
 
 local remotes: Folder
 local lastUse: { [Player]: { [string]: number } } = {}
@@ -56,6 +57,7 @@ function Progress.send(player: Player)
 	(remotes:FindFirstChild("Profile") :: RemoteEvent):FireClient(player, {
 		cash = profile.cash,
 		gold = profile.gold,
+		level = profile.level,
 		upgrades = profile.upgrades,
 		stars = profile.stars,
 		canClaim = Daily.canClaim(profile.daily, today),
@@ -65,11 +67,8 @@ function Progress.send(player: Player)
 end
 
 function Progress.isUnlocked(player: Player, level: number): boolean
-	if level == 1 then
-		return true
-	end
 	local profile = Data.get(player)
-	return profile ~= nil and (profile.stars[tostring(level - 1)] or 0) >= Config.STARS_TO_UNLOCK
+	return level == 1 or (profile ~= nil and level <= profile.level)
 end
 
 -- Everyone shares one van, so it gets the best of what the players own.
@@ -88,18 +87,39 @@ function Progress.vanStats(): (Upgrades.Stats, boolean)
 	return Upgrades.stats(best), gold
 end
 
-function Progress.recordRun(player: Player, level: number, pay: number, stars: number): boolean
+function Progress.recordRun(player: Player, level: number, pay: number, stars: number)
 	local profile = Data.get(player)
 	if not profile then
-		return false
+		return
 	end
-	local could = Progress.isUnlocked(player, level + 1)
 	local key = tostring(level)
 	profile.cash += pay
 	profile.runs += 1
 	profile.stars[key] = math.max(profile.stars[key] or 0, stars)
 	Progress.send(player)
-	return Levels[level + 1] ~= nil and not could and Progress.isUnlocked(player, level + 1)
+end
+
+-- Levels are bought one at a time, in order.
+local function buyLevel(player: Player, choice: unknown)
+	local profile = Data.get(player)
+	if not profile or choice ~= profile.level + 1 then
+		return
+	end
+	local nextLevel = Levels[profile.level + 1]
+	if not nextLevel then
+		return
+	end
+	if profile.cash < nextLevel.price then
+		Progress.notice(player, `You need ${nextLevel.price - profile.cash} more for {nextLevel.name}`)
+		return
+	end
+	profile.cash -= nextLevel.price
+	profile.level += 1
+	Progress.send(player)
+	Progress.notice(player, `{nextLevel.name} is open!`)
+	if Progress.levelBought then
+		Progress.levelBought(profile.level)
+	end
 end
 
 local function buyUpgrade(player: Player, id: unknown)
@@ -171,6 +191,7 @@ function Progress.start(folder: Folder)
 	remotes = folder
 	Data.start()
 	Progress.listen("BuyUpgrade", 0.2, buyUpgrade)
+	Progress.listen("BuyLevel", 0.5, buyLevel)
 	Progress.listen("ClaimDaily", 1, function(player)
 		Progress.claimDaily(player, Daily.today(os.time()))
 	end)

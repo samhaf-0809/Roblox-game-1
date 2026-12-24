@@ -1,5 +1,6 @@
 --!strict
 -- Each level has its own road, look and cargo. Star numbers are pay targets.
+-- Prices start small and climb fast: quick to begin with, slower later on.
 
 export type Obstacle = {
 	kind: "bump" | "ramp" | "leftBump" | "rightBump" | "ice" | "bridge",
@@ -12,6 +13,7 @@ export type Level = {
 	name: string,
 	icon: string,
 	blurb: string,
+	price: number, -- cash to open it
 	theme: string,
 	color: Color3,
 	length: number,
@@ -47,6 +49,7 @@ local Levels: { Level } = {
 		name = "Maple Street",
 		icon = "🏡",
 		blurb = "Moving day. Mind the fish tank.",
+		price = 0,
 		theme = "suburb",
 		color = Color3.fromRGB(96, 190, 92),
 		length = 650,
@@ -65,6 +68,7 @@ local Levels: { Level } = {
 		name = "Farm Lane",
 		icon = "🐔",
 		blurb = "The chicken did not agree to this.",
+		price = 1500,
 		theme = "farm",
 		color = Color3.fromRGB(238, 178, 62),
 		length = 750,
@@ -83,6 +87,7 @@ local Levels: { Level } = {
 		name = "Frosty Pass",
 		icon = "❄️",
 		blurb = "Ice, snow and no brakes.",
+		price = 6000,
 		theme = "snow",
 		color = Color3.fromRGB(110, 190, 240),
 		length = 850,
@@ -100,6 +105,7 @@ local Levels: { Level } = {
 		name = "Dynamite Canyon",
 		icon = "🧨",
 		blurb = "Bumps make the bomb angry.",
+		price = 20000,
 		theme = "canyon",
 		color = Color3.fromRGB(226, 110, 62),
 		length = 950,
@@ -118,6 +124,7 @@ local Levels: { Level } = {
 		name = "Lava Lab",
 		icon = "🌋",
 		blurb = "Everything here is worth a fortune.",
+		price = 60000,
 		theme = "lava",
 		color = Color3.fromRGB(176, 74, 214),
 		length = 1050,

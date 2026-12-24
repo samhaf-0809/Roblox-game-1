@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 
 local Levels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Levels"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
+local Menus = require(script.Parent:WaitForChild("Menus"))
 
 export type Result = {
 	level: number,
@@ -14,7 +15,6 @@ export type Result = {
 	bonus: number,
 	pay: number,
 	stars: number,
-	opened: boolean,
 }
 
 local C = Kit.color
@@ -22,7 +22,7 @@ local Results = {}
 
 local panel: Frame
 local content: Frame
-local actions: { again: () -> (), pick: (number) -> (), garage: () -> () }
+local actions: { again: () -> (), buyLevel: (number) -> (), garage: () -> () }
 local shown = 0
 
 function Results.hide()
@@ -30,7 +30,7 @@ function Results.hide()
 	panel.Visible = false
 end
 
-function Results.show(result: Result)
+function Results.show(result: Result, profile: Menus.Profile?)
 	shown += 1
 	local mine = shown
 	content:ClearAllChildren()
@@ -63,15 +63,19 @@ function Results.show(result: Result)
 	Kit.text(content, string.format("$%s cargo  x  %.2f speed bonus", Kit.number(result.value), result.bonus), 19, UDim2.fromOffset(400, 26), UDim2.fromOffset(350, 150))
 	local targets = Levels[result.level].stars
 	local goal = if result.stars < 3 then `Next star at ${Kit.number(targets[result.stars + 1])}` else "All three stars!"
-	if result.opened then
-		goal = `New level: {Levels[result.level + 1].name}!`
+	-- The next level is the thing to save for, so it takes over the line.
+	local nextIndex = if profile then profile.level + 1 else 0
+	local nextLevel = Levels[nextIndex]
+	local affordable = profile ~= nil and nextLevel ~= nil and profile.cash >= nextLevel.price
+	if profile and nextLevel then
+		goal = if affordable then `You can afford {nextLevel.name}!` else `${Kit.number(nextLevel.price - profile.cash)} to go for {nextLevel.name}`
 	end
 	Kit.text(content, goal, 22, UDim2.fromOffset(400, 30), UDim2.fromOffset(350, 180), Color3.fromRGB(206, 96, 20))
 	Kit.button(content, "GO AGAIN", 27, UDim2.fromOffset(190, 62), UDim2.fromOffset(354, 224), C.orange, actions.again)
 	Kit.button(content, "GARAGE", 27, UDim2.fromOffset(190, 62), UDim2.fromOffset(556, 224), C.blue, actions.garage)
-	if result.opened then
-		Kit.button(content, "NEXT LEVEL", 24, UDim2.fromOffset(392, 46), UDim2.fromOffset(354, 298), C.green, function()
-			actions.pick(result.level + 1)
+	if affordable then
+		Kit.button(content, `OPEN {string.upper(nextLevel.name)}  ${Kit.number(nextLevel.price)}`, 21, UDim2.fromOffset(392, 46), UDim2.fromOffset(354, 298), C.green, function()
+			actions.buyLevel(nextIndex)
 		end)
 	end
 
@@ -98,13 +102,13 @@ function Results.show(result: Result)
 			Kit.pop(star, 2)
 			Kit.play("click", 0.9 + index * 0.25)
 		end
-		if result.stars == 3 or result.opened then
+		if result.stars == 3 or affordable then
 			Kit.play("win")
 		end
 	end)
 end
 
-function Results.start(gui: ScreenGui, callbacks: { again: () -> (), pick: (number) -> (), garage: () -> () })
+function Results.start(gui: ScreenGui, callbacks: { again: () -> (), buyLevel: (number) -> (), garage: () -> () })
 	actions = callbacks
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 4 })
 	Kit.fit(gui, holder, 900, 540)

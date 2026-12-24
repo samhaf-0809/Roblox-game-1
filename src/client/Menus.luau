@@ -12,6 +12,7 @@ local Kit = require(script.Parent:WaitForChild("Kit"))
 export type Profile = {
 	cash: number,
 	gold: boolean,
+	level: number,
 	upgrades: { [string]: number },
 	stars: { [string]: number },
 	canClaim: boolean,
@@ -48,10 +49,11 @@ function Menus.open(name: string)
 end
 
 function Menus.isUnlocked(profile: Profile, index: number): boolean
-	return index == 1 or (profile.stars[tostring(index - 1)] or 0) >= Config.STARS_TO_UNLOCK
+	return index <= profile.level
 end
 
-local function levels(holder: Instance, pick: (number) -> ())
+local function levels(holder: Instance, pick: (number) -> (), buy: (number) -> ())
+	local current: Profile? = nil
 	local panel, content = Kit.panel(holder, "PICK A LEVEL", C.green, 1010, 430, Menus.close)
 	panels.Levels = panel
 	for index, level in Levels do
@@ -66,18 +68,24 @@ local function levels(holder: Instance, pick: (number) -> ())
 		Kit.outline(blurb, 1.5)
 		local starBox = Kit.box(card, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 208), C.ink, { BackgroundTransparency = 1 })
 		local button = Kit.button(card, "PLAY", 24, UDim2.new(1, -28, 0, 56), UDim2.new(0, 14, 1, -70), C.orange, function()
-			pick(index)
+			if current and Menus.isUnlocked(current, index) then
+				pick(index)
+			else
+				buy(index)
+			end
 		end)
 		table.insert(refreshers, function(profile)
+			current = profile
 			starBox:ClearAllChildren()
 			local open = Menus.isUnlocked(profile, index)
 			if open then
 				Kit.stars(starBox, profile.stars[tostring(index)] or 0, 36, UDim2.fromScale(0.5, 0.05))
 				Kit.setButton(button, "PLAY", C.orange)
 			else
-				local need = Kit.text(starBox, `Get {Config.STARS_TO_UNLOCK} stars on {Levels[index - 1].name}`, 15, UDim2.new(1, -16, 1, 0), UDim2.fromOffset(8, 0), C.white)
-				Kit.outline(need, 1.5)
-				Kit.setButton(button, "🔒", C.grey)
+				local isNext = index == profile.level + 1
+				Kit.text(starBox, "🔒", 34, UDim2.fromScale(1, 1), UDim2.new())
+				Kit.setButton(button, `$ {Kit.number(level.price)}`, if isNext and profile.cash >= level.price then C.green else C.grey)
+				open = isNext
 			end
 			button.Active = open
 			button.Interactable = open
@@ -178,11 +186,11 @@ function Menus.refresh(profile: Profile)
 	end
 end
 
-function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buy: (string) -> (), claim: () -> () })
+function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), claim: () -> () })
 	shade = Kit.box(gui, UDim2.new(1, 0, 1, 200), UDim2.fromOffset(0, -100), C.ink, { BackgroundTransparency = 0.5, Visible = false, ZIndex = 5 })
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
 	Kit.fit(gui, holder, 1100, 560)
-	levels(holder, actions.pick)
+	levels(holder, actions.pick, actions.buyLevel)
 	garage(holder, actions.buy)
 	daily(holder, actions.claim)
 end

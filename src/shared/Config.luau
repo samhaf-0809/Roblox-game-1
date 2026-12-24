@@ -8,7 +8,6 @@ local Config = {
 
 	MAX_SPEED_BONUS = 2,
 	RESULT_SECONDS = 25, -- then the next run starts by itself
-	STARS_TO_UNLOCK = 2, -- stars needed on a level to open the next one
 	GOLDEN_MULTIPLIER = 3, -- one random item each run is golden
 
 	WHEEL_RADIUS = 1.75,

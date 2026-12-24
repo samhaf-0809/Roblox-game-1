@@ -107,7 +107,7 @@ local function finish(current: Van.Van, crashed: boolean)
 		})
 	end
 	for _, player in Players:GetPlayers() do
-		local opened = Progress.recordRun(player, level, pay, stars);
+		Progress.recordRun(player, level, pay, stars);
 		(remotes:FindFirstChild("Result") :: RemoteEvent):FireClient(player, {
 			level = level,
 			crashed = crashed,
@@ -116,7 +116,6 @@ local function finish(current: Van.Van, crashed: boolean)
 			bonus = bonus,
 			pay = pay,
 			stars = stars,
-			opened = opened,
 		})
 	end
 	local thisRun = run
@@ -163,6 +162,12 @@ function Round.start(folder: Folder)
 		-- Swapping the van would drop whatever is already packed in it.
 		if phase == "Packing" and van and not van.seat.Occupant and #Cargo.inside(van.contains) == 0 then
 			newVan()
+		end
+	end
+	Progress.levelBought = function(bought)
+		if phase ~= "Driving" then
+			level = bought
+			reset()
 		end
 	end
 	Progress.listen("RotateCargo", 0.1, Cargo.rotateHeld)

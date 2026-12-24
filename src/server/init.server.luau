@@ -8,7 +8,7 @@ local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 for _, name in {
 	-- client to server
-	"RotateCargo", "RestartRun", "PickLevel", "BuyUpgrade", "ClaimDaily", "Ready",
+	"RotateCargo", "RestartRun", "PickLevel", "BuyUpgrade", "BuyLevel", "ClaimDaily", "Ready",
 	-- server to client
 	"Profile", "Result", "Effect", "Notice",
 } do

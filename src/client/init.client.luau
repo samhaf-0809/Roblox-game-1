@@ -22,7 +22,8 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local rotateCargo, restartRun, pickLevel = remote("RotateCargo"), remote("RestartRun"), remote("PickLevel")
-local buyUpgrade, claimDaily, ready = remote("BuyUpgrade"), remote("ClaimDaily"), remote("Ready")
+local buyUpgrade, buyLevelRemote = remote("BuyUpgrade"), remote("BuyLevel")
+local claimDaily, ready = remote("ClaimDaily"), remote("Ready")
 
 local function pick(level: number)
 	if workspace:GetAttribute("Phase") == "Driving" then
@@ -32,6 +33,10 @@ local function pick(level: number)
 	Menus.close()
 	Results.hide()
 	pickLevel:FireServer(level)
+end
+local function buyLevel(level: number)
+	Menus.close()
+	buyLevelRemote:FireServer(level)
 end
 local function restart()
 	Results.hide()
@@ -44,13 +49,14 @@ end
 Hud.start(gui, { rotate = rotate, restart = restart })
 Results.start(gui, {
 	again = restart,
-	pick = pick,
+	buyLevel = buyLevel,
 	garage = function()
 		Menus.open("Garage")
 	end,
 })
 Menus.start(gui, {
 	pick = pick,
+	buyLevel = buyLevel,
 	buy = function(id: string)
 		buyUpgrade:FireServer(id)
 	end,
@@ -61,7 +67,9 @@ Menus.start(gui, {
 Effects.start(Hud.setSpeed)
 
 local greeted = false
+local latest: Menus.Profile? = nil
 remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
+	latest = profile
 	Hud.setProfile(profile)
 	Menus.refresh(profile)
 	if not greeted then
@@ -76,7 +84,7 @@ remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
 end)
 remote("Result").OnClientEvent:Connect(function(result: Results.Result)
 	Menus.close()
-	Results.show(result)
+	Results.show(result, latest)
 end)
 remote("Effect").OnClientEvent:Connect(Effects.play)
 remote("Notice").OnClientEvent:Connect(Hud.notice)

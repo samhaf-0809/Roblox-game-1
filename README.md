@@ -2,8 +2,8 @@
 
 Cram stuff into a van, drive a bumpy road, get paid for whatever survives.
 
-Five levels, each with its own cargo and road. Get 2 stars on a level to open
-the next. Cash buys van upgrades. There is a 7-day daily reward streak.
+Five levels, each with its own cargo and road. Save up cash to open
+the next, or spend it on van upgrades. There is a 7-day daily reward streak.
 
 - `src/shared` goes in ReplicatedStorage as `Shared`
 - `src/server` goes in ServerScriptService as `Server`

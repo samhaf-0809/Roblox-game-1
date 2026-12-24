@@ -14,6 +14,8 @@ local Hud = {}
 local cash: TextLabel
 local cashBox: Frame
 local dailyDot: Frame
+local goal: TextLabel
+local goalFill: Frame
 local packing: Frame
 local driving: Frame
 local levelName: TextLabel
@@ -37,6 +39,10 @@ function Hud.setProfile(profile: Menus.Profile)
 	shownCash = profile.cash
 	cash.Text = `$ {Kit.number(profile.cash)}`
 	dailyDot.Visible = profile.canClaim
+	local nextLevel = Levels[profile.level + 1]
+	local part = if nextLevel then math.clamp(profile.cash / nextLevel.price, 0, 1) else 1
+	goal.Text = if not nextLevel then "Every level open!" elseif part == 1 then `{nextLevel.name} ready!` else `{nextLevel.name} ${Kit.number(nextLevel.price)}`
+	TweenService:Create(goalFill, TweenInfo.new(0.5), { Size = UDim2.fromScale(part, 1) }):Play()
 end
 
 function Hud.notice(text: string)
@@ -79,14 +85,21 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	local clear = { BackgroundTransparency = 1 }
 
 	-- Right side, clear of the chat, the player list and the touch controls.
-	local side = Kit.box(gui, UDim2.fromOffset(182, 270), UDim2.new(1, -16, 0.5, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) })
+	local side = Kit.box(gui, UDim2.fromOffset(182, 312), UDim2.new(1, -16, 0.5, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) })
 	Kit.fit(gui, side, 1000, 640)
 	cashBox = Kit.box(side, UDim2.fromOffset(182, 50), UDim2.new(), C.ink)
 	Kit.round(cashBox, 16)
 	Kit.outline(cashBox, 3, C.yellow)
 	cash = Kit.text(cashBox, "$ 0", 27, UDim2.new(1, -16, 1, 0), UDim2.fromOffset(8, 0), C.yellow)
+	-- What to save for next, always in view.
+	local bar = Kit.box(side, UDim2.fromOffset(182, 30), UDim2.fromOffset(0, 62), C.white, { ClipsDescendants = true })
+	Kit.round(bar, 10)
+	Kit.outline(bar, 3)
+	goalFill = Kit.box(bar, UDim2.fromScale(0, 1), UDim2.new(), C.yellow)
+	Kit.round(goalFill, 10)
+	goal = Kit.text(bar, "", 14, UDim2.fromScale(1, 1), UDim2.new(), C.ink, { ZIndex = 3 })
 	for index, menu in { { "🗺️ Levels", "Levels", C.green }, { "🔧 Garage", "Garage", C.blue }, { "🎁 Daily", "Daily", C.purple } } do
-		local button = Kit.button(side, menu[1] :: string, 23, UDim2.fromOffset(182, 60), UDim2.fromOffset(0, 66 + (index - 1) * 72), menu[3] :: Color3, function()
+		local button = Kit.button(side, menu[1] :: string, 23, UDim2.fromOffset(182, 60), UDim2.fromOffset(0, 106 + (index - 1) * 72), menu[3] :: Color3, function()
 			Menus.open(menu[2] :: string)
 		end)
 		if menu[2] == "Daily" then

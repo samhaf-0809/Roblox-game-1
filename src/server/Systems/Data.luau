@@ -11,6 +11,7 @@ export type Profile = {
 	runs: number,
 	gold: boolean, -- owns the gold van paint
 	upgrades: { [string]: number },
+	level: number, -- highest level bought
 	stars: { [string]: number }, -- best stars, by level number as text
 	daily: { day: number, streak: number },
 }
@@ -27,7 +28,7 @@ local profiles: { [Player]: Profile } = {}
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, cash = 0, runs = 0, gold = false, upgrades = {}, stars = {}, daily = { day = 0, streak = 0 } }
+	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, stars = {}, daily = { day = 0, streak = 0 } }
 end
 
 -- Fills in anything a older save is missing.
