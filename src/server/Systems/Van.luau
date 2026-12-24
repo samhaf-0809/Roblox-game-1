@@ -24,6 +24,7 @@ export type Van = {
 	setOff: () -> (), -- nobody else can climb in, and nobody can stand in its way
 	riders: () -> { Player }, -- friends aboard
 	boost: (times: number) -> (), -- raises its top speed
+	drop: () -> (), -- lets go of whatever it is caught on, so it falls
 	stop: () -> (),
 	destroy: () -> (),
 }
@@ -456,6 +457,13 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		boost = function(times: number)
 			stats.topSpeed *= times
 			stats.acceleration *= times
+		end,
+		drop = function()
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CanCollide = false
+				end
+			end
 		end,
 		stop = function()
 			stopped = true

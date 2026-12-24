@@ -58,6 +58,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
 	local pickup: Pickup.Pickup? = nil -- the power-up on this road
 	local certain: Powerups.Kind? = nil -- which one the next drive gets, when testing
+	local caught = 0 -- how long the vehicle has been hung up on something
 	local powerPay = 1 -- what one they drove through does to the pay
 	local run = 0 -- counts resets, so a late timer can tell its run is over
 	local cargo = Cargo.new(base, lane, may, function(kind, position)
@@ -145,6 +146,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			builtLevel = level
 		end
 		event = nil
+		caught = 0
 		powerPay = 1
 		show("Power", nil)
 		if pickup then
@@ -170,6 +172,28 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		-- Whoever was aboard needs a moment to leave the old seat, or they get
 		-- left behind at the finish line.
 		task.delay(0.3, bringBack)
+	end
+
+	-- Over the side of a bridge the wheels can hook on to the planks and leave it
+	-- hanging there, so help it fall. Lying on its side for good is just as stuck.
+	local function unhook(current: Van.Van, position: Vector3)
+		local overPit = false
+		for _, o in Levels.list[level].obstacles do
+			if o.kind == "bridge" and position.Z < o.z and position.Z > o.z - (o.length or 60) then
+				overPit = true
+			end
+		end
+		local upright = current.chassis.CFrame.UpVector.Y
+		local slow = current.chassis.AssemblyLinearVelocity.Magnitude < 3
+		local pushing = overPit and current.seat.ThrottleFloat ~= 0
+		if slow and (pushing or upright < (if overPit then 0.97 else 0.5)) then
+			caught += 0.1
+		else
+			caught = 0
+		end
+		if (overPit and position.Y < -1) or caught > 2 then
+			current.drop()
+		end
 	end
 
 	-- Every 100 studs driven makes the whole load worth more.
@@ -318,6 +342,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			local now = event or Events.current()
 			show("Multiplier", math.floor(times * powerPay * (if now then now.pay else 1) * 100) / 100)
 		end
+		unhook(current, position)
 		if position.Y < Config.FALLEN_Y then
 			finish(current, true)
 		elseif position.Z < -Levels.list[level].length then

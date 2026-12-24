@@ -116,7 +116,7 @@ local list: { Level } = {
 		cargo = { "Gold crate", "Cactus", "Dino egg", "Wagon wheel", "Safe", "Chicken", "Barrel", "Dino skull", "Water jug" },
 		obstacles = {
 			bump(-80, 1.4), bridge(-130, 70, 24), left(-240, 2.2), right(-265, 2.2), ramp(-330, 6), bump(-400, 1.8),
-			bridge(-440, 90, 20), bump(-570, 1.6), bump(-582, 1.6), bump(-594, 1.6), ramp(-670, 6), left(-740, 2.6),
+			bridge(-440, 90, 20), bump(-570, 1.6), bump(-582, 1.6), bump(-594, 1.6), left(-625, 2.6), ramp(-680, 6),
 			bridge(-780, 80, 20), bump(-900, 2),
 		},
 	},
