@@ -12,6 +12,7 @@ local Hud = require(script:WaitForChild("Hud"))
 local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
 local Results = require(script:WaitForChild("Results"))
+local Showroom = require(script:WaitForChild("Showroom"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
@@ -28,6 +29,7 @@ gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 local rotateCargo, restartRun, pickLevel = remote("RotateCargo"), remote("RestartRun"), remote("PickLevel")
 local buyUpgrade, buyLevelRemote = remote("BuyUpgrade"), remote("BuyLevel")
 local buyVehicle, useVehicle = remote("BuyVehicle"), remote("UseVehicle")
+local keepFind, sellFind, collectShowroom = remote("KeepFind"), remote("SellFind"), remote("CollectShowroom")
 local claimDaily, ready = remote("ClaimDaily"), remote("Ready")
 
 local function pick(level: number)
@@ -60,6 +62,9 @@ Results.start(gui, {
 		buyUpgrade:FireServer(id)
 	end,
 	open = Menus.open,
+	keep = function(index: number)
+		keepFind:FireServer(index)
+	end,
 })
 Menus.start(gui, {
 	pick = pick,
@@ -78,8 +83,15 @@ Menus.start(gui, {
 	claim = function()
 		claimDaily:FireServer()
 	end,
+	sell = function(index: number)
+		sellFind:FireServer(index)
+	end,
+	collect = function()
+		collectShowroom:FireServer()
+	end,
 })
 Effects.start(Hud.setSpeed)
+Showroom.start()
 
 local greeted = false
 local latest: Menus.Profile? = nil

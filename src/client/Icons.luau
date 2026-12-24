@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Catalog = require(Shared:WaitForChild("CargoCatalog"))
 local Body = require(Shared:WaitForChild("VehicleBody"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 
@@ -104,6 +105,10 @@ local models: { [string]: { Piece } } = {
 		p("Block", 2.8, 2.2, 1.2, 0, -0.7, 0, GOLD), p("Block", 0.5, 1.6, 0.6, -0.8, 1, 0, GREY), p("Block", 0.5, 1.6, 0.6, 0.8, 1, 0, GREY), p("Block", 2.1, 0.5, 0.6, 0, 1.8, 0, GREY),
 		p("Cylinder", 0.3, 0.8, 0.8, 0, -0.5, 0.55, DARK, 0, 90), p("Block", 0.35, 0.9, 0.3, 0, -0.95, 0.55, DARK),
 	},
+	stand = {
+		p("Block", 2.6, 1.5, 2.6, 0, -1.4, 0, WHITE), p("Block", 3, 0.4, 3, 0, -0.6, 0, GOLD), p("Block", 3, 0.4, 3, 0, -2.1, 0, PURPLE),
+		p("Ball", 2.1, 2.1, 2.1, 0, 0.7, 0, SKY), p("Ball", 0.8, 0.8, 0.8, -0.5, 1.2, 0.6, WHITE),
+	},
 	trophy = {
 		p("Cylinder", 1.6, 2.4, 2.4, 0, 0.9, 0, GOLD, 0, 0, 90), p("Ball", 2.3, 2.3, 2.3, 0, 0.2, 0, GOLD), p("Cylinder", 0.3, 2.7, 2.7, 0, 1.7, 0, ORANGE, 0, 0, 90),
 		p("Block", 4, 0.4, 0.5, 0, 1.2, 0, ORANGE), p("Block", 0.4, 1.2, 0.5, -1.85, 0.7, 0, ORANGE), p("Block", 0.4, 1.2, 0.5, 1.85, 0.7, 0, ORANGE), p("Block", 3.4, 0.4, 0.5, 0, 0.15, 0, ORANGE),
@@ -137,6 +142,36 @@ local Icons = {}
 -- Which icon stands for each level theme and each garage upgrade.
 Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", harbour = "anchor", shark = "shark", storm = "storm" } :: { [string]: string }
 Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows" } :: { [string]: string }
+
+-- A picture of a rare find from the showroom.
+function Icons.cargo(name: string, rare: string): string?
+	local def = Catalog[name]
+	if not def then
+		return nil
+	end
+	local key = `cargo_{name}_{rare}`
+	if not models[key] then
+		local pieces: { Piece } = {}
+		local tint = if string.find(rare, "golden") then rgb(255, 205, 60) else nil
+		local function add(shape: Enum.PartType, size: Vector3, at: CFrame, color: Color3)
+			if string.find(rare, "rainbow") then
+				tint = Color3.fromHSV(#pieces * 0.17 % 1, 0.75, 1)
+			end
+			table.insert(pieces, { shape = shape.Name, size = size, at = CFrame.Angles(0, math.rad(180), 0) * at, color = if tint then color:Lerp(tint, 0.6) else color })
+		end
+		if not def.hidden then
+			add(def.shape, def.size, CFrame.identity, def.color)
+		end
+		for _, piece in def.pieces or {} do
+			if (piece.clear or 0) > 0.4 then
+				continue -- or a glass tank would hide its fish
+			end
+			add(piece.shape, piece.size, CFrame.new(piece.at) * (if piece.upright then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity), piece.color)
+		end
+		models[key] = pieces
+	end
+	return key
+end
 
 -- A picture of the real vehicle, seen from its front corner.
 function Icons.vehicle(vehicle: Vehicles.Vehicle): string

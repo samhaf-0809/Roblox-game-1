@@ -11,6 +11,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local Models = require(script.Parent:WaitForChild("Models"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Round = require(script.Parent:WaitForChild("Round"))
+local Showroom = require(script.Parent:WaitForChild("Showroom"))
 local World = require(script.Parent:WaitForChild("World"))
 
 type Lane = {
@@ -73,6 +74,7 @@ local function open(lane: Lane, player: Player)
 	end)
 	lane.folder:SetAttribute("Owner", player.UserId)
 	markHelpers(lane)
+	Showroom.open(player, lane.folder, lane.base)
 	player.RespawnLocation = lane.pad
 	if player.Character then
 		player.Character:PivotTo(lane.pad.CFrame * CFrame.new(0, 4, 0))
@@ -109,6 +111,7 @@ local function leave(player: Player)
 		end
 		if lane.owner == player and lane.round then
 			lane.round.close()
+			Showroom.close(player)
 			lane.owner, lane.round = nil, nil
 			for name in lane.folder:GetAttributes() do
 				lane.folder:SetAttribute(name, nil)

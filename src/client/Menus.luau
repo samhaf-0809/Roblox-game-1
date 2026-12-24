@@ -1,11 +1,12 @@
 --!strict
--- The Levels, Vehicles, Garage and Daily reward menus. One is open at a time.
+-- The Levels, Vehicles, Garage, Daily reward and Showroom menus. One is open at a time.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Daily = require(Shared:WaitForChild("Daily"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Rules = require(Shared:WaitForChild("ShowroomRules"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -25,6 +26,7 @@ export type Profile = {
 	canClaim: boolean,
 	streak: number,
 	saving: boolean,
+	showroom: Rules.Showroom,
 }
 
 local C = Kit.color
@@ -299,13 +301,72 @@ local function daily(holder: Instance, claim: () -> ())
 	end)
 end
 
+-- The rare finds you kept, what they earn, and what's waiting.
+local function showroom(holder: Instance, sell: (number) -> (), collect: () -> ())
+	local panel, content = Kit.panel(holder, "Showroom", "stand", C.pink, 830, 500, Menus.close)
+	panels.Showroom = panel
+	local cards = Kit.box(content, UDim2.new(1, 0, 0, 324), UDim2.new(), C.ink, { BackgroundTransparency = 1 })
+	local line = Kit.text(content, "", 23, UDim2.fromOffset(490, 52), UDim2.fromOffset(4, 340), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+	local button = Kit.button(content, "COLLECT", 27, UDim2.fromOffset(280, 54), UDim2.new(1, -284, 0, 338), C.green, collect)
+	local current: Rules.Showroom? = nil
+	local function count()
+		if not current then
+			return
+		end
+		local rate = Rules.rate(current.items)
+		local waiting = math.floor(Rules.waiting(current.held, rate, current.since, workspace:GetServerTimeNow()))
+		local full = rate > 0 and waiting >= math.floor(rate * Config.SHOW_HOURS * 60)
+		line.Text = if #current.items == 0 then "Deliver a rare find, then press KEEP" elseif full then "Full! Collect to start earning again" else `Earning ${Kit.number(rate)} a minute, even while you're away`
+		Kit.setButton(button, `COLLECT ${Kit.number(waiting)}`, if waiting > 0 then C.green else C.grey)
+		button.Interactable = waiting > 0
+	end
+	local shown = ""
+	table.insert(refreshers, function(profile)
+		current = profile.showroom
+		count()
+		local now = ""
+		for _, piece in profile.showroom.items do
+			now ..= `{piece.rare} {piece.name};`
+		end
+		if now == shown and #cards:GetChildren() > 0 then
+			return -- the pictures take a moment to make
+		end
+		shown = now
+		cards:ClearAllChildren()
+		for index = 1, Config.SHOW_SLOTS do
+			local piece = profile.showroom.items[index]
+			local at = UDim2.fromOffset((index - 1) % 3 * 266, (index - 1) // 3 * 166 + 2)
+			local card = Kit.card(cards, 252, 152, at, if piece then C.orange else C.grey, if piece and string.find(piece.rare, "rainbow") then Kit.rainbow else nil)
+			if piece then
+				Kit.icon(card, Icons.cargo(piece.name, piece.rare), 104, UDim2.fromOffset(60, 76), "?")
+				Kit.text(card, string.upper(piece.rare), 19, UDim2.fromOffset(136, 24), UDim2.fromOffset(112, 8), C.yellow)
+				Kit.text(card, piece.name, 20, UDim2.fromOffset(136, 28), UDim2.fromOffset(112, 32))
+				Kit.text(card, `+${Kit.number(piece.value * Config.SHOW_RATE)} a min`, 17, UDim2.fromOffset(136, 24), UDim2.fromOffset(112, 62), Color3.fromRGB(170, 255, 90))
+				Kit.button(card, `SELL ${Kit.number(piece.value)}`, 18, UDim2.fromOffset(130, 40), UDim2.fromOffset(114, 98), C.red, function()
+					sell(index)
+				end)
+			else
+				Kit.text(card, "EMPTY", 26, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0.5, -20), Color3.fromRGB(196, 198, 212))
+			end
+		end
+	end)
+	task.spawn(function()
+		while true do
+			if panel.Visible then
+				count()
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
 function Menus.refresh(profile: Profile)
 	for _, refresh in refreshers do
 		refresh(profile)
 	end
 end
 
-function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> () })
+function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), sell: (number) -> (), collect: () -> () })
 	shade = Kit.box(gui, UDim2.new(1, 0, 1, 200), UDim2.fromOffset(0, -100), C.ink, { BackgroundTransparency = 0.5, Visible = false, ZIndex = 5 })
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
 	Kit.fit(gui, holder, 1080, 590)
@@ -313,6 +374,7 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	vehicles(holder, actions.buyVehicle, actions.useVehicle)
 	garage(holder, actions.buy)
 	daily(holder, actions.claim)
+	showroom(holder, actions.sell, actions.collect)
 end
 
 return Menus

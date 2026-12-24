@@ -11,6 +11,7 @@ local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Cargo = require(script.Parent:WaitForChild("Cargo"))
 local Orders = require(script.Parent:WaitForChild("Orders"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local Showroom = require(script.Parent:WaitForChild("Showroom"))
 local Van = require(script.Parent:WaitForChild("Van"))
 local World = require(script.Parent:WaitForChild("World"))
 
@@ -155,14 +156,22 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			end
 		end
 		local list = {}
-		for _, item in cargo.loadedItems() do
+		local finds: { [number]: Showroom.Find } = {}
+		for index, item in cargo.loadedItems() do
+			-- Keeping a rare find costs what it was just sold for.
+			local cost = if item.rare and survived[item] then math.floor(item.value * times + 0.5) else nil
+			if cost then
+				finds[index] = { piece = { name = item.name, rare = item.rare :: string, value = item.value }, cost = cost }
+			end
 			table.insert(list, {
 				name = item.name,
 				value = item.value,
 				rare = item.rare,
 				fate = if survived[item] then "safe" elseif item.broken then "broken" else "lost",
+				cost = cost,
 			})
 		end
+		Showroom.offer(owner, finds)
 		local wanted = order :: Orders.Order
 		local done = not crashed and wanted.done({ loaded = #list, safe = arrived, safeCount = #survivors, rare = rare, value = value, seconds = seconds })
 		local reward = if done then wanted.reward else 0

@@ -85,6 +85,27 @@ local function buildModel(name: string, def: Catalog.Def, rare: Find?): (Model, 
 	return model, part
 end
 
+-- One to look at: it can't move or be touched.
+function Cargo.exhibit(name: string, rare: string): Model?
+	local def = Catalog[name]
+	if not def then
+		return nil
+	end
+	local kinds: { [string]: boolean } = {}
+	for _, kind in string.split(rare, " ") do
+		kinds[kind] = true
+	end
+	local model = buildModel(name, def, Cargo.combine(kinds))
+	for _, part in model:GetDescendants() do
+		if part:IsA("WeldConstraint") then
+			part:Destroy()
+		elseif part:IsA("BasePart") then
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+		end
+	end
+	return model
+end
+
 local RISK_ICON = { glass = "🔍", bomb = "💣", chicken = "🐔" }
 
 local function describe(item: Item)

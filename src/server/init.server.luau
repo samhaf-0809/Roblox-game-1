@@ -9,6 +9,7 @@ remotes.Name = "Remotes"
 for _, name in {
 	-- client to server
 	"RotateCargo", "RestartRun", "PickLevel", "BuyUpgrade", "BuyLevel", "BuyVehicle", "UseVehicle", "ClaimDaily", "Ready",
+	"KeepFind", "SellFind", "CollectShowroom",
 	-- server to client
 	"Profile", "Result", "Effect", "Notice",
 } do
@@ -21,4 +22,5 @@ remotes.Parent = ReplicatedStorage
 local Progress = require(Systems:WaitForChild("Progress"))
 Progress.prepare(remotes)
 require(Systems:WaitForChild("Lanes")).start(remotes)
+require(Systems:WaitForChild("Showroom")).start()
 Progress.start()

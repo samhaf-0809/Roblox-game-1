@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
@@ -13,7 +14,7 @@ local Menus = require(script.Parent:WaitForChild("Menus"))
 export type Result = {
 	level: number,
 	crashed: boolean,
-	items: { { name: string, value: number, rare: string?, fate: string } },
+	items: { { name: string, value: number, rare: string?, fate: string, cost: number? } },
 	value: number,
 	times: number, -- what the distance multiplied the cargo by
 	speedy: number, -- for arriving early
@@ -33,7 +34,8 @@ local Results = {}
 
 local panel: Frame
 local content: Frame
-local actions: { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> () }
+type Actions = { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> (), keep: (number) -> () }
+local actions: Actions
 local shown = 0
 
 -- Coloured paper raining over the panel for a couple of seconds.
@@ -75,24 +77,44 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	}, content)
 	Kit.round(list, 8)
 	Kit.make("UIStroke", { Color = C.ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, list)
-	Kit.make("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center }, list)
+	Kit.make("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	Kit.make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }, list)
 	if #result.items == 0 then
 		Kit.text(list, "You drove off with nothing!", 20, UDim2.new(1, -24, 0, 70), UDim2.new())
 	end
-	for _, item in result.items do
+	local spaces = if profile and not result.helped then Config.SHOW_SLOTS - #profile.showroom.items else 0
+	for index, item in result.items do
 		local safe = item.fate == "safe"
 		local row = Kit.box(list, UDim2.new(1, -26, 0, 34), UDim2.new(), if safe then Color3.fromRGB(64, 176, 40) else Color3.fromRGB(206, 40, 72))
+		-- Finds you can keep go on top, each with its button underneath.
+		row.LayoutOrder = if item.cost and not result.helped then index * 2 else 1000 + index
 		Kit.round(row, 6)
 		Kit.outline(row, 3)
 		Kit.text(row, `{if safe then "✓" elseif item.fate == "broken" then "💥" else "×"}  {if item.rare then string.upper(item.rare) .. " " else ""}{item.name}`, 18, UDim2.new(1, -100, 1, -6), UDim2.fromOffset(10, 3), if item.rare then C.yellow else C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 		Kit.text(row, if safe then `${Kit.number(item.value)}` else item.fate, 18, UDim2.new(0, 76, 1, -6), UDim2.new(1, -86, 0, 3), C.white, { TextXAlignment = Enum.TextXAlignment.Right })
+		-- A rare find can go in the showroom instead of being sold.
+		if item.cost and not result.helped then
+			local cost = item.cost
+			local keep
+			keep = Kit.button(list, `KEEP FOR ${Kit.number(cost)}: +${Kit.number(item.value * Config.SHOW_RATE)} A MIN`, 19, UDim2.new(1, -26, 0, 40), UDim2.new(), C.orange, function()
+				if spaces <= 0 then
+					actions.open("Showroom") -- to sell something first
+					return
+				end
+				spaces -= 1
+				actions.keep(index)
+				keep.Interactable = false
+				Kit.setButton(keep, "IN YOUR SHOWROOM!", C.grey)
+				Kit.pulse(keep, false)
+			end, { LayoutOrder = index * 2 + 1 })
+			Kit.pulse(keep, true)
+		end
 	end
 
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s on the way + $%s cargo x%.1f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 122))
+	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 122))
 	local met = result.reward > 0
 	Kit.text(content, if met then `✓ {result.order}  +${Kit.number(result.reward)}` else `× {result.order}`, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 148), if met then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(190, 192, 206))
 	local streak = if result.helped then `Same pay as {result.helped}. Thanks for helping!` elseif result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
@@ -186,7 +208,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	end)
 end
 
-function Results.start(gui: ScreenGui, callbacks: { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> () })
+function Results.start(gui: ScreenGui, callbacks: Actions)
 	actions = callbacks
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 4 })
 	Kit.fit(gui, holder, 900, 590)

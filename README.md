@@ -14,6 +14,9 @@ more it pays. Runs with nothing lost build a streak that pays extra, and there i
 in 10 have a rare find: golden, giant or rainbow, and very rarely two or three at once,
 which multiplies the price.
 
+A rare find you deliver can be kept instead of sold. It goes in the showroom beside your
+road and earns cash, for up to eight hours while you are away.
+
 Up to four players share a server, each with their own lane, vehicle and level. Anyone
 can walk along the street to another lane, and friends can load each other's vehicles,
 ride along and get paid the same. Set the place's max players to 4.
@@ -28,6 +31,8 @@ Where to change things, all in `src/shared`:
   bombs are, daily rewards, sounds
 - `Vehicles.luau`: every vehicle's price, speed, space and springs
 - `VehicleBody.luau`: what each vehicle looks like
+- `VehicleParts.luau`: where the Blender parts go (made by `art/vehicles/parts.py`), and `VehicleMeshes.luau`: their asset ids once uploaded
+- `ShowroomRules.luau`: what kept rare finds earn
 - `Themes.luau`: the colours and scenery of each kind of level
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape

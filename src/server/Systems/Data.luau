@@ -5,6 +5,8 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Rules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ShowroomRules"))
+
 export type Profile = {
 	version: number,
 	cash: number,
@@ -19,6 +21,7 @@ export type Profile = {
 	stars: { [string]: number }, -- best stars, by level number as text
 	best: { [string]: number }, -- most cash from one run, by level number
 	daily: { day: number, streak: number },
+	showroom: Rules.Showroom, -- rare finds they kept
 }
 type Store = { UpdateAsync: (any, string, (any) -> any) -> any }
 
@@ -33,7 +36,7 @@ local profiles: { [Player]: Profile } = {}
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 } }
+	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, showroom = { items = {}, held = 0, since = 0 } }
 end
 
 -- Fills in anything a older save is missing.

@@ -140,14 +140,14 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	-- Left side: picture buttons with the cash under them. On touch screens the
 	-- thumbstick lives bottom left, so there the cash goes on top instead.
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local side = Kit.box(gui, UDim2.fromOffset(190, 250), UDim2.new(0, 14, if touch then 0.46 else 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
+	local side = Kit.box(gui, UDim2.fromOffset(290, 250), UDim2.new(0, 14, if touch then 0.46 else 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
 	Kit.fit(gui, side, 960, 600)
 	local first = if touch then 60 else 0
-	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Daily", "gift", C.blue }, { "Vehicles", "van", C.purple } } do
+	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Daily", "gift", C.blue }, { "Showroom", "stand", C.pink } } do
 		local name = menu[1] :: string
 		local tile = Kit.tile(side, name, menu[2] :: string, 90, menu[3] :: Color3, function()
 			Menus.open(name)
-		end, { Position = UDim2.fromOffset((index - 1) % 2 * 100, first + (index - 1) // 2 * 100) })
+		end, { Position = UDim2.fromOffset((index - 1) % 3 * 100, first + (index - 1) // 3 * 100) })
 		if name == "Daily" then
 			dailyDot = Kit.box(tile, UDim2.fromOffset(30, 30), UDim2.new(1, -18, 0, -12), C.red, { ZIndex = 5 })
 			Kit.round(dailyDot, 15)

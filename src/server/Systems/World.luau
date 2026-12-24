@@ -299,13 +299,13 @@ local function swell(z: number, height: number, width: number, theme: Theme)
 end
 
 -- Starts a fresh folder of scenery in a lane, replacing what was there.
-local function begin(base: CFrame, parent: Folder): Folder
-	local old = parent:FindFirstChild("World")
+local function begin(base: CFrame, parent: Folder, name: string?): Folder
+	local old = parent:FindFirstChild(name or "World")
 	if old then
 		old:Destroy()
 	end
 	local built = Instance.new("Folder")
-	built.Name = "World"
+	built.Name = name or "World"
 	origin = base
 	folder = built
 	return built
@@ -364,6 +364,52 @@ function World.street(parent: Instance): { SpawnLocation }
 	end
 	built.Parent = parent
 	return pads
+end
+
+-- A platform left of the road with a stand for each rare find. Returns the pad
+-- to collect cash from, and the top of every stand.
+function World.showroom(base: CFrame, parent: Folder, owner: string, plaques: { string }): (Part, { CFrame })
+	local built = begin(base, parent, "Showroom")
+	local middle, top = -46, 0.9
+	part("Platform", Vector3.new(42, 3, 42), CFrame.new(middle, top - 1.5, 4), rgb(66, 50, 96))
+	part("Platform", Vector3.new(40, 0.2, 40), CFrame.new(middle, top + 0.05, 4), rgb(240, 236, 250), Enum.Material.Marble)
+	for _, x in { -18, 18 } do
+		part("Post", Vector3.new(1.4, 15, 1.4), CFrame.new(middle + x, top + 7.5, -15), rgb(44, 32, 66))
+	end
+	part("Sign", Vector3.new(38, 6, 1.2), CFrame.new(middle, top + 14, -15), rgb(44, 32, 66))
+	textBoard(part("Sign", Vector3.new(37, 5, 1.5), CFrame.new(middle, top + 14, -15), rgb(166, 44, 255)), `{owner}'s showroom`)
+	local stands = {}
+	for index, plaque in plaques do
+		local x, z = middle + ((index - 1) % 3 - 1) * 13, if index <= 3 then -9 else 4
+		local filled = plaque ~= "Empty"
+		part("Stand", Vector3.new(6, 2, 6), CFrame.new(x, top + 1, z), rgb(255, 255, 255))
+		prop(Vector3.new(6.6, 0.4, 6.6), CFrame.new(x, top + 2.1, z), if filled then rgb(255, 196, 50) else rgb(170, 172, 186))
+		textBoard(part("Plaque", Vector3.new(5.8, 1.3, 0.3), CFrame.new(x, top + 1, z + 3), if filled then rgb(66, 50, 96) else rgb(132, 136, 152)), plaque)
+		stands[index] = base * CFrame.new(x, top + 2.3, z)
+	end
+	part("Pad", Vector3.new(11, 0.3, 9), CFrame.new(middle, top + 0.2, 18), rgb(44, 32, 66))
+	local pad = part("Pad", Vector3.new(10, 0.4, 8), CFrame.new(middle, top + 0.3, 18), rgb(92, 222, 28), Enum.Material.Neon)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(12, 4)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+	gui.MaxDistance = 120
+	gui.Parent = pad
+	local amount = Instance.new("TextLabel")
+	amount.Name = "Amount"
+	amount.Size = UDim2.fromScale(1, 1)
+	amount.BackgroundTransparency = 1
+	amount.Font = Enum.Font.FredokaOne
+	amount.TextScaled = true
+	amount.TextColor3 = rgb(170, 255, 90)
+	amount.Text = ""
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = rgb(44, 32, 66)
+	stroke.Thickness = 0.08
+	stroke.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
+	stroke.Parent = amount
+	amount.Parent = gui
+	built.Parent = parent
+	return pad, stands
 end
 
 -- A lane nobody has yet.
@@ -490,7 +536,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 	-- Scenery, the same every time a level loads.
 	local random = Random.new(index * 97)
 	for _, side in { -1, 1 } do
-		local z = if side == 1 then -60 else -6
+		local z = if side == 1 then -60 else -44 -- clear of the depot and the showroom
 		while z > far do
 			local kind = theme.props[random:NextInteger(1, #theme.props)]
 			local back = (SETBACK[kind] or 8) + random:NextNumber(0, 14)

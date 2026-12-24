@@ -69,6 +69,7 @@ function Progress.send(player: Player)
 		canClaim = Daily.canClaim(profile.daily, today),
 		streak = if Daily.canClaim(profile.daily, today) then Daily.nextStreak(profile.daily, today) else profile.daily.streak,
 		saving = Data.saving,
+		showroom = profile.showroom,
 	})
 end
 
