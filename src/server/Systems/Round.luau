@@ -259,6 +259,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			event = if lucky and boost > 1 then lucky.id else nil,
 			power = if powerPay > 1 then powerPay else nil,
 			helped = nil :: string?,
+			most = nil :: number?,
 		}
 		local results = remotes:FindFirstChild("Result") :: RemoteEvent
 		results:FireClient(owner, result)
@@ -268,7 +269,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			elseif friend.Parent then
 				local share = table.clone(result)
 				share.helped, share.extra, share.streak, share.best = owner.DisplayName, 0, 0, 0
-				Progress.payHelper(friend, pay + reward)
+				local paid, most = Progress.payHelper(friend, pay + reward)
+				share.reward = math.min(reward, paid)
+				share.pay, share.most = paid - share.reward, most
 				results:FireClient(friend, share)
 			end
 		end

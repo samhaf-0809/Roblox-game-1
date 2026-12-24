@@ -135,13 +135,19 @@ function Progress.recordRun(player: Player, run: Run): (number, number, number)
 	return extra, profile.safeRuns, before
 end
 
--- A friend who rode along gets paid the same, but it isn't their own run.
-function Progress.payHelper(player: Player, amount: number)
+-- A friend who rode along gets paid the same, but it isn't their own run. One ride
+-- with somebody far ahead would buy the whole early game, so there is a most they
+-- can earn. Returns what they got, and that limit if it held them back.
+function Progress.payHelper(player: Player, amount: number): (number, number?)
 	local profile = Data.get(player)
-	if profile then
-		profile.cash += amount
-		Progress.send(player)
+	if not profile then
+		return 0, nil
 	end
+	local most = Levels.list[Progress.level(player)].stars[3] * Config.HELP_CAP
+	local paid = math.min(amount, most)
+	profile.cash += paid
+	Progress.send(player)
+	return paid, if paid < amount then most else nil
 end
 
 -- Abandoning a drive is as bad for the streak as losing something.
@@ -259,7 +265,7 @@ function Progress.claimDaily(player: Player, today: number): number?
 	end
 	local streak = Daily.nextStreak(profile.daily, today)
 	local slot = Daily.slot(streak, #Config.DAILY_REWARDS)
-	local reward = Config.DAILY_REWARDS[slot]
+	local reward = Daily.reward(slot, profile.level)
 	profile.daily = { day = today, streak = streak }
 	profile.cash += reward
 	if slot == #Config.DAILY_REWARDS and not profile.gold then

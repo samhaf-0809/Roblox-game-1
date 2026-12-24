@@ -59,7 +59,8 @@ local Config = {
 	CHICKEN_HOP_SECONDS = { 2.5, 4.5 },
 	CHICKEN_HOP_SPEED = 30,
 
-	DAILY_REWARDS = { 150, 250, 400, 600, 900, 1300, 2500 },
+	DAILY_REWARDS = { 150, 250, 400, 600, 900, 1300, 2500 }, -- on the first level; Daily.reward grows them
+	HELP_CAP = 2, -- a friend riding along earns at most this many three-star runs of their own furthest level
 
 	SOUNDS = {
 		click = "rbxassetid://15675059323",

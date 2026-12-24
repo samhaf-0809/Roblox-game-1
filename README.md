@@ -8,7 +8,7 @@ up cash to open the next one, buy a better vehicle (a bike up to a truck, a raft
 to a cargo ship) or upgrade the one you have. Every run has a special order. Cash
 builds up as you drive and is kept even after a crash, and the further you get the
 more it pays. Runs with nothing lost build a streak that pays extra, and there is a
-7-day daily reward.
+7-day daily reward that grows with your furthest level.
 
 24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are
 swapped for new ones, except whatever is loaded, being carried or set down nearby. About
@@ -27,7 +27,8 @@ road and earns cash, for up to eight hours while you are away.
 
 Up to six players share a server, each with their own lane, vehicle and level. Anyone
 can walk along the street to another lane, and friends can load each other's vehicles,
-ride along and get paid the same. Set the place's max players to 6.
+ride along and get paid the same, up to two three-star runs of their own furthest level.
+Set the place's max players to 6.
 
 - `src/shared` goes in ReplicatedStorage as `Shared`
 - `src/server` goes in ServerScriptService as `Server`

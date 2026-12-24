@@ -265,15 +265,16 @@ local function daily(holder: Instance, claim: () -> ())
 	local count = #Config.DAILY_REWARDS
 	local colors = { C.blue, C.blue, C.blue, C.purple, C.purple, C.orange }
 	local buttons: { TextButton } = {}
+	local amounts: { TextLabel } = {}
 	local nextDay = 0 -- the card that shows the countdown, 0 for none
-	for index, reward in Config.DAILY_REWARDS do
+	for index in Config.DAILY_REWARDS do
 		local last = index == count
 		local width, height = if last then 200 else 190, if last then 366 else 176
 		local at = if last then UDim2.fromOffset(612, 0) else UDim2.fromOffset((index - 1) % 3 * 204, (index - 1) // 3 * 190)
 		local card = Kit.card(content, width, height, at, colors[index] or C.blue, if last then Kit.rainbow else nil)
 		Kit.icon(card, if last then "goldvan" elseif index > 3 then "coins" else "cash", if last then 190 else 104, UDim2.new(0.5, 0, 0, if last then 142 else 78))
 		Kit.text(card, `DAY {index}`, if last then 40 else 27, UDim2.new(1, -8, 0, if last then 48 else 32), UDim2.fromOffset(4, 6), if last then C.yellow else C.white, { ZIndex = 3 })
-		Kit.text(card, `+${Kit.number(reward)}`, if last then 36 else 27, UDim2.new(1, -10, 0, if last then 42 else 32), UDim2.new(0, 5, 0, if last then 222 else 96), Color3.fromRGB(170, 255, 90), { ZIndex = 3 })
+		amounts[index] = Kit.text(card, "", if last then 36 else 27, UDim2.new(1, -10, 0, if last then 42 else 32), UDim2.new(0, 5, 0, if last then 222 else 96), Color3.fromRGB(170, 255, 90), { ZIndex = 3 })
 		if last then
 			Kit.text(card, "+ GOLD PAINT!", 25, UDim2.new(1, -10, 0, 32), UDim2.fromOffset(5, 264), C.yellow, { ZIndex = 3 })
 		end
@@ -282,6 +283,9 @@ local function daily(holder: Instance, claim: () -> ())
 	table.insert(refreshers, function(profile)
 		local slot = if profile.streak > 0 then Daily.slot(profile.streak, count) else 0
 		nextDay = if profile.canClaim then 0 else slot % count + 1
+		for index, label in amounts do
+			label.Text = `+${Kit.number(Daily.reward(index, profile.level))}`
+		end
 		for index, button in buttons do
 			local due = index == slot and profile.canClaim
 			if due then

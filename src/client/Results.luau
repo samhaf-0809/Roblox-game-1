@@ -31,6 +31,7 @@ export type Result = {
 	extra: number, -- streak bonus
 	streak: number,
 	helped: string?, -- whose run it was, if you rode along
+	most: number?, -- the most you can earn riding along, if this run paid more
 }
 
 local C = Kit.color
@@ -133,7 +134,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	end
 	local met = result.reward > 0
 	Kit.text(content, if met then `✓ {result.order}  +${Kit.number(result.reward)}` else `× {result.order}`, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if event then 158 else 148), if met then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(190, 192, 206))
-	local streak = if result.helped then `Same pay as {result.helped}. Thanks for helping!` elseif result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
+	local streak = if result.most then `The most you can earn helping at your level` elseif result.helped then `Same pay as {result.helped}. Thanks for helping!` elseif result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
 	Kit.text(content, streak, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if event then 179 else 173), if result.streak > 0 then C.orange else Color3.fromRGB(190, 192, 206))
 	local targets = Levels.list[result.level].stars
 	local goal = if result.stars < 3 then `Next star at ${Kit.number(targets[result.stars + 1])}` else "All three stars!"
