@@ -145,11 +145,46 @@ Lane.moved = function(helping)
 	end
 end
 
+-- The lane of the vehicle you're in, if it is out on the road or rolling towards
+-- it: getting out then would send it off empty.
+local function ride(humanoid: Humanoid?): Instance?
+	local vehicle = humanoid and humanoid.SeatPart and humanoid.SeatPart.Parent
+	local lane = vehicle and vehicle.Parent
+	local phase = lane and lane:GetAttribute("Phase")
+	local chassis = vehicle and vehicle:FindFirstChild("Chassis") :: BasePart?
+	local rolling = phase == "Packing" and chassis ~= nil and chassis.AssemblyLinearVelocity.Magnitude > 2
+	return if phase == "Driving" or rolling then lane else nil
+end
+
+local toldAt = 0
+UserInputService.JumpRequest:Connect(function()
+	local character = Players.LocalPlayer.Character
+	local lane = ride(character and character:FindFirstChildOfClass("Humanoid"))
+	if lane and os.clock() - toldAt > 4 then
+		toldAt = os.clock()
+		Hud.notice(if lane:GetAttribute("Owner") == Players.LocalPlayer.UserId then "Press Start over if you want to get out" else "You can get out at the end of the drive")
+	end
+end)
+
+-- Jumping would throw you out mid-drive. Turning the state off holds a driver,
+-- but a passenger's seat still lets go unless the press itself is dropped, right
+-- after Roblox's own controls have read it.
+RunService:BindToRenderStep("StayAboard", Enum.RenderPriority.Input.Value + 1, function()
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and ride(humanoid) then
+		humanoid.Jump = false
+	end
+end)
+
 -- "Get in" is no use once you're in.
 RunService.Heartbeat:Connect(function()
 	Lane.steady()
 	local humanoid = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 	ProximityPromptService.Enabled = humanoid == nil or humanoid.SeatPart == nil
+	if humanoid then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, ride(humanoid) == nil)
+	end
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)

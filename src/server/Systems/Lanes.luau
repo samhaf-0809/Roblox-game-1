@@ -174,6 +174,25 @@ local function greet(player: Player)
 	end
 end
 
+-- Anyone who falls off goes back to the depot of the lane they fell from, well
+-- before the drop would kill them.
+local function catch()
+	for index, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character.PrimaryPart
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if character and root and humanoid and humanoid.Health > 0 and root.Position.Y < Config.FALLEN_Y then
+			if humanoid.SeatPart then
+				humanoid.Sit = false -- moving them now would bring the vehicle too
+			else
+				local number = math.clamp((root.Position.X - Config.LANE_LEFT) // Config.LANE_SPACING + 1, 1, #lanes)
+				root.AssemblyLinearVelocity = Vector3.zero
+				character:PivotTo(lanes[number].base * CFrame.new(4 + index * 4, 4, Config.STREET_Z - 4))
+			end
+		end
+	end
+end
+
 function Lanes.start(folder: Folder)
 	remotes = folder
 	for _, name in { "Players", "Moving", "Loose", "Wheels", "Held" } do
@@ -204,6 +223,12 @@ function Lanes.start(folder: Folder)
 	end
 	Players.PlayerAdded:Connect(greet)
 	Players.PlayerRemoving:Connect(leave)
+	task.spawn(function()
+		while true do
+			task.wait(0.1)
+			catch()
+		end
+	end)
 
 	Events.began = function(kind)
 		if kind.lucky > 1 then

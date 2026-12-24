@@ -8,6 +8,7 @@ local Config = {
 	STREET_Z = 26, -- the street along the top of every lane starts here
 	START_Z = -29, -- the road runs from the depot (z = 0) towards negative Z
 	ROAD_WIDTH = 40,
+	FALLEN_Y = -12, -- anything this low has gone over the edge
 	DRIVE_AFTER = 2, -- packing ends once the van has moved this far
 
 	SPEED_BONUS = 0.5, -- extra share of the delivery for arriving in no time at all

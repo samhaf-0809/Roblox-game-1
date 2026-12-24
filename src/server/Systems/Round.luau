@@ -318,7 +318,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			local now = event or Events.current()
 			show("Multiplier", math.floor(times * powerPay * (if now then now.pay else 1) * 100) / 100)
 		end
-		if position.Y < -12 then
+		if position.Y < Config.FALLEN_Y then
 			finish(current, true)
 		elseif position.Z < -Levels.list[level].length then
 			finish(current, false)
