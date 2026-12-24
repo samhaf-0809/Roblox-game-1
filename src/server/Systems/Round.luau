@@ -42,11 +42,15 @@ local function reset()
 	Cargo.spawn()
 	show("Result", "")
 	setPhase("Packing")
-	for index, player in Players:GetPlayers() do
-		if player.Character then
-			player.Character:PivotTo(CFrame.new(12 + index * 3, 4, 20))
+	-- Whoever was driving needs a moment to leave the old seat, or they get
+	-- left behind at the finish line.
+	task.delay(0.3, function()
+		for index, player in Players:GetPlayers() do
+			if player.Character then
+				player.Character:PivotTo(CFrame.new(12 + index * 3, 4, 20))
+			end
 		end
-	end
+	end)
 end
 
 local function multiplier(seconds: number): number
