@@ -341,7 +341,8 @@ function Body.meshes(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: boo
 	local function paint(part: Parts.Part, size: Vector3, at: Vector3): Mesh
 		local stuff = STUFF[part.mat]
 		return {
-			mesh = part.mesh, size = size, at = CFrame.new(at), clear = stuff[3] or 0,
+			-- Uploading turned every part back to front, so this turns them round again.
+			mesh = part.mesh, size = size, at = CFrame.new(at) * CFrame.Angles(0, math.pi, 0), clear = stuff[3] or 0,
 			color = if gold and PAINTED[part.mat] then PAINTED[part.mat] else stuff[1], material = stuff[2] or Smooth,
 		}
 	end
