@@ -21,7 +21,7 @@ export type Round = {
 	restart: () -> (),
 	pick: (level: number) -> (), -- ignored during a drive
 	refit: () -> boolean, -- puts on new upgrades; false if they have to wait
-	restock: () -> (), -- new cargo, unless somebody has started packing
+	restock: () -> (), -- new things at the depot right away
 	rotate: (player: Player) -> (),
 	forget: (player: Player) -> (),
 	close: () -> (),
@@ -49,6 +49,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local crew: { Player } = {} -- friends who were aboard as it set off
 	local event: EventKinds.Kind? = nil -- the timed event this run set off in
 	local madeAt, startedAt = 0, 0
+	local swapAt = 0 -- when the depot next gets new things
 	local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
 	local run = 0 -- counts resets, so a late timer can tell its run is over
 	local cargo = Cargo.new(base, lane, may, function(kind, position)
@@ -92,6 +93,30 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		return vehicle, stats
 	end
 
+	local function announce(items: { Cargo.Item })
+		local best: Cargo.Item? = nil
+		for _, item in items do
+			if item.rare and (not best or item.value > best.value) then
+				best = item
+			end
+		end
+		if best then
+			Progress.notice(owner, `RARE FIND: {string.upper(best.rare :: string)} {best.name}, worth ${best.value}!`)
+		end
+	end
+
+	local function countdown()
+		swapAt = os.clock() + Config.SWAP_SECONDS
+		show("SwapAt", workspace:GetServerTimeNow() + Config.SWAP_SECONDS)
+	end
+
+	local function swap(current: Van.Van)
+		seed = random:NextInteger(1, 1e9)
+		local now = Events.current()
+		announce(cargo.swap(Levels.list[level], seed, if now then now.lucky else 1, current.contains, if order then order.item else nil))
+		countdown()
+	end
+
 	local function reset()
 		run += 1
 		if phase == "Driving" then
@@ -117,14 +142,10 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		show("Progress", 0)
 		show("Level", level)
 		setPhase("Packing")
-		local best: Cargo.Item? = nil
-		for _, item in items do
-			if item.rare and (not best or item.value > best.value) then
-				best = item
-			end
-		end
-		if best then
-			Progress.notice(owner, `RARE FIND: {string.upper(best.rare :: string)} {best.name}, worth ${best.value}!`)
+		announce(items)
+		-- Starting over mid-pack keeps the clock running, so it is no quicker than waiting.
+		if os.clock() >= swapAt then
+			countdown()
 		end
 		-- Whoever was aboard needs a moment to leave the old seat, or they get
 		-- left behind at the finish line.
@@ -228,6 +249,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		show("LoadValue", worth(loaded))
 		if phase == "Packing" then
 			cargo.showLabels(loaded)
+			if os.clock() >= swapAt then
+				swap(current)
+			end
 			if position.Magnitude > Config.DRIVE_AFTER + 3 then
 				startedAt = os.clock()
 				event = Events.current()
@@ -304,8 +328,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end,
 		restock = function()
 			local current = van
-			if phase == "Packing" and current and not current.seat.Occupant and cargo.untouched() then
-				reset()
+			if phase == "Packing" and current then
+				swap(current)
 			end
 		end,
 		rotate = cargo.rotateHeld,

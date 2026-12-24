@@ -22,6 +22,7 @@ export type Item = {
 	danger: number, -- 0 to 100: cracks in glass, heat in a bomb
 	velocity: Vector3,
 	nextHop: number,
+	moved: number, -- when somebody last let go of it
 }
 
 type Find = { label: string, times: number, scale: number, golden: boolean, rainbow: boolean }
@@ -215,7 +216,8 @@ end
 
 export type Cargo = {
 	spawn: (level: Levels.Level, seed: number, lucky: number) -> { Item },
-	untouched: () -> boolean, -- nobody has picked anything up yet
+	-- Swaps what is waiting for new things and returns those.
+	swap: (level: Levels.Level, seed: number, lucky: number, contains: (Vector3) -> boolean, keep: Item?) -> { Item },
 	clear: () -> (),
 	destroy: () -> (),
 	inside: (contains: (Vector3) -> boolean) -> { Item },
@@ -289,7 +291,42 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end)
 		detector.DragEnd:Connect(function(player: Player)
 			held[player] = nil
+			item.moved = os.clock()
 		end)
+	end
+
+	local function slotAt(slot: number): Vector3
+		return Vector3.new(28 + (slot - 1) % 4 * 11.4, 0, -21.5 + (slot - 1) // 4 * 8.6)
+	end
+
+	local function place(name: string, rare: Find?, slot: number): Item
+		local def = Catalog[name]
+		local size = def.size * (if rare then rare.scale else 1)
+		local model, part = buildModel(name, def, rare)
+		part.Anchored = true
+		model:PivotTo(base * CFrame.new(slotAt(slot) + Vector3.yAxis * (size.Y / 2 + 0.1)))
+		local item: Item = {
+			name = name,
+			value = def.value * (if rare then rare.times else 1),
+			rare = if rare then rare.label else nil,
+			def = def,
+			model = model,
+			part = part,
+			label = addLabel(part, size),
+			detector = Instance.new("DragDetector"),
+			turn = part.CFrame.Rotation,
+			loaded = false,
+			broken = false,
+			danger = 0,
+			velocity = Vector3.zero,
+			nextHop = 0,
+			moved = 0,
+		}
+		describe(item)
+		makeDraggable(item)
+		model.Parent = folder
+		table.insert(items, item)
+		return item
 	end
 
 	local function smash(item: Item)
@@ -335,14 +372,6 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 	return {
 		-- Puts things out at the depot and returns them. The same seed gives the
 		-- same luck, so starting over doesn't roll again for a rare find.
-		untouched = function(): boolean
-			for _, item in items do
-				if not item.part.Anchored then
-					return false
-				end
-			end
-			return true
-		end,
 		spawn = function(level: Levels.Level, seed: number, lucky: number): { Item }
 			random = Random.new(seed)
 			local names = choose(random, level)
@@ -362,34 +391,61 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 				finds[random:NextInteger(1, #names)] = Cargo.roll(random, 1, true) :: Find
 			end
 			for index, name in names do
-				local def, rare = Catalog[name], finds[index] :: Find?
-				local size = def.size * (if rare then rare.scale else 1)
-				local model, part = buildModel(name, def, rare)
-				part.Anchored = true
-				local column, row = (index - 1) % 4, (index - 1) // 4
-				model:PivotTo(base * CFrame.new(28 + column * 11.4, size.Y / 2 + 0.1, -21.5 + row * 8.6))
-				local item: Item = {
-					name = name,
-					value = def.value * (if rare then rare.times else 1),
-					rare = if rare then rare.label else nil,
-					def = def,
-					model = model,
-					part = part,
-					label = addLabel(part, size),
-					detector = Instance.new("DragDetector"),
-					turn = part.CFrame.Rotation,
-					loaded = false,
-					broken = false,
-					danger = 0,
-					velocity = Vector3.zero,
-					nextHop = 0,
-				}
-				describe(item)
-				makeDraggable(item)
-				model.Parent = folder
-				table.insert(items, item)
+				place(name, finds[index] :: Find?, index)
 			end
 			return items
+		end,
+
+		-- Leaves whatever is aboard, being carried or lately set down, and `keep`.
+		swap = function(level: Levels.Level, seed: number, lucky: number, contains: (Vector3) -> boolean, keep: Item?): { Item }
+			random = Random.new(seed)
+			lastSeed, certain = seed, false
+			local carried: { [Item]: boolean } = {}
+			for _, item in held do
+				carried[item] = true
+			end
+			local staying: { Item }, aside: { Item } = {}, {}
+			for _, item in items do
+				if item == keep or carried[item] or contains(item.part.Position) then
+					table.insert(staying, item)
+				elseif not item.part.Anchored then
+					table.insert(aside, item)
+				else
+					item.model:Destroy()
+				end
+			end
+			table.sort(aside, function(a, b)
+				return a.moved > b.moved
+			end)
+			for index, item in aside do
+				if index <= Config.ASIDE_MAX then
+					table.insert(staying, item)
+				else
+					item.model:Destroy()
+				end
+			end
+			table.clear(items)
+			table.move(staying, 1, #staying, 1, items)
+
+			local fresh = {}
+			for slot, name in choose(random, level) do
+				local rare = Cargo.roll(random, lucky, false)
+				local spot, free = slotAt(slot), true
+				for _, item in staying do
+					local offset = base:PointToObjectSpace(item.part.Position) - spot
+					if Vector2.new(offset.X, offset.Z).Magnitude < 7 then
+						free = false -- something is still lying there
+						break
+					end
+				end
+				if free then
+					if rare then
+						dry = 0
+					end
+					table.insert(fresh, place(name, rare, slot))
+				end
+			end
+			return fresh
 		end,
 
 		clear = function()

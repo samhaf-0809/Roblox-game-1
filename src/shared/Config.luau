@@ -15,11 +15,13 @@ local Config = {
 	RESULT_SECONDS = 25, -- then the next run starts by itself
 	TRIP_PAY = 0.5, -- cash banked along the way, as a share of the load; kept even after a crash
 	CARGO_COUNT = 24, -- things waiting at the depot, far more than will fit
+	SWAP_SECONDS = 20, -- how often they are swapped for new ones
+	ASIDE_MAX = 8, -- things set down by the vehicle that a swap leaves alone
 	-- Rare finds: the chance of each thing at the depot being one, and what it does to its price.
 	RARE = {
-		{ kind = "giant", chance = 0.004, times = 8, scale = 1.7 },
-		{ kind = "rainbow", chance = 0.001, times = 6, scale = 1 },
-		{ kind = "golden", chance = 0.01, times = 3, scale = 1 },
+		{ kind = "giant", chance = 0.0015, times = 8, scale = 1.7 },
+		{ kind = "rainbow", chance = 0.0004, times = 6, scale = 1 },
+		{ kind = "golden", chance = 0.0035, times = 3, scale = 1 },
 	},
 	RARE_STACK = 0.05, -- the chance of a rare find being a second kind too, and then the third
 	RARE_AFTER = 8, -- this many runs without one and the next is certain

@@ -145,6 +145,8 @@ local function events(gui: ScreenGui)
 	local clock = Kit.text(pill, "", 23, UDim2.fromOffset(166, 28), UDim2.fromOffset(62, 36), C.yellow)
 	local waiting = Kit.text(holder, "", 18, UDim2.fromScale(1, 0.4), UDim2.fromScale(0, 0.3), C.white, { TextXAlignment = Enum.TextXAlignment.Right })
 
+	local swap = Kit.text(holder, "", 20, UDim2.fromOffset(236, 26), UDim2.new(0, 0, 1, 6), C.yellow, { TextXAlignment = Enum.TextXAlignment.Right })
+
 	local splash = Kit.box(gui, UDim2.fromOffset(700, 130), UDim2.fromScale(0.5, 0.4), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 9 })
 	Kit.fit(gui, splash, 1000, 600)
 	local title = Kit.text(splash, "", 74, UDim2.new(1, 0, 0, 84), UDim2.new())
@@ -179,6 +181,10 @@ local function events(gui: ScreenGui)
 			local text = string.format("%d:%02d", left // 60, left % 60)
 			clock.Text = text
 			waiting.Text = `Next event {text}`
+			local swapIn = math.ceil((Lane.get("SwapAt") or 0) - workspace:GetServerTimeNow())
+			swap.Visible = Lane.get("Phase") == "Packing" and swapIn >= 0
+			swap.Text = `New cargo in {swapIn}`
+			swap.TextColor3 = if swapIn <= 5 then C.white else C.yellow
 			task.wait(0.25)
 		end
 	end)

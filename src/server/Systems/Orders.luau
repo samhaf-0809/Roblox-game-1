@@ -16,7 +16,8 @@ export type Outcome = {
 	value: number,
 	seconds: number,
 }
-export type Order = { kind: string, text: string, reward: number, done: (Outcome) -> boolean }
+-- `item` is the thing it asks for, which has to stay until somebody takes it.
+export type Order = { kind: string, text: string, reward: number, item: Cargo.Item?, done: (Outcome) -> boolean }
 
 local Orders = {}
 
@@ -36,12 +37,13 @@ function Orders.pick(random: Random, last: string, level: Levels.Level, vehicle:
 	until kind ~= last and (kind ~= "rare" or rare)
 	local reward = math.floor(level.stars[1] * Config.ORDER_SHARE / 10 + 0.5) * 10
 	if kind == "rare" and rare then
-		return { kind = kind, text = `Deliver the {rare.rare} {rare.name}`, reward = reward, done = function(o)
+		return { kind = kind, text = `Deliver the {rare.rare} {rare.name}`, reward = reward, item = rare, done = function(o)
 			return o.rare
 		end }
 	elseif kind == "item" then
-		local name = items[random:NextInteger(1, #items)].name
-		return { kind = kind, text = `Deliver the {name}`, reward = reward, done = function(o)
+		local item = items[random:NextInteger(1, #items)]
+		local name = item.name
+		return { kind = kind, text = `Deliver the {name}`, reward = reward, item = item, done = function(o)
 			return (o.safe[name] or 0) > 0
 		end }
 	elseif kind == "count" then

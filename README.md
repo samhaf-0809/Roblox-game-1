@@ -10,9 +10,10 @@ builds up as you drive and is kept even after a crash, and the further you get t
 more it pays. Runs with nothing lost build a streak that pays extra, and there is a
 7-day daily reward.
 
-24 things wait at the depot every run, so what fits aboard is the limit. About 3 runs
-in 10 have a rare find: golden, giant or rainbow, and very rarely two or three at once,
-which multiplies the price.
+24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are
+swapped for new ones, except whatever is loaded, being carried or set down nearby. About
+1 swap in 8 has a rare find: golden, giant or rainbow, and very rarely two or three at
+once, which multiplies the price.
 
 A timed event starts every eight minutes and lasts three: low gravity (1.5x cash), lucky
 finds (3x more rare finds) or cash rush (2x cash).
