@@ -10,7 +10,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 export type Item = {
 	name: string,
 	value: number,
-	golden: boolean,
+	rare: string?, -- "golden", "giant" or "rainbow"
 	def: Catalog.Def,
 	model: Model,
 	part: Part,
@@ -42,24 +42,24 @@ local function hit(item: Item)
 	end
 end
 
-local function buildModel(name: string, def: Catalog.Def, golden: boolean): (Model, Part)
+local function buildModel(name: string, def: Catalog.Def, rare: string?, scale: number): (Model, Part)
 	local model = Instance.new("Model")
 	model.Name = name
 	local part = Instance.new("Part")
 	part.Name = "Body"
 	part.Shape = def.shape
-	part.Size = def.size
+	part.Size = def.size * scale
 	part.Color = def.color
 	part.Material = def.material or Enum.Material.SmoothPlastic
 	part.Transparency = if def.hidden then 1 else 0
-	part.CustomPhysicalProperties = PhysicalProperties.new(Config.CARGO_DENSITY, 0.5, 0.25)
+	part.CustomPhysicalProperties = PhysicalProperties.new(Config.CARGO_DENSITY / scale ^ 2, 0.5, 0.25)
 	part.Parent = model
 	model.PrimaryPart = part
 	for _, piece in def.pieces or {} do
 		local p = Instance.new("Part")
 		p.Name = "Piece"
 		p.Shape = piece.shape
-		p.Size = piece.size
+		p.Size = piece.size * scale
 		p.Color = piece.color
 		p.Material = piece.material
 		p.Transparency = piece.clear or 0
@@ -67,20 +67,24 @@ local function buildModel(name: string, def: Catalog.Def, golden: boolean): (Mod
 		p.CanTouch = false
 		p.CanQuery = false
 		p.Massless = true
-		p.CFrame = part.CFrame * CFrame.new(piece.at) * (if piece.upright then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity)
+		p.CFrame = part.CFrame * CFrame.new(piece.at * scale) * (if piece.upright then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity)
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = part
 		weld.Part1 = p
 		weld.Parent = p
 		p.Parent = model
 	end
-	if golden then
+	if rare == "golden" or rare == "rainbow" then
 		local glow = Instance.new("Highlight")
 		glow.FillColor = Color3.fromRGB(255, 205, 60)
 		glow.FillTransparency = 0.45
 		glow.OutlineColor = Color3.fromRGB(255, 244, 190)
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
 		glow.Parent = model
+		if rare == "rainbow" then
+			glow.FillTransparency = 0.3
+			glow:AddTag("Rainbow") -- clients cycle its colours
+		end
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 226, 110))
 		sparkle.Size = NumberSequence.new(0.35, 0)
@@ -98,25 +102,26 @@ local RISK_ICON = { glass = "🔍", bomb = "💣", chicken = "🐔" }
 
 local function describe(item: Item)
 	local icon = if item.def.risk then RISK_ICON[item.def.risk] .. " " else ""
-	item.label.Text = `{if item.golden then "⭐ GOLDEN " else ""}{icon}{item.name}\n${item.value}`
-	item.label.TextColor3 = if item.golden then Color3.fromRGB(255, 224, 90) else Color3.new(1, 1, 1)
+	item.label.Text = `{if item.rare then string.upper(item.rare) .. " " else ""}{icon}{item.name}\n${item.value}`
+	item.label.TextColor3 = if item.rare then Color3.fromRGB(255, 224, 90) else Color3.new(1, 1, 1)
 end
 
 local function addLabel(part: Part, size: Vector3): TextLabel
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(150, 40)
+	gui.Size = UDim2.fromScale(8, 2.1) -- in studs, so labels shrink with distance instead of piling up
 	gui.StudsOffsetWorldSpace = Vector3.new(0, math.max(size.X, size.Y, size.Z) / 2 + 1.2, 0)
-	gui.MaxDistance = 60
+	gui.MaxDistance = 90
 	gui.Parent = part
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.FredokaOne
-	text.TextSize = 16
+	text.TextScaled = true
 	text.TextColor3 = Color3.new(1, 1, 1)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(44, 32, 66)
-	stroke.Thickness = 2
+	stroke.Thickness = 0.09
+	stroke.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
 	stroke.Parent = text
 	text.Parent = gui
 	return text
@@ -166,11 +171,14 @@ local function makeDraggable(item: Item)
 	end)
 end
 
--- A different pick from the level's cargo each run, one of them golden.
-local function choose(level: Levels.Level): { string }
+-- A different pick from the level's cargo each run.
+local function choose(level: Levels.Level, count: number): { string }
 	local names = table.clone(level.always)
 	local pool = table.clone(level.cargo)
-	while #names < level.itemCount and #pool > 0 do
+	while #names < count do
+		if #pool == 0 then
+			pool = table.clone(level.cargo) -- a big truck gets seconds
+		end
 		table.insert(names, table.remove(pool, random:NextInteger(1, #pool)) :: string)
 	end
 	for i = #names, 2, -1 do
@@ -180,23 +188,60 @@ local function choose(level: Levels.Level): { string }
 	return names
 end
 
-function Cargo.spawn(level: Levels.Level)
-	local names = choose(level)
-	local lucky = random:NextInteger(1, #names)
+-- Rolls for a rare find. Never more than one of the big money ones by accident.
+local dry = 0 -- runs since the last one
+local lastSeed, certain = 0, false
+local function rollRare(count: number, seed: number): { [number]: typeof(Config.RARE[1]) }
+	local found = {}
+	local any = false
+	for index = 1, count do
+		local roll = random:NextNumber()
+		for _, rare in Config.RARE do
+			if roll < rare.chance then
+				found[index] = rare
+				any = true
+				break
+			end
+			roll -= rare.chance
+		end
+	end
+	if seed ~= lastSeed then
+		lastSeed = seed
+		dry = if any then 0 else dry + 1
+		certain = dry >= Config.RARE_AFTER
+		if certain then
+			dry = 0
+		end
+	end
+	if certain and not any then
+		found[random:NextInteger(1, count)] = Config.RARE[random:NextInteger(1, #Config.RARE)]
+	end
+	return found
+end
+
+-- Puts `count` things out at the depot and returns them. The same seed gives
+-- the same luck, so starting over doesn't roll again for a rare find.
+function Cargo.spawn(level: Levels.Level, count: number, seed: number): { Item }
+	random = Random.new(seed)
+	local names = choose(level, count)
+	local found = rollRare(#names, seed)
+	local columns = if #names > 10 then 3 else 2
 	for index, name in names do
 		local def = Catalog[name]
-		local golden = index == lucky
-		local model, part = buildModel(name, def, golden)
-		local column, row = (index - 1) % 2, (index - 1) // 2
-		model:PivotTo(CFrame.new(29 + column * 13, def.size.Y / 2 + 0.1, -18 + row * 9))
+		local rare = found[index]
+		local scale = if rare then rare.scale else 1
+		local size = def.size * scale
+		local model, part = buildModel(name, def, rare and rare.kind, scale)
+		local column, row = (index - 1) % columns, (index - 1) // columns
+		model:PivotTo(CFrame.new(if columns == 3 then 26.5 + column * 11 else 29 + column * 13, size.Y / 2 + 0.1, -18 + row * 9))
 		local item: Item = {
 			name = name,
-			value = def.value * (if golden then Config.GOLDEN_MULTIPLIER else 1),
-			golden = golden,
+			value = def.value * (if rare then rare.times else 1),
+			rare = rare and rare.kind,
 			def = def,
 			model = model,
 			part = part,
-			label = addLabel(part, def.size),
+			label = addLabel(part, size),
 			detector = Instance.new("DragDetector"),
 			turn = part.CFrame.Rotation,
 			loaded = false,
@@ -209,6 +254,14 @@ function Cargo.spawn(level: Levels.Level)
 		makeDraggable(item)
 		model.Parent = folder
 		table.insert(items, item)
+	end
+	return items
+end
+
+-- Things already aboard don't need a price tag in the way.
+function Cargo.showLabels(aboard: { Item })
+	for _, item in items do
+		item.label.Visible = table.find(aboard, item) == nil
 	end
 end
 
@@ -239,6 +292,7 @@ function Cargo.depart(driver: Player?, loaded: { Item })
 	for _, item in items do
 		item.detector.Enabled = false
 		item.label.Text = ""
+		item.label.Visible = true
 	end
 	for _, item in loaded do
 		item.loaded = true

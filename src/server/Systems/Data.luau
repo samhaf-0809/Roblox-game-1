@@ -12,7 +12,12 @@ export type Profile = {
 	gold: boolean, -- owns the gold van paint
 	upgrades: { [string]: number },
 	level: number, -- highest level bought
+	fleet: { [string]: boolean }, -- vehicles bought, by id
+	ride: string, -- the road vehicle in use
+	boat: string,
+	safeRuns: number, -- deliveries in a row without losing anything
 	stars: { [string]: number }, -- best stars, by level number as text
+	best: { [string]: number }, -- most cash from one run, by level number
 	daily: { day: number, streak: number },
 }
 type Store = { UpdateAsync: (any, string, (any) -> any) -> any }
@@ -28,7 +33,7 @@ local profiles: { [Player]: Profile } = {}
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, stars = {}, daily = { day = 0, streak = 0 } }
+	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 } }
 end
 
 -- Fills in anything a older save is missing.

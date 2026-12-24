@@ -1,0 +1,114 @@
+--!strict
+-- Everything you can drive, from a bicycle to a cargo ship. Lengths are in
+-- studs and measured back from the front bumper.
+local Upgrades = require(script.Parent:WaitForChild("Upgrades"))
+
+export type Axle = { front: number?, back: number?, spread: number?, steers: boolean? }
+export type Vehicle = {
+	id: string,
+	name: string,
+	icon: string,
+	blurb: string,
+	price: number, -- 0 means everybody has it
+	water: boolean?,
+	color: Color3, -- its shop card
+	width: number,
+	length: number,
+	bedFrom: number, -- where the space for cargo starts
+	rack: { from: number, to: number, height: number }?, -- a second place for cargo
+	topSpeed: number,
+	acceleration: number,
+	soft: number, -- how much the springs give; more is a calmer ride
+	walls: number,
+	stretch: number, -- how much each "longer bed" upgrade adds, compared to the van
+	wheel: number, -- radius
+	axles: { Axle },
+	seat: Vector3, -- X, height above the floor, and distance from the front
+	items: number, -- how many things wait at the depot
+	bare: boolean?, -- no floor plate under the whole thing
+}
+export type Stats = Upgrades.Stats
+
+local rgb = Color3.fromRGB
+local Vehicles = {}
+
+Vehicles.list = {
+	{
+		id = "bicycle", name = "Rusty Bike", icon = "🚲", blurb = "A crate on two wheels. Good luck.", price = 0, color = rgb(30, 206, 140),
+		width = 6, length = 18, bedFrom = 9, topSpeed = 32, acceleration = 11, soft = 1.1, walls = 1.7, stretch = 0.5, wheel = 1.6,
+		axles = { { front = 1.6, spread = 1.4, steers = true }, { back = 4.4 } }, seat = Vector3.new(0, 1.9, 5.6), items = 5, bare = true,
+	},
+	{
+		id = "saloon", name = "Old Saloon", icon = "🚗", blurb = "Boot open, more on the roof.", price = 400, color = rgb(255, 204, 34),
+		width = 8, length = 20, bedFrom = 12.6, rack = { from = 6.2, to = 12.4, height = 5.4 }, topSpeed = 42, acceleration = 12, soft = 1.15, walls = 1.7, stretch = 0.6, wheel = 1.6,
+		axles = { { front = 3.4, steers = true }, { back = 3.8 } }, seat = Vector3.new(-1.7, 0.3, 9.6), items = 7,
+	},
+	{
+		id = "pickup", name = "Pickup", icon = "🛻", blurb = "A proper bed and bouncy springs.", price = 2500, color = rgb(255, 146, 22),
+		width = 8.8, length = 22, bedFrom = 9, topSpeed = 46, acceleration = 14, soft = 1, walls = 1.6, stretch = 0.8, wheel = 1.9,
+		axles = { { front = 3.6, steers = true }, { back = 4.4 } }, seat = Vector3.new(-1.8, 0.3, 6.6), items = 8,
+	},
+	{
+		id = "van", name = "Delivery Van", icon = "🚚", blurb = "Taller walls and a calmer ride.", price = 12000, color = rgb(24, 142, 255),
+		width = 9.4, length = 22, bedFrom = 6, topSpeed = 50, acceleration = 14, soft = 1.15, walls = 2.1, stretch = 1, wheel = 1.75,
+		axles = { { front = 3.5, steers = true }, { back = 4 } }, seat = Vector3.new(-1.8, 0.3, 4), items = 10,
+	},
+	{
+		id = "truck", name = "Big Truck", icon = "🚛", blurb = "Six wheels. Fits a whole house.", price = 50000, color = rgb(255, 60, 84),
+		width = 11, length = 28.5, bedFrom = 8, topSpeed = 50, acceleration = 12, soft = 1.35, walls = 2.6, stretch = 1.2, wheel = 2.1,
+		axles = { { front = 3.8, steers = true }, { back = 8.6 }, { back = 3.8 } }, seat = Vector3.new(-2.2, 1.1, 5.4), items = 14,
+	},
+	{
+		id = "raft", name = "Log Raft", icon = "🪵", blurb = "It floats. Mostly.", price = 0, water = true, color = rgb(196, 132, 76),
+		width = 9, length = 18, bedFrom = 5.4, topSpeed = 38, acceleration = 11, soft = 1, walls = 1.4, stretch = 0.8, wheel = 2.2,
+		axles = { { front = 3, steers = true }, { back = 3 } }, seat = Vector3.new(0, 1.1, 3.4), items = 8,
+	},
+	{
+		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 350000, water = true, color = rgb(255, 60, 110),
+		width = 9.6, length = 24, bedFrom = 9.4, topSpeed = 62, acceleration = 17, soft = 1.2, walls = 2, stretch = 1, wheel = 2.2,
+		axles = { { front = 3, steers = true }, { back = 4 } }, seat = Vector3.new(0, 0.5, 7.4), items = 10,
+	},
+	{
+		id = "ship", name = "Cargo Ship", icon = "🚢", blurb = "Slow to turn, room for everything.", price = 1200000, water = true, color = rgb(34, 104, 210),
+		width = 12, length = 32, bedFrom = 9, topSpeed = 54, acceleration = 12, soft = 1.6, walls = 2.8, stretch = 1.4, wheel = 2.2,
+		axles = { { front = 3, steers = true }, { back = 16 }, { back = 5 } }, seat = Vector3.new(0, 2.4, 5.4), items = 14,
+	},
+} :: { Vehicle }
+
+function Vehicles.find(id: unknown): Vehicle?
+	for _, vehicle in Vehicles.list do
+		if vehicle.id == id then
+			return vehicle
+		end
+	end
+	return nil
+end
+
+function Vehicles.owns(fleet: { [string]: boolean }, vehicle: Vehicle): boolean
+	return vehicle.price == 0 or fleet[vehicle.id] == true
+end
+
+-- The first one you'd buy next, or nil once you have them all.
+function Vehicles.nextFor(fleet: { [string]: boolean }, water: boolean): Vehicle?
+	for _, vehicle in Vehicles.list do
+		if (vehicle.water == true) == water and not Vehicles.owns(fleet, vehicle) then
+			return vehicle
+		end
+	end
+	return nil
+end
+
+-- Garage upgrades carry over: they improve whatever you drive.
+function Vehicles.stats(vehicle: Vehicle, levels: Upgrades.Levels): Stats
+	local base, now = Upgrades.stats({}), Upgrades.stats(levels)
+	return {
+		topSpeed = vehicle.topSpeed * now.topSpeed / base.topSpeed,
+		acceleration = vehicle.acceleration * now.acceleration / base.acceleration,
+		springSag = now.springSag * vehicle.soft,
+		springDamping = now.springDamping,
+		wallHeight = vehicle.walls * now.wallHeight / base.wallHeight,
+		bedExtra = now.bedExtra * vehicle.stretch,
+	}
+end
+
+return Vehicles

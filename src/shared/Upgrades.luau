@@ -16,10 +16,10 @@ export type Stats = {
 local Upgrades = {}
 
 Upgrades.list = {
-	{ id = "engine", name = "Engine", icon = "🏎️", blurb = "Go faster for a bigger speed bonus", max = 5, cost = 250, growth = 2.1 },
-	{ id = "suspension", name = "Suspension", icon = "🔩", blurb = "Soaks up bumps so cargo stays calm", max = 5, cost = 200, growth = 2.1 },
-	{ id = "walls", name = "High walls", icon = "🧱", blurb = "Harder for things to bounce out", max = 5, cost = 220, growth = 2.1 },
-	{ id = "bed", name = "Longer bed", icon = "📏", blurb = "More room to cram things in", max = 4, cost = 400, growth = 2.1 },
+	{ id = "engine", name = "Engine", icon = "🏎️", blurb = "Go faster for a bigger speed bonus", max = 5, cost = 250, growth = 3 },
+	{ id = "suspension", name = "Suspension", icon = "🔩", blurb = "Soaks up bumps so cargo stays calm", max = 5, cost = 200, growth = 3 },
+	{ id = "walls", name = "High walls", icon = "🧱", blurb = "Harder for things to bounce out", max = 5, cost = 220, growth = 3 },
+	{ id = "bed", name = "Longer bed", icon = "📏", blurb = "More room to cram things in", max = 4, cost = 400, growth = 3 },
 } :: { Def }
 
 function Upgrades.find(id: string): Def?

@@ -8,9 +8,19 @@ local Config = {
 
 	MAX_SPEED_BONUS = 2,
 	RESULT_SECONDS = 25, -- then the next run starts by itself
-	GOLDEN_MULTIPLIER = 3, -- one random item each run is golden
+	TRIP_PAY = 0.5, -- cash banked along the way, as a share of the load; kept even after a crash
+	-- Rare finds: the chance of each thing at the depot being one, and what it does to its price.
+	RARE = {
+		{ kind = "rainbow", chance = 0.02, times = 6, scale = 1 },
+		{ kind = "giant", chance = 0.05, times = 8, scale = 1.7 },
+		{ kind = "golden", chance = 0.09, times = 3, scale = 1 },
+	},
+	RARE_AFTER = 3, -- this many runs without one and the next is certain
+	ORDER_SHARE = 0.6, -- a special order pays this much of the first star's target
+	STREAK_BONUS = 0.1, -- extra pay for each safe delivery in a row
+	STREAK_MAX = 10,
+	STREAK_ITEMS = 3, -- a safe delivery needs at least this many things aboard
 
-	WHEEL_RADIUS = 1.75,
 	MOTOR_TORQUE = 60000,
 	REVERSE_SPEED = 25,
 	BRAKING = 32,

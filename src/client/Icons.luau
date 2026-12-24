@@ -1,9 +1,15 @@
 --!strict
 -- Our own chunky 3D icons, built from parts and drawn inside ViewportFrames
 -- with a thick black outline. No uploaded images needed.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Body = require(Shared:WaitForChild("VehicleBody"))
+local Vehicles = require(Shared:WaitForChild("Vehicles"))
+
 local rgb = Color3.fromRGB
 
-type Piece = { shape: string, size: Vector3, at: Vector3, color: Color3, turn: Vector3 }
+type Piece = { shape: string, size: Vector3, at: CFrame, color: Color3 }
 
 local RED, DARKRED, GOLD, ORANGE = rgb(236, 52, 72), rgb(176, 26, 56), rgb(255, 196, 30), rgb(255, 132, 24)
 local WHITE, CREAM, GREY, DARK = rgb(255, 255, 255), rgb(255, 232, 190), rgb(168, 178, 196), rgb(52, 54, 72)
@@ -12,7 +18,7 @@ local BROWN, TAN, PURPLE = rgb(128, 76, 44), rgb(214, 152, 92), rgb(150, 70, 240
 
 -- A block, ball or cylinder. Cylinders run left to right until turned.
 local function p(shape: string, sx: number, sy: number, sz: number, x: number, y: number, z: number, color: Color3, rx: number?, ry: number?, rz: number?): Piece
-	return { shape = shape, size = Vector3.new(sx, sy, sz), at = Vector3.new(x, y, z), color = color, turn = Vector3.new(rx or 0, ry or 0, rz or 0) }
+	return { shape = shape, size = Vector3.new(sx, sy, sz), at = CFrame.new(x, y, z) * CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0)), color = color }
 end
 local function van(body: Color3, trim: Color3): { Piece }
 	return {
@@ -110,6 +116,18 @@ local models: { [string]: { Piece } } = {
 		p("Block", 0.35, 4, 0.35, -1.5, 0, 0, GREY), p("Block", 1, 0.75, 0.3, -0.8, 1.5, 0, DARK), p("Block", 1, 0.75, 0.3, 0.2, 1.5, 0, WHITE), p("Block", 1, 0.75, 0.3, 1.2, 1.5, 0, DARK),
 		p("Block", 1, 0.75, 0.3, -0.8, 0.75, 0, WHITE), p("Block", 1, 0.75, 0.3, 0.2, 0.75, 0, DARK), p("Block", 1, 0.75, 0.3, 1.2, 0.75, 0, WHITE),
 	},
+	anchor = {
+		p("Block", 0.6, 3.6, 0.7, 0, 0, 0, SKY), p("Block", 2.2, 0.55, 0.7, 0, 1, 0, SKY), p("Block", 0.6, 1.5, 0.7, -1.3, -1.3, 0, SKY, 0, 0, 28), p("Block", 0.6, 1.5, 0.7, 1.3, -1.3, 0, SKY, 0, 0, -28),
+		p("Block", 2.4, 0.65, 0.7, 0, -1.75, 0, SKY), p("Ball", 1.1, 1.1, 1.1, 0, 2, 0, GOLD),
+	},
+	shark = {
+		p("Block", 3.6, 1.5, 1.4, 0, 0, 0, GREY), p("Block", 1.2, 1.1, 1.2, 2, 0.1, 0, GREY), p("Block", 2.8, 0.6, 1.44, 0.5, -0.55, 0, WHITE), p("Block", 1, 1.5, 0.4, 0, 1.2, 0, GREY, 0, 0, 24),
+		p("Block", 0.6, 1.4, 0.35, -2.1, 0.7, 0, GREY, 0, 0, 30), p("Block", 0.6, 1.2, 0.35, -2.1, -0.4, 0, GREY, 0, 0, -30), p("Ball", 0.4, 0.4, 0.4, 1.9, 0.4, 0.6, DARK), p("Block", 1.1, 0.25, 1.24, 2, -0.2, 0, RED),
+	},
+	storm = {
+		p("Ball", 2, 2, 2, -1.1, 0.8, 0, GREY), p("Ball", 2.6, 2.6, 2.6, 0.2, 1.1, 0, WHITE), p("Ball", 1.9, 1.9, 1.9, 1.5, 0.8, 0, GREY), p("Block", 3.2, 1, 1.6, 0.2, 0.3, 0, GREY),
+		p("Block", 0.7, 1.4, 0.6, 0.4, -0.8, 0, GOLD, 0, 0, -26), p("Block", 0.6, 1.4, 0.6, 0.1, -1.8, 0, GOLD, 0, 0, -26),
+	},
 	van = van(ORANGE, WHITE),
 	goldvan = van(GOLD, WHITE),
 }
@@ -117,8 +135,36 @@ local models: { [string]: { Piece } } = {
 local Icons = {}
 
 -- Which icon stands for each level theme and each garage upgrade.
-Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano" } :: { [string]: string }
+Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", harbour = "anchor", shark = "shark", storm = "storm" } :: { [string]: string }
 Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows" } :: { [string]: string }
+
+-- A picture of the real vehicle, seen from its front corner.
+function Icons.vehicle(vehicle: Vehicles.Vehicle): string
+	local name = "vehicle_" .. vehicle.id
+	if not models[name] then
+		local pieces: { Piece } = {}
+		local turn = CFrame.Angles(0, -math.pi / 2, 0) -- its front faces -Z
+		local stats = Vehicles.stats(vehicle, {})
+		for _, piece in Body.pieces(vehicle, stats, false) do
+			table.insert(pieces, { shape = piece.shape.Name, size = piece.size, at = turn * piece.at, color = piece.color })
+		end
+		if not vehicle.water then
+			local tyre, cap = Body.wheelColors(vehicle, false)
+			local long = Body.length(vehicle, stats)
+			for _, axle in vehicle.axles do
+				local z = if axle.front then axle.front - long / 2 else long / 2 - (axle.back or 0)
+				for _, side in if axle.spread then { 0 } else { -1, 1 } do
+					local at = turn * CFrame.new(side * (vehicle.width / 2 + 0.85), -1, z)
+					local thin = if side == 0 then 0.35 else 1.3
+					table.insert(pieces, { shape = "Cylinder", size = Vector3.new(thin, vehicle.wheel * 2, vehicle.wheel * 2), at = at, color = tyre })
+					table.insert(pieces, { shape = "Cylinder", size = Vector3.new(thin + 0.1, vehicle.wheel * 1.2, vehicle.wheel * 1.2), at = at, color = cap })
+				end
+			end
+		end
+		models[name] = pieces
+	end
+	return name
+end
 
 function Icons.has(name: string?): boolean
 	return name ~= nil and models[name] ~= nil
@@ -131,7 +177,7 @@ function Icons.make(name: string): ViewportFrame
 	-- Measure the model as the camera sees it, so every icon fills its frame.
 	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, piece in pieces do
-		local at = CFrame.new(piece.at) * CFrame.Angles(math.rad(piece.turn.X), math.rad(piece.turn.Y), math.rad(piece.turn.Z))
+		local at = piece.at
 		for _, x in { -0.5, 0.5 } do
 			for _, y in { -0.5, 0.5 } do
 				for _, z in { -0.5, 0.5 } do
@@ -150,7 +196,7 @@ function Icons.make(name: string): ViewportFrame
 	frame.LightColor = Color3.fromRGB(190, 186, 176)
 	frame.LightDirection = Vector3.new(0.5, -1, -0.6)
 	for _, piece in pieces do
-		local at = CFrame.new(piece.at) * CFrame.Angles(math.rad(piece.turn.X), math.rad(piece.turn.Y), math.rad(piece.turn.Z))
+		local at = piece.at
 		-- The outline is a fatter black copy standing behind the model.
 		for _, outline in { false, true } do
 			local part = Instance.new("Part")

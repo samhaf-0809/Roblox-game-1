@@ -24,6 +24,7 @@ gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local rotateCargo, restartRun, pickLevel = remote("RotateCargo"), remote("RestartRun"), remote("PickLevel")
 local buyUpgrade, buyLevelRemote = remote("BuyUpgrade"), remote("BuyLevel")
+local buyVehicle, useVehicle = remote("BuyVehicle"), remote("UseVehicle")
 local claimDaily, ready = remote("ClaimDaily"), remote("Ready")
 
 local function pick(level: number)
@@ -51,15 +52,24 @@ Hud.start(gui, { rotate = rotate, restart = restart })
 Results.start(gui, {
 	again = restart,
 	buyLevel = buyLevel,
-	garage = function()
-		Menus.open("Garage")
+	buy = function(id: string)
+		buyUpgrade:FireServer(id)
 	end,
+	open = Menus.open,
 })
 Menus.start(gui, {
 	pick = pick,
 	buyLevel = buyLevel,
 	buy = function(id: string)
 		buyUpgrade:FireServer(id)
+	end,
+	buyVehicle = function(id: string)
+		Menus.close()
+		buyVehicle:FireServer(id)
+	end,
+	useVehicle = function(id: string)
+		Menus.close()
+		useVehicle:FireServer(id)
 	end,
 	claim = function()
 		claimDaily:FireServer()

@@ -3,18 +3,27 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Levels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Levels"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Levels = require(Shared:WaitForChild("Levels"))
+local Upgrades = require(Shared:WaitForChild("Upgrades"))
+local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 
 export type Result = {
 	level: number,
 	crashed: boolean,
-	items: { { name: string, value: number, golden: boolean, fate: string } },
+	items: { { name: string, value: number, rare: string?, fate: string } },
 	value: number,
 	bonus: number,
+	trip: number, -- earned along the way
+	best: number, -- the best run before this one
 	pay: number,
 	stars: number,
+	order: string,
+	reward: number, -- 0 if the order wasn't met
+	extra: number, -- streak bonus
+	streak: number,
 }
 
 local C = Kit.color
@@ -22,7 +31,7 @@ local Results = {}
 
 local panel: Frame
 local content: Frame
-local actions: { again: () -> (), buyLevel: (number) -> (), garage: () -> () }
+local actions: { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> () }
 local shown = 0
 
 -- Coloured paper raining over the panel for a couple of seconds.
@@ -48,8 +57,9 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	shown += 1
 	local mine = shown
 	content:ClearAllChildren()
+	local total = result.pay + result.reward + result.extra
 	local title = panel:FindFirstChild("Title", true) :: TextLabel
-	title.Text = if result.crashed then "VAN LOST!" elseif result.stars == 3 then "PERFECT RUN!" elseif result.stars > 0 then "DELIVERED!" else "NOT ENOUGH..."
+	title.Text = if result.crashed then "LOAD LOST!" elseif result.best > 0 and total > result.best then "NEW BEST!" elseif result.stars == 3 then "PERFECT RUN!" elseif result.stars > 0 then "DELIVERED!" else "NOT ENOUGH..."
 
 	-- Left: what happened to each item.
 	local list = Kit.make("ScrollingFrame", {
@@ -61,38 +71,76 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	Kit.make("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center }, list)
 	Kit.make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }, list)
 	if #result.items == 0 then
-		Kit.text(list, "You drove off with an empty van!", 20, UDim2.new(1, -24, 0, 70), UDim2.new())
+		Kit.text(list, "You drove off with nothing!", 20, UDim2.new(1, -24, 0, 70), UDim2.new())
 	end
 	for _, item in result.items do
 		local safe = item.fate == "safe"
 		local row = Kit.box(list, UDim2.new(1, -26, 0, 34), UDim2.new(), if safe then Color3.fromRGB(64, 176, 40) else Color3.fromRGB(206, 40, 72))
 		Kit.round(row, 6)
 		Kit.outline(row, 3)
-		Kit.text(row, `{if safe then "✓" elseif item.fate == "broken" then "💥" else "×"}  {if item.golden then "⭐ " else ""}{item.name}`, 18, UDim2.new(1, -100, 1, -6), UDim2.fromOffset(10, 3), if item.golden then C.yellow else C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+		Kit.text(row, `{if safe then "✓" elseif item.fate == "broken" then "💥" else "×"}  {if item.rare then string.upper(item.rare) .. " " else ""}{item.name}`, 18, UDim2.new(1, -100, 1, -6), UDim2.fromOffset(10, 3), if item.rare then C.yellow else C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 		Kit.text(row, if safe then `${Kit.number(item.value)}` else item.fate, 18, UDim2.new(0, 76, 1, -6), UDim2.new(1, -86, 0, 3), C.white, { TextXAlignment = Enum.TextXAlignment.Right })
 	end
 
 	-- Right: stars, pay and what to do next.
-	local row = Kit.stars(content, 0, 84, UDim2.fromOffset(566, -4))
-	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 66), UDim2.fromOffset(362, 88), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s cargo  x  %.2f speed bonus", Kit.number(result.value), result.bonus), 19, UDim2.fromOffset(400, 26), UDim2.fromOffset(362, 156))
-	local targets = Levels[result.level].stars
+	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
+	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
+	Kit.text(content, string.format("$%s on the way  +  $%s cargo x %.2f speed", Kit.number(result.trip), Kit.number(result.value), result.bonus), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 122))
+	local met = result.reward > 0
+	Kit.text(content, if met then `✓ {result.order}  +${Kit.number(result.reward)}` else `× {result.order}`, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 148), if met then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(190, 192, 206))
+	local streak = if result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
+	Kit.text(content, streak, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 173), if result.streak > 0 then C.orange else Color3.fromRGB(190, 192, 206))
+	local targets = Levels.list[result.level].stars
 	local goal = if result.stars < 3 then `Next star at ${Kit.number(targets[result.stars + 1])}` else "All three stars!"
+	if result.best > 0 and total <= result.best then
+		goal = `Your best here: ${Kit.number(result.best)}`
+	end
 	-- The next level is the thing to save for, so it takes over the line.
 	local nextIndex = if profile then profile.level + 1 else 0
-	local nextLevel = Levels[nextIndex]
+	local nextLevel = Levels.list[nextIndex]
 	local affordable = profile ~= nil and nextLevel ~= nil and profile.cash >= nextLevel.price
 	if profile and nextLevel then
 		goal = if affordable then `You can afford {nextLevel.name}!` else `${Kit.number(nextLevel.price - profile.cash)} to go for {nextLevel.name}`
 	end
-	Kit.text(content, goal, 23, UDim2.fromOffset(400, 30), UDim2.fromOffset(362, 186), C.yellow)
-	Kit.button(content, "GO AGAIN", 28, UDim2.fromOffset(192, 58), UDim2.fromOffset(364, 226), C.green, actions.again)
-	Kit.button(content, "GARAGE", 28, UDim2.fromOffset(192, 58), UDim2.fromOffset(570, 226), C.purple, actions.garage)
-	if affordable then
-		local open = Kit.button(content, `OPEN {string.upper(nextLevel.name)}  ${Kit.number(nextLevel.price)}`, 24, UDim2.fromOffset(398, 52), UDim2.fromOffset(364, 298), C.orange, function()
+	-- A new vehicle usually comes first.
+	local vehicle = if profile then Vehicles.nextFor(profile.fleet, false) or (if profile.level >= Levels.firstWater then Vehicles.nextFor(profile.fleet, true) else nil) else nil
+	local canRide = profile ~= nil and vehicle ~= nil and profile.cash >= vehicle.price and not (affordable and nextLevel.price < vehicle.price)
+	if profile and vehicle and not affordable and (not nextLevel or vehicle.price < nextLevel.price) then
+		goal = if canRide then `You can afford the {vehicle.name}!` else `${Kit.number(vehicle.price - profile.cash)} to go for the {vehicle.name}`
+	end
+	Kit.text(content, goal, 23, UDim2.fromOffset(400, 30), UDim2.fromOffset(362, 202), C.yellow)
+	Kit.button(content, "GO AGAIN", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(364, 240), C.green, actions.again)
+	Kit.button(content, "GARAGE", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(570, 240), C.purple, function()
+		actions.open("Garage")
+	end)
+	if canRide and vehicle then
+		Kit.pulse(Kit.button(content, `GET THE {string.upper(vehicle.name)}`, 24, UDim2.fromOffset(398, 48), UDim2.fromOffset(364, 304), C.orange, function()
+			actions.open("Vehicles")
+		end), true)
+	elseif affordable then
+		local open = Kit.button(content, `OPEN {string.upper(nextLevel.name)}  ${Kit.number(nextLevel.price)}`, 24, UDim2.fromOffset(398, 48), UDim2.fromOffset(364, 304), C.orange, function()
 			actions.buyLevel(nextIndex)
 		end)
 		Kit.pulse(open, true)
+	elseif profile then
+		-- Otherwise offer the cheapest upgrade there is money for.
+		local cheapest, cost = nil :: Upgrades.Def?, profile.cash
+		for _, def in Upgrades.list do
+			local price = Upgrades.price(def, profile.upgrades[def.id] or 0)
+			if price and price <= cost then
+				cheapest, cost = def, price
+			end
+		end
+		if cheapest then
+			local def = cheapest
+			local upgrade
+			upgrade = Kit.button(content, `{string.upper(def.name)} +1  ${Kit.number(cost)}`, 24, UDim2.fromOffset(398, 48), UDim2.fromOffset(364, 304), C.blue, function()
+				actions.buy(def.id)
+				upgrade.Interactable = false
+				Kit.setButton(upgrade, "BOUGHT!", C.grey)
+			end)
+			Kit.pulse(upgrade, true)
+		end
 	end
 
 	panel.Visible = true
@@ -104,8 +152,8 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		counter.Changed:Connect(function(value)
 			pay.Text = `${Kit.number(value)}`
 		end)
-		TweenService:Create(counter, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = result.pay }):Play()
-		if result.pay > 0 then
+		TweenService:Create(counter, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = total }):Play()
+		if total > 0 then
 			Kit.play("cash")
 		end
 		for index = 1, result.stars do
@@ -118,14 +166,14 @@ function Results.show(result: Result, profile: Menus.Profile?)
 			Kit.pop(star, 2)
 			Kit.play("click", 0.9 + index * 0.25)
 		end
-		if result.stars == 3 or affordable then
+		if result.stars == 3 or affordable or canRide then
 			confetti()
 			Kit.play("win")
 		end
 	end)
 end
 
-function Results.start(gui: ScreenGui, callbacks: { again: () -> (), buyLevel: (number) -> (), garage: () -> () })
+function Results.start(gui: ScreenGui, callbacks: { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> () })
 	actions = callbacks
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 4 })
 	Kit.fit(gui, holder, 900, 590)

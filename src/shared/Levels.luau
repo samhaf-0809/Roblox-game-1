@@ -1,9 +1,9 @@
 --!strict
 -- Each level has its own road, look and cargo. Star numbers are pay targets.
--- Prices start small and climb fast: quick to begin with, slower later on.
+-- Water levels come last and need a boat. Prices start small and climb fast: quick to begin with, slower later on.
 
 export type Obstacle = {
-	kind: "bump" | "ramp" | "leftBump" | "rightBump" | "ice" | "bridge",
+	kind: "bump" | "ramp" | "leftBump" | "rightBump" | "ice" | "bridge" | "wave",
 	z: number,
 	height: number?,
 	length: number?,
@@ -15,10 +15,10 @@ export type Level = {
 	blurb: string,
 	price: number, -- cash to open it
 	theme: string,
+	water: boolean?, -- needs a boat
 	color: Color3,
 	length: number,
 	bonusSeconds: number,
-	itemCount: number,
 	stars: { number },
 	cargo: { string },
 	always: { string }, -- the level's signature item turns up every run
@@ -44,7 +44,11 @@ local function bridge(z: number, length: number, width: number): Obstacle
 	return { kind = "bridge", z = z, length = length, width = width }
 end
 
-local Levels: { Level } = {
+local function wave(z: number, height: number): Obstacle
+	return { kind = "wave", z = z, height = height }
+end
+
+local list: { Level } = {
 	{
 		name = "Maple Street",
 		icon = "🏡",
@@ -54,7 +58,6 @@ local Levels: { Level } = {
 		color = Color3.fromRGB(96, 190, 92),
 		length = 650,
 		bonusSeconds = 45,
-		itemCount = 8,
 		stars = { 250, 550, 1100 },
 		always = { "Fish tank" },
 		cargo = { "Sofa", "Fridge", "Telly", "Beach ball", "Bowling ball", "Washing machine", "Rolled rug", "Moving box", "Tall lamp" },
@@ -73,7 +76,6 @@ local Levels: { Level } = {
 		color = Color3.fromRGB(238, 178, 62),
 		length = 750,
 		bonusSeconds = 50,
-		itemCount = 8,
 		stars = { 450, 1000, 1900 },
 		always = { "Chicken" },
 		cargo = { "Hay bale", "Milk churn", "Pumpkin", "Egg crate", "Apple crate", "Scarecrow", "Barrel", "Beehive", "Rolled rug" },
@@ -92,7 +94,6 @@ local Levels: { Level } = {
 		color = Color3.fromRGB(110, 190, 240),
 		length = 850,
 		bonusSeconds = 55,
-		itemCount = 9,
 		stars = { 700, 1500, 2900 },
 		always = { "Snow globe" },
 		cargo = { "Red present", "Blue present", "Ice swan", "Christmas tree", "Penguin", "Sled", "Barrel", "Giant snowball", "Fridge" },
@@ -110,7 +111,6 @@ local Levels: { Level } = {
 		color = Color3.fromRGB(226, 110, 62),
 		length = 950,
 		bonusSeconds = 60,
-		itemCount = 9,
 		stars = { 1000, 2300, 4400 },
 		always = { "Dynamite" },
 		cargo = { "Gold crate", "Cactus", "Dino egg", "Wagon wheel", "Safe", "Chicken", "Barrel", "Dino skull", "Water jug" },
@@ -129,7 +129,6 @@ local Levels: { Level } = {
 		color = Color3.fromRGB(176, 74, 214),
 		length = 1050,
 		bonusSeconds = 65,
-		itemCount = 10,
 		stars = { 2000, 5000, 9500 },
 		always = { "Mini nuke", "Robo chicken" },
 		cargo = { "Disco ball", "Golden statue", "Arcade machine", "Lava lamp", "Piano", "Crystal", "Safe", "Dino egg", "Gold crate" },
@@ -139,6 +138,67 @@ local Levels: { Level } = {
 			bridge(-760, 100, 18), right(-900, 3), left(-925, 3), bump(-980, 2.2), bump(-1000, 2.2),
 		},
 	},
+	{
+		name = "Sunny Harbour",
+		icon = "⚓",
+		blurb = "The road ran out. Take the raft!",
+		price = 250000,
+		theme = "harbour",
+		water = true,
+		color = Color3.fromRGB(40, 190, 226),
+		length = 900,
+		bonusSeconds = 60,
+		stars = { 5000, 11000, 20000 },
+		always = { "Rubber duck" },
+		cargo = { "Treasure chest", "Anchor", "Fish crate", "Ship's wheel", "Shark tank", "Pearl", "Deckchair", "Cannon", "Barrel" },
+		obstacles = {
+			wave(-90, 1.6), wave(-130, 1.8), wave(-170, 2), left(-220, 2), right(-250, 2), ramp(-320, 5), wave(-400, 2.2), wave(-435, 2.2),
+			wave(-470, 2.2), left(-530, 2.2), wave(-590, 2.6), ramp(-660, 6), wave(-740, 2), wave(-770, 2.4), wave(-800, 2.8), right(-850, 2),
+		},
+	},
+	{
+		name = "Shark Bay",
+		icon = "🦈",
+		blurb = "Do not feed them your cargo.",
+		price = 700000,
+		theme = "shark",
+		water = true,
+		color = Color3.fromRGB(60, 120, 220),
+		length = 1050,
+		bonusSeconds = 65,
+		stars = { 9000, 20000, 36000 },
+		always = { "Shark tank", "Octopus" },
+		cargo = { "Treasure chest", "Mermaid statue", "Diving helmet", "Giant clam", "Pearl", "Cannon", "Anchor", "Ship's wheel", "Rubber duck" },
+		obstacles = {
+			wave(-80, 2), left(-120, 2.4), right(-145, 2.4), wave(-200, 2.6), wave(-240, 2.6), ramp(-310, 6), left(-390, 2.6), wave(-430, 2.8),
+			wave(-465, 2.8), wave(-500, 2.8), ramp(-580, 6), right(-660, 2.6), left(-690, 2.6), wave(-750, 3), wave(-790, 3), ramp(-860, 6.5), wave(-950, 3), wave(-990, 3),
+		},
+	},
+	{
+		name = "Storm Sea",
+		icon = "🌩️",
+		blurb = "Waves as big as your boat.",
+		price = 2000000,
+		theme = "storm",
+		water = true,
+		color = Color3.fromRGB(112, 92, 200),
+		length = 1200,
+		bonusSeconds = 72,
+		stars = { 15000, 34000, 62000 },
+		always = { "Lightning jar", "Sea mine" },
+		cargo = { "Mermaid statue", "Giant clam", "Golden trident", "Treasure chest", "Diving helmet", "Shark tank", "Octopus", "Pearl", "Cannon" },
+		obstacles = {
+			wave(-80, 2.6), wave(-120, 3), wave(-160, 3.4), left(-215, 2.8), wave(-260, 3.4), wave(-305, 3.8), ramp(-380, 6.5), wave(-470, 3.4), wave(-510, 3.4),
+			wave(-550, 3.8), right(-610, 3), left(-640, 3), wave(-700, 4), wave(-750, 4), ramp(-830, 7), wave(-920, 3.6), wave(-960, 4), wave(-1000, 4.2), left(-1060, 3), wave(-1110, 3.8), wave(-1150, 3.8),
+		},
+	},
 }
 
-return Levels
+local firstWater = #list + 1
+for index, level in list do
+	if level.water then
+		firstWater = math.min(firstWater, index)
+	end
+end
+
+return { list = list, firstWater = firstWater }

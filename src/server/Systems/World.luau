@@ -21,6 +21,7 @@ type Theme = {
 	density: number,
 	pit: Color3,
 	pitMaterial: Enum.Material,
+	sea: Color3?, -- water lies over everything but the depot
 }
 
 local rgb = Color3.fromRGB
@@ -51,6 +52,21 @@ local THEMES: { [string]: Theme } = {
 		ground = rgb(104, 84, 118), groundMaterial = Enum.Material.Basalt, road = rgb(150, 140, 176), roadMaterial = Enum.Material.DiamondPlate,
 		edge = rgb(255, 120, 40), hazard = rgb(190, 90, 255), props = { "spike", "spike", "crystal", "volcano", "tank" },
 		time = 18, ambient = rgb(206, 160, 196), haze = rgb(236, 120, 110), density = 0.34, pit = rgb(255, 96, 20), pitMaterial = Enum.Material.Neon,
+	},
+	harbour = {
+		ground = rgb(36, 150, 200), groundMaterial = Smooth, road = rgb(60, 184, 222), roadMaterial = Smooth, sea = rgb(120, 224, 246),
+		edge = rgb(255, 92, 70), hazard = rgb(206, 148, 90), props = { "island", "sailboat", "searock", "lighthouse", "buoy", "buoy" },
+		time = 14.5, ambient = rgb(160, 176, 190), haze = rgb(206, 240, 255), density = 0.26, pit = rgb(20, 90, 150), pitMaterial = Smooth,
+	},
+	shark = {
+		ground = rgb(22, 92, 168), groundMaterial = Smooth, road = rgb(34, 118, 196), roadMaterial = Smooth, sea = rgb(80, 176, 236),
+		edge = rgb(255, 204, 50), hazard = rgb(120, 130, 150), props = { "shark", "shark", "searock", "wreck", "island", "buoy" },
+		time = 17, ambient = rgb(160, 150, 170), haze = rgb(255, 206, 170), density = 0.32, pit = rgb(20, 60, 120), pitMaterial = Smooth,
+	},
+	storm = {
+		ground = rgb(36, 54, 98), groundMaterial = Smooth, road = rgb(48, 74, 126), roadMaterial = Smooth, sea = rgb(92, 126, 184),
+		edge = rgb(190, 90, 255), hazard = rgb(150, 110, 80), props = { "searock", "searock", "wreck", "iceberg", "shark", "lighthouse" },
+		time = 6.4, ambient = rgb(120, 124, 160), haze = rgb(120, 130, 170), density = 0.46, pit = rgb(20, 30, 60), pitMaterial = Smooth,
 	},
 }
 
@@ -210,9 +226,67 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 		post(9, 13, base, 0, rgb(150, 160, 180), Enum.Material.Metal)
 		post(9.3, 1.6, base, 5, rgb(120, 255, 160), Enum.Material.Neon)
 	end,
+	island = function(base, random)
+		local s = random:NextNumber(0.8, 1.3)
+		post(30 * s, 3, base, -1.4, rgb(246, 218, 150), Enum.Material.Sand)
+		post(20 * s, 2, base, 1, rgb(110, 196, 92), Enum.Material.Grass)
+		for i = 0, 2 do
+			prop(Vector3.new(1.4, 5.4 * s, 1.4), base * CFrame.new(i * 1.1, (2.6 + i * 4.6) * s, 0) * CFrame.Angles(0, 0, -0.2), rgb(160, 112, 70), Wood)
+		end
+		for i = 0, 5 do
+			prop(Vector3.new(1.8, 0.4, 8 * s), base * CFrame.new(3.4, 14.4 * s, 0) * CFrame.Angles(0, i * math.pi / 3, 0) * CFrame.Angles(0.35, 0, 0) * CFrame.new(0, 0, -3.6 * s), rgb(66, 176, 84))
+		end
+	end,
+	sailboat = function(base, random)
+		local colors = { rgb(255, 90, 90), rgb(255, 200, 60), rgb(255, 255, 255) }
+		prop(Vector3.new(5, 2.4, 13), base * CFrame.new(0, 1, 0), rgb(150, 96, 60), Wood)
+		prop(Vector3.new(3.6, 2.4, 3.6), base * CFrame.new(0, 1, -6.4) * CFrame.Angles(0, math.pi / 4, 0), rgb(150, 96, 60), Wood)
+		post(0.7, 20, base, 2, rgb(110, 70, 46), Wood)
+		wedge(Vector3.new(0.4, 14, 8), base * CFrame.new(0, 13, 4.6) * CFrame.Angles(0, math.pi, 0), colors[random:NextInteger(1, 3)], Enum.Material.Fabric)
+		wedge(Vector3.new(0.4, 10, 5), base * CFrame.new(0, 11, -3.2), colors[random:NextInteger(1, 3)], Enum.Material.Fabric)
+	end,
+	searock = function(base, random)
+		for i = 1, 3 do
+			local s = random:NextNumber(3, 8)
+			prop(Vector3.new(s, s * 1.4, s), base * CFrame.new(i * 4 - 8, s * 0.3, random:NextNumber(-3, 3)) * CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), 0.3), rgb(112, 116, 134), Enum.Material.Slate)
+		end
+	end,
+	lighthouse = function(base)
+		post(24, 5, base, -1, rgb(120, 122, 136), Enum.Material.Slate)
+		for i = 0, 4 do
+			post(10 - i, 6, base, 4 + i * 6, if i % 2 == 0 then rgb(255, 255, 255) else rgb(230, 60, 56))
+		end
+		post(8, 0.8, base, 34, rgb(44, 36, 58))
+		post(4.4, 4, base, 34.8, rgb(255, 236, 140), Enum.Material.Neon)
+		post(7, 1.6, base, 38.8, rgb(230, 60, 56))
+	end,
+	buoy = function(base)
+		post(4, 1.6, base, 0, rgb(255, 86, 60))
+		post(2, 4, base, 1.6, rgb(255, 255, 255))
+		prop(Vector3.one * 1.8, base * CFrame.new(0, 6.2, 0), rgb(255, 220, 90), Enum.Material.Neon, Enum.PartType.Ball)
+	end,
+	shark = function(base, random)
+		local turn = base * CFrame.Angles(0, random:NextNumber(0, 6), 0)
+		prop(Vector3.new(3, 2, 12), turn * CFrame.new(0, 0.2, 0), rgb(92, 108, 138))
+		wedge(Vector3.new(0.7, 4.4, 4), turn * CFrame.new(0, 3, 0) * CFrame.Angles(0, math.pi, 0), rgb(92, 108, 138), Smooth)
+		wedge(Vector3.new(0.6, 3, 2.4), turn * CFrame.new(0, 2, 7) * CFrame.Angles(0, math.pi, 0), rgb(92, 108, 138), Smooth)
+	end,
+	wreck = function(base)
+		local tilt = base * CFrame.Angles(0.3, 0.6, 0.35)
+		prop(Vector3.new(9, 7, 26), tilt * CFrame.new(0, 0, 0), rgb(112, 74, 52), Enum.Material.WoodPlanks)
+		prop(Vector3.new(6.4, 7, 6.4), tilt * CFrame.new(0, 0, -13) * CFrame.Angles(0, math.pi / 4, 0), rgb(96, 62, 44), Enum.Material.WoodPlanks)
+		post(1.2, 22, tilt, 2, rgb(84, 54, 40), Wood)
+		prop(Vector3.new(12, 0.8, 0.8), tilt * CFrame.new(0, 18, 0), rgb(84, 54, 40), Wood)
+		prop(Vector3.new(9, 7, 0.3), tilt * CFrame.new(0, 13.6, 0.6), rgb(214, 206, 190), Enum.Material.Fabric)
+	end,
+	iceberg = function(base, random)
+		local s = random:NextNumber(8, 14)
+		prop(Vector3.new(s * 1.4, s, s), base * CFrame.new(0, s * 0.3, 0) * CFrame.Angles(0.2, 0.7, 0.2), rgb(214, 238, 255), Enum.Material.Ice)
+		prop(Vector3.new(s * 0.7, s * 1.3, s * 0.7), base * CFrame.new(s * 0.2, s * 0.7, 0) * CFrame.Angles(-0.2, 0.3, 0.25), rgb(236, 248, 255), Enum.Material.Ice)
+	end,
 }
 -- Big things stand further back.
-local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 60, volcano = 95, windmill = 26, tank = 20 }
+local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 60, volcano = 95, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, iceberg = 24, sailboat = 24, searock = 14, shark = 16 }
 
 local function textBoard(board: BasePart, text: string)
 	local gui = Instance.new("SurfaceGui")
@@ -242,6 +316,31 @@ local function arch(text: string, z: number, color: Color3)
 	textBoard(part("Board", Vector3.new(half * 2 - 1, 5.6, 1.4), CFrame.new(0, 17, z), color), text)
 end
 
+-- The sea is one see-through sheet, cut away around the depot's dry dock.
+local SEA_LEVEL = 0.6
+local function sea(color: Color3, near: number, far: number)
+	local function sheet(x1: number, x2: number, z1: number, z2: number)
+		local s = prop(Vector3.new(x2 - x1, 0.2, z1 - z2), CFrame.new((x1 + x2) / 2, SEA_LEVEL - 0.1, (z1 + z2) / 2), color, Enum.Material.Glass)
+		s.Transparency = 0.45
+		s.Reflectance = 0.08
+		s.CastShadow = false
+	end
+	sheet(-350, 21, near, far)
+	sheet(21, 350, near, 24)
+	sheet(21, 350, -24, far)
+end
+
+-- A long smooth swell with foam along the top.
+local function swell(z: number, height: number, width: number, theme: Theme)
+	local radius = 24 -- a gentle slope, or long boats dig their nose in
+	local body = part("Wave", Vector3.new(width, radius * 2, radius * 2), CFrame.new(0, height - radius, z), theme.road:Lerp(theme.sea :: Color3, 0.35), Smooth, Enum.PartType.Cylinder)
+	body.CustomPhysicalProperties = PhysicalProperties.new(1, 0.9, 0)
+	for i = -1, 1 do
+		local foam = prop(Vector3.new(width / 3 - 1.5, 0.14, if i == 0 then 2.4 else 1.6), CFrame.new(i * width / 3, height + 0.03, z + i * 0.5), Color3.new(1, 1, 1))
+		foam.Transparency = 0.15
+	end
+end
+
 local function light(theme: Theme)
 	Lighting.ClockTime = theme.time
 	Lighting.Brightness = 2.4
@@ -269,7 +368,7 @@ local function light(theme: Theme)
 end
 
 function World.build(index: number)
-	local level = Levels[index]
+	local level = Levels.list[index]
 	local theme = THEMES[level.theme]
 	local finish = -level.length
 	if folder then
@@ -316,6 +415,9 @@ function World.build(index: number)
 		end
 	end
 	stretch(cursor, far)
+	if theme.sea then
+		sea(theme.sea, near, far)
+	end
 
 	for z = Config.START_Z, finish, -24 do
 		local overPit = false
@@ -323,7 +425,14 @@ function World.build(index: number)
 			overPit = overPit or (z < pit.from + 6 and z > pit.to - 6)
 		end
 		if not overPit then
-			prop(Vector3.new(0.9, 0.05, 10), CFrame.new(0, 0.02, z), Color3.new(1, 1, 1))
+			if theme.sea then
+				-- Little ripples instead of a painted line.
+				for i = -1, 1 do
+					prop(Vector3.new(4, 0.06, 0.5), CFrame.new(i * 11 + z % 7 - 3, SEA_LEVEL + 0.02, z + i * 5), Color3.new(1, 1, 1)).Transparency = 0.45
+				end
+			else
+				prop(Vector3.new(0.9, 0.05, 10), CFrame.new(0, 0.02, z), Color3.new(1, 1, 1))
+			end
 		end
 	end
 
@@ -334,7 +443,15 @@ function World.build(index: number)
 			return
 		end
 		for _, x in { -width / 2, width / 2 } do
-			part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, Enum.Material.Concrete)
+			if theme.sea then
+				-- A rope of floats.
+				prop(Vector3.new(0.4, 0.4, from - to), CFrame.new(x, 0.9, (from + to) / 2), Color3.new(1, 1, 1), Enum.Material.Fabric)
+				for z = from - 4, to, -10 do
+					prop(Vector3.new(3.4, 1.8, 1.8), CFrame.new(x, 0.9, z) * CFrame.Angles(0, math.pi / 2, 0), if (from - z) // 10 % 2 == 0 then theme.edge else Color3.new(1, 1, 1), Smooth, Enum.PartType.Cylinder)
+				end
+			else
+				part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, Enum.Material.Concrete)
+			end
 			local wall = part("RoadEdge", Vector3.new(1.6, 60, from - to), CFrame.new(x, 30, (from + to) / 2), theme.edge)
 			wall.Transparency = 1
 			wall.CanQuery = false
@@ -361,12 +478,14 @@ function World.build(index: number)
 			local sheet = part("Ice", Vector3.new(width - 1.6, 0.2, long), CFrame.new(0, 0, o.z - long / 2), rgb(170, 226, 255), Enum.Material.Ice)
 			sheet.Reflectance = 0.15
 			sheet.CustomPhysicalProperties = PhysicalProperties.new(1, 0.04, 0, 100, 1)
+		elseif o.kind == "wave" then
+			swell(o.z, height, width - 1.6, theme)
 		elseif o.kind ~= "bridge" then
 			-- A wide cylinder sunk into the road so only `height` studs show.
 			local radius = 4
 			local across = if o.kind == "bump" then width - 1.6 else width / 2 - 0.8
 			local x = if o.kind == "leftBump" then -width / 4 elseif o.kind == "rightBump" then width / 4 else 0
-			part("Bump", Vector3.new(across, radius * 2, radius * 2), CFrame.new(x, height - radius, o.z), theme.hazard, Smooth, Enum.PartType.Cylinder)
+			part("Bump", Vector3.new(across, radius * 2, radius * 2), CFrame.new(x, height - radius, o.z), theme.hazard, if theme.sea then Wood else Smooth, Enum.PartType.Cylinder)
 		end
 	end
 

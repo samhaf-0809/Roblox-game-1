@@ -1,5 +1,6 @@
 --!strict
 -- Sounds, sparks and camera shake. Nothing here affects the game.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -63,6 +64,9 @@ function Effects.start(onSpeed: (number) -> ())
 		engine.Volume = if driving then 0.22 else 0
 		engine.PlaybackSpeed = 0.7 + math.min(speed, 100) / 75
 		onSpeed(speed)
+		for _, glow in CollectionService:GetTagged("Rainbow") do
+			(glow :: Highlight).FillColor = Color3.fromHSV(os.clock() * 0.6 % 1, 0.75, 1)
+		end
 
 		local humanoid = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 		local riding = driving and humanoid ~= nil and humanoid.SeatPart ~= nil
