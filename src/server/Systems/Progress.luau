@@ -11,7 +11,7 @@ local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Data = require(script.Parent:WaitForChild("Data"))
 
 local Progress = {}
-Progress.vanChanged = nil :: (() -> ())?
+Progress.vanChanged = nil :: (() -> boolean)? -- says whether the van changed straight away
 Progress.levelBought = nil :: ((level: number) -> ())?
 
 local remotes: Folder
@@ -143,8 +143,8 @@ local function buyUpgrade(player: Player, id: unknown)
 	profile.cash -= price
 	profile.upgrades[id] = owned + 1
 	Progress.send(player)
-	if Progress.vanChanged then
-		Progress.vanChanged()
+	if Progress.vanChanged and not Progress.vanChanged() then
+		Progress.notice(player, "Bought! It goes on for your next run")
 	end
 end
 

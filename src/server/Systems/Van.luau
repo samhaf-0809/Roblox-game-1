@@ -1,5 +1,6 @@
 --!strict
 -- Builds the van and drives it from its VehicleSeat. The front faces -Z.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -12,6 +13,7 @@ export type Van = {
 	seat: VehicleSeat,
 	carryHeight: number, -- just above the walls
 	contains: (position: Vector3) -> boolean,
+	park: () -> (), -- fixed to the spot until someone drives off
 	stop: () -> (),
 	destroy: () -> (),
 }
@@ -242,9 +244,22 @@ function Van.create(stats: Upgrades.Stats, gold: boolean): Van
 	model.Parent = workspace
 
 	local steer, speed, stopped = 0, 0, false
+	local driving = false
 	local connection = RunService.Heartbeat:Connect(function(dt)
 		local occupied = seat.Occupant ~= nil and not stopped
 		local throttle = if occupied then seat.ThrottleFloat else 0
+		if not occupied then
+			driving = false
+		elseif throttle ~= 0 and not driving then
+			driving = true
+			if chassis.Anchored then
+				chassis.Anchored = false
+				local driver = Players:GetPlayerFromCharacter((seat.Occupant :: Humanoid).Parent)
+				if driver then
+					chassis:SetNetworkOwner(driver)
+				end
+			end
+		end
 		local target = throttle * (if throttle >= 0 then stats.topSpeed else Config.REVERSE_SPEED)
 		-- Ease towards the target so setting off doesn't throw the load out.
 		local slowing = math.abs(target) < math.abs(speed) or target * speed < 0
@@ -272,6 +287,11 @@ function Van.create(stats: Upgrades.Stats, gold: boolean): Van
 		contains = function(position: Vector3): boolean
 			local p = chassis.CFrame:PointToObjectSpace(position)
 			return math.abs(p.X) <= WIDTH / 2 and p.Z >= bedFront and p.Z <= LENGTH / 2 and p.Y > 0 and p.Y < 14
+		end,
+		park = function()
+			if not driving and not chassis.Anchored then
+				chassis.Anchored = true
+			end
 		end,
 		stop = function()
 			stopped = true

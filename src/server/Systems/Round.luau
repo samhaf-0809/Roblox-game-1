@@ -15,6 +15,7 @@ local World = require(script.Parent:WaitForChild("World"))
 local Round = {}
 
 local van: Van.Van? = nil
+local madeAt = 0
 local phase = "Packing"
 local level, builtLevel = 1, 0
 local startedAt = 0
@@ -48,6 +49,7 @@ local function newVan()
 	local stats, gold = Progress.vanStats()
 	local made = Van.create(stats, gold)
 	van = made
+	madeAt = os.clock()
 	Cargo.setCarryHeight(made.carryHeight)
 	show("TopSpeed", stats.topSpeed)
 end
@@ -132,6 +134,11 @@ local function step()
 		return
 	end
 	local position = current.chassis.Position
+	-- Cargo being dragged could shove the van about, so it is fixed in place
+	-- while packing. It gets a second to settle on its springs first.
+	if phase == "Packing" and os.clock() - madeAt > 1 then
+		current.park()
+	end
 	if phase ~= "Results" then
 		local loaded = Cargo.inside(current.contains)
 		show("LoadCount", #loaded)
@@ -158,11 +165,13 @@ function Round.start(folder: Folder)
 	Cargo.effect = function(kind, position)
 		(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients(kind, position)
 	end
-	Progress.vanChanged = function()
+	Progress.vanChanged = function(): boolean
 		-- Swapping the van would drop whatever is already packed in it.
 		if phase == "Packing" and van and not van.seat.Occupant and #Cargo.inside(van.contains) == 0 then
 			newVan()
+			return true
 		end
+		return false
 	end
 	Progress.levelBought = function(bought)
 		if phase ~= "Driving" then
