@@ -2,6 +2,7 @@
 -- What you see while playing: cash, menu buttons, the load, the drive.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Levels = require(Shared:WaitForChild("Levels"))
@@ -12,16 +13,17 @@ local C = Kit.color
 local Hud = {}
 
 local cash: TextLabel
-local cashBox: Frame
+local cashRow: Frame
 local dailyDot: Frame
-local goal: TextLabel
+local goalName: TextLabel
+local goalPrice: TextLabel
 local goalFill: Frame
 local packing: Frame
 local driving: Frame
 local levelName: TextLabel
 local load: TextLabel
-local target: TextLabel
-local vanIcon: TextLabel
+local chips: { { frame: Frame, value: TextLabel } } = {}
+local vanIcon: GuiObject
 local fill: Frame
 local bonus: TextLabel
 local driveLoad: TextLabel
@@ -29,19 +31,35 @@ local speed: TextLabel
 local tools: Frame
 local rotate: TextButton
 local toast: TextLabel
-local shownCash = 0
+local shownCash: number? = nil
 local toastId = 0
 
+local MONEY = Color3.fromRGB(150, 255, 70)
+
+-- "+$250" drifting up from the cash counter.
+local function floatGain(amount: number)
+	local label = Kit.text(cashRow, `+${Kit.number(amount)}`, 28, UDim2.fromOffset(190, 34), UDim2.fromOffset(54, -10), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 })
+	local info = TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(label, info, { Position = UDim2.fromOffset(54, -64), TextTransparency = 1 }):Play()
+	TweenService:Create(label:FindFirstChildOfClass("UIStroke") :: UIStroke, info, { Transparency = 1 }):Play()
+	task.delay(1.5, function()
+		label:Destroy()
+	end)
+end
+
 function Hud.setProfile(profile: Menus.Profile)
-	if profile.cash > shownCash then
-		Kit.pop(cashBox, 1.2)
+	if shownCash and profile.cash > shownCash then
+		Kit.pop(cash, 1.3)
+		floatGain(profile.cash - shownCash)
 	end
 	shownCash = profile.cash
-	cash.Text = `$ {Kit.number(profile.cash)}`
+	cash.Text = `${Kit.number(profile.cash)}`
 	dailyDot.Visible = profile.canClaim
 	local nextLevel = Levels[profile.level + 1]
 	local part = if nextLevel then math.clamp(profile.cash / nextLevel.price, 0, 1) else 1
-	goal.Text = if not nextLevel then "Every level open!" elseif part == 1 then `{nextLevel.name} ready!` else `{nextLevel.name} ${Kit.number(nextLevel.price)}`
+	goalName.Text = if nextLevel then `Next: {nextLevel.name}` else "Every level open!"
+	goalPrice.Text = if not nextLevel then "MAX" elseif part == 1 then "READY!" else `${Kit.number(profile.cash)} / ${Kit.number(nextLevel.price)}`
+	goalFill.BackgroundColor3 = if part == 1 then C.green else C.blue
 	TweenService:Create(goalFill, TweenInfo.new(0.5), { Size = UDim2.fromScale(part, 1) }):Play()
 end
 
@@ -71,10 +89,14 @@ local function refresh()
 	driving.Visible = phase == "Driving"
 	tools.Visible = phase ~= "Results"
 	rotate.Visible = phase == "Packing"
-	levelName.Text = `{level.icon} {level.name}`
+	levelName.Text = level.name
 	load.Text = if count == 0 then "Drag things into the van, then hop in and drive!" else `In the van: {count} items worth ${Kit.number(value)}`
-	target.Text = `★ ${Kit.number(level.stars[1])}   ★★ ${Kit.number(level.stars[2])}   ★★★ ${Kit.number(level.stars[3])}`
-	driveLoad.Text = `📦 {count}   ${Kit.number(value)}`
+	-- A chip lights up once the load is worth enough for that many stars.
+	for index, chip in chips do
+		chip.value.Text = `${Kit.number(level.stars[index])}`
+		chip.frame.BackgroundColor3 = if value >= level.stars[index] then C.green else C.grey
+	end
+	driveLoad.Text = `{count} items  ${Kit.number(value)}`
 	bonus.Text = string.format("x%.2f", workspace:GetAttribute("Bonus") or 1)
 	local progress = workspace:GetAttribute("Progress") or 0
 	TweenService:Create(fill, TweenInfo.new(0.15), { Size = UDim2.fromScale(progress, 1) }):Play()
@@ -84,89 +106,81 @@ end
 function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> () })
 	local clear = { BackgroundTransparency = 1 }
 
-	-- Right side, clear of the chat, the player list and the touch controls.
-	local side = Kit.box(gui, UDim2.fromOffset(182, 312), UDim2.new(1, -16, 0.5, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) })
-	Kit.fit(gui, side, 1000, 640)
-	cashBox = Kit.box(side, UDim2.fromOffset(182, 50), UDim2.new(), C.ink)
-	Kit.round(cashBox, 16)
-	Kit.outline(cashBox, 3, C.yellow)
-	cash = Kit.text(cashBox, "$ 0", 27, UDim2.new(1, -16, 1, 0), UDim2.fromOffset(8, 0), C.yellow)
-	-- What to save for next, always in view.
-	local bar = Kit.box(side, UDim2.fromOffset(182, 30), UDim2.fromOffset(0, 62), C.white, { ClipsDescendants = true })
-	Kit.round(bar, 10)
-	Kit.outline(bar, 3)
-	goalFill = Kit.box(bar, UDim2.fromScale(0, 1), UDim2.new(), C.yellow)
-	Kit.round(goalFill, 10)
-	goal = Kit.text(bar, "", 14, UDim2.fromScale(1, 1), UDim2.new(), C.ink, { ZIndex = 3 })
-	for index, menu in { { "🗺️ Levels", "Levels", C.green }, { "🔧 Garage", "Garage", C.blue }, { "🎁 Daily", "Daily", C.purple } } do
-		local button = Kit.button(side, menu[1] :: string, 23, UDim2.fromOffset(182, 60), UDim2.fromOffset(0, 106 + (index - 1) * 72), menu[3] :: Color3, function()
-			Menus.open(menu[2] :: string)
-		end)
-		if menu[2] == "Daily" then
-			dailyDot = Kit.box(button, UDim2.fromOffset(24, 24), UDim2.new(1, -14, 0, -10), C.red, { ZIndex = 3 })
-			Kit.round(dailyDot, 12)
+	-- Left side: picture buttons with the cash under them. On touch screens the
+	-- thumbstick lives bottom left, so there the cash goes on top instead.
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local side = Kit.box(gui, UDim2.fromOffset(190, 250), UDim2.new(0, 14, if touch then 0.46 else 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
+	Kit.fit(gui, side, 960, 600)
+	local first = if touch then 60 else 0
+	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Daily", "gift", C.blue } } do
+		local name = menu[1] :: string
+		local tile = Kit.tile(side, name, menu[2] :: string, 90, menu[3] :: Color3, function()
+			Menus.open(name)
+		end, { Position = UDim2.fromOffset((index - 1) % 2 * 100, first + (index - 1) // 2 * 100) })
+		if name == "Daily" then
+			dailyDot = Kit.box(tile, UDim2.fromOffset(30, 30), UDim2.new(1, -18, 0, -12), C.red, { ZIndex = 5 })
+			Kit.round(dailyDot, 15)
 			Kit.outline(dailyDot, 3)
-			Kit.text(dailyDot, "!", 18, UDim2.fromScale(1, 1), UDim2.new(), C.white, { ZIndex = 4 })
+			Kit.text(dailyDot, "!", 24, UDim2.fromScale(1, 1), UDim2.new())
+			Kit.pulse(dailyDot, true)
 		end
 	end
+	cashRow = Kit.box(side, UDim2.fromOffset(250, 48), UDim2.fromOffset(0, if touch then 0 else 204), C.ink, clear)
+	Kit.icon(cashRow, "cash", 52, UDim2.fromOffset(24, 24))
+	cash = Kit.text(cashRow, "$0", 38, UDim2.fromOffset(196, 48), UDim2.fromOffset(56, 0), MONEY, { TextXAlignment = Enum.TextXAlignment.Left })
 
-	-- Top: the level while packing, the journey while driving.
-	local top = Kit.box(gui, UDim2.fromOffset(460, 110), UDim2.new(0.5, 0, 0, 6), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0) })
-	Kit.fit(gui, top, 1330, 640)
-	packing = Kit.box(top, UDim2.new(1, 0, 0, 104), UDim2.new(), C.cream)
-	Kit.round(packing, 20)
-	Kit.outline(packing, 4)
-	levelName = Kit.text(packing, "", 27, UDim2.new(1, -20, 0, 36), UDim2.fromOffset(10, 6))
-	load = Kit.text(packing, "", 19, UDim2.new(1, -20, 0, 26), UDim2.fromOffset(10, 41), Color3.fromRGB(104, 84, 116))
-	target = Kit.text(packing, "", 19, UDim2.new(1, -20, 0, 26), UDim2.fromOffset(10, 70), Color3.fromRGB(214, 124, 10))
-
-	driving = Kit.box(top, UDim2.new(1, 0, 0, 104), UDim2.new(), C.ink, clear)
-	local track = Kit.box(driving, UDim2.new(1, -60, 0, 20), UDim2.fromOffset(30, 18), C.white)
-	Kit.round(track, 10)
-	Kit.outline(track, 4)
-	fill = Kit.box(track, UDim2.fromScale(0, 1), UDim2.new(), C.green)
-	Kit.round(fill, 10)
-	vanIcon = Kit.text(track, "🚚", 38, UDim2.fromOffset(46, 46), UDim2.fromScale(0, 0.42), nil, { AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 0, ZIndex = 3 })
-	Kit.text(track, "🏁", 32, UDim2.fromOffset(40, 40), UDim2.new(1, 8, 0.42, 0), nil, { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2 })
-	for index, x in { 0.27, 0.73 } do
-		local chip = Kit.box(driving, UDim2.fromOffset(204, 44), UDim2.new(x, 0, 0, 56), C.ink, { AnchorPoint = Vector2.new(0.5, 0) })
-		Kit.round(chip, 14)
-		local text = Kit.text(chip, "", 23, UDim2.new(1, -12, 1, 0), UDim2.fromOffset(6, 0), C.white)
-		if index == 1 then
-			driveLoad = text
-		else
-			text.Size = UDim2.new(0.42, 0, 1, 0)
-			text.Position = UDim2.fromScale(0.56, 0)
-			text.TextColor3 = C.yellow
-			bonus = text
-			Kit.text(chip, "Speed bonus", 17, UDim2.fromScale(0.56, 1), UDim2.fromOffset(6, 0), C.white)
-		end
+	-- Top: what to save for next, then the level while packing or the journey while driving.
+	local top = Kit.box(gui, UDim2.fromOffset(480, 180), UDim2.new(0.5, 0, 0, 8), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0) })
+	Kit.fit(gui, top, 1200, 640)
+	packing = Kit.box(top, UDim2.fromScale(1, 1), UDim2.new(), C.ink, clear)
+	local bar, barFill = Kit.meter(packing, UDim2.new(1, 0, 0, 38), UDim2.new(), C.blue)
+	goalFill = barFill
+	goalName = Kit.text(bar, "", 21, UDim2.new(0.55, -12, 1, 0), UDim2.fromOffset(12, 0), C.white, { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	goalPrice = Kit.text(bar, "", 21, UDim2.new(0.45, -12, 1, 0), UDim2.fromScale(0.55, 0), C.white, { TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
+	levelName = Kit.text(packing, "", 32, UDim2.new(1, 0, 0, 36), UDim2.fromOffset(0, 46), C.yellow)
+	load = Kit.text(packing, "", 19, UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 82))
+	for index = 1, 3 do
+		local chip = Kit.box(packing, UDim2.fromOffset(150, 36), UDim2.fromOffset((index - 1) * 165, 114), C.grey)
+		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(C.white, Color3.fromRGB(178, 170, 196)) }, chip)
+		Kit.round(chip, 7)
+		Kit.outline(chip, 4)
+		Kit.text(chip, string.rep("★", index), 19, UDim2.new(0.46, 0, 1, 0), UDim2.fromOffset(4, 0), C.yellow)
+		chips[index] = { frame = chip, value = Kit.text(chip, "", 19, UDim2.new(0.54, -10, 1, 0), UDim2.new(0.46, 4, 0, 0)) }
 	end
+
+	driving = Kit.box(top, UDim2.fromScale(1, 1), UDim2.new(), C.ink, clear)
+	local track
+	track, fill = Kit.meter(driving, UDim2.new(1, -60, 0, 26), UDim2.fromOffset(30, 20), C.green)
+	vanIcon = Kit.icon(track, "van", 58, UDim2.fromScale(0, 0.42), "🚚", { ZIndex = 3 })
+	Kit.icon(track, "flag", 52, UDim2.new(1, 12, 0.2, 0), "🏁", { ZIndex = 2 })
+	Kit.icon(driving, "box", 44, UDim2.fromOffset(58, 88), "📦")
+	driveLoad = Kit.text(driving, "", 26, UDim2.fromOffset(186, 40), UDim2.fromOffset(86, 68), MONEY, { TextXAlignment = Enum.TextXAlignment.Left })
+	Kit.icon(driving, "bolt", 44, UDim2.fromOffset(312, 88), "⚡")
+	bonus = Kit.text(driving, "", 26, UDim2.fromOffset(150, 40), UDim2.fromOffset(338, 68), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
 
 	-- Bottom: tools, and a speedometer.
-	tools = Kit.box(gui, UDim2.fromOffset(330, 60), UDim2.new(0.5, 0, 1, -12), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1) })
+	tools = Kit.box(gui, UDim2.fromOffset(350, 60), UDim2.new(0.5, 0, 1, -12), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1) })
 	Kit.make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14) }, tools)
 	Kit.fit(gui, tools, 1000, 600)
-	rotate = Kit.button(tools, "Rotate (R)", 21, UDim2.fromOffset(150, 54), UDim2.new(), C.orange, actions.rotate)
-	Kit.button(tools, "Start over", 21, UDim2.fromOffset(150, 54), UDim2.new(), C.red, actions.restart)
+	rotate = Kit.button(tools, "Rotate (R)", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.purple, actions.rotate)
+	Kit.button(tools, "Start over", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.red, actions.restart)
 
-	local dial = Kit.box(gui, UDim2.fromOffset(110, 110), UDim2.new(1, -18, 1, -190), C.ink, { AnchorPoint = Vector2.new(1, 1) })
+	local dial = Kit.box(gui, UDim2.fromOffset(150, 96), UDim2.new(1, -18, 1, -190), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1) })
 	Kit.fit(gui, dial, 1000, 600)
-	Kit.round(dial, 55)
-	Kit.outline(dial, 5, C.orange)
-	speed = Kit.text(dial, "0", 42, UDim2.new(1, 0, 0, 50), UDim2.fromOffset(0, 24), C.white)
-	Kit.text(dial, "SPEED", 15, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 70), C.yellow)
+	speed = Kit.text(dial, "0", 66, UDim2.new(1, 0, 0, 66), UDim2.new(), C.white)
+	Kit.text(dial, "SPEED", 22, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 64), C.yellow)
 
-	toast = Kit.text(gui, "", 21, UDim2.fromOffset(0, 46), UDim2.new(0.5, 0, 1, -140), C.white, {
+	toast = Kit.text(gui, "", 22, UDim2.fromOffset(0, 46), UDim2.new(0.5, 0, 1, -140), C.white, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		AutomaticSize = Enum.AutomaticSize.X,
 		TextWrapped = false,
-		BackgroundTransparency = 0,
-		BackgroundColor3 = C.ink,
+		TextScaled = false,
+		BackgroundTransparency = 0.18,
+		BackgroundColor3 = C.panel,
 		Visible = false,
 		ZIndex = 10,
 	})
-	Kit.round(toast, 16)
+	Kit.round(toast, 8)
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, toast)
 
 	local function showDial()
