@@ -62,7 +62,11 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	local total = result.pay + result.reward + result.extra
 	local title = panel:FindFirstChild("Title", true) :: TextLabel
 	local best = result.helped == nil and result.best > 0 and total > result.best
-	title.Text = if result.crashed then "LOAD LOST!" elseif best then "NEW BEST!" elseif result.stars == 3 then "PERFECT RUN!" elseif result.stars > 0 then "DELIVERED!" else "NOT ENOUGH..."
+	local spotless = true
+	for _, item in result.items do
+		spotless = spotless and item.fate == "safe"
+	end
+	title.Text = if result.crashed then "LOAD LOST!" elseif best then "NEW BEST!" elseif result.stars == 3 then (if spotless then "PERFECT RUN!" else "THREE STARS!") elseif result.stars > 0 then "DELIVERED!" else "NOT ENOUGH..."
 
 	-- Left: what happened to each item.
 	local list = Kit.make("ScrollingFrame", {

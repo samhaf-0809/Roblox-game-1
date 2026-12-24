@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Models = require(script.Parent:WaitForChild("Models"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Round = require(script.Parent:WaitForChild("Round"))
 local World = require(script.Parent:WaitForChild("World"))
@@ -166,11 +167,14 @@ end
 
 function Lanes.start(folder: Folder)
 	remotes = folder
-	for _, name in { "Players", "Moving", "Loose" } do
+	for _, name in { "Players", "Moving", "Loose", "Wheels" } do
 		PhysicsService:RegisterCollisionGroup(name)
 	end
 	PhysicsService:CollisionGroupSetCollidable("Players", "Moving", false)
 	PhysicsService:CollisionGroupSetCollidable("Players", "Loose", false)
+	PhysicsService:CollisionGroupSetCollidable("Players", "Wheels", false)
+	PhysicsService:CollisionGroupSetCollidable("Loose", "Wheels", false)
+	Models.load()
 
 	local holder = Instance.new("Folder")
 	holder.Name = "Lanes"

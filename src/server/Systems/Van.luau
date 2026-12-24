@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Body = require(Shared:WaitForChild("VehicleBody"))
 local Config = require(Shared:WaitForChild("Config"))
+local Models = require(script.Parent:WaitForChild("Models"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 
 export type Van = {
@@ -51,7 +52,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	local width, length = vehicle.width, Body.length(vehicle, stats)
 	local front, back = -length / 2, length / 2
 	local bedFront = front + vehicle.bedFrom
-	local origin = base * CFrame.new(0, radius + 1.2, 0)
+	local origin = base * CFrame.new(0, radius + 1.2 + (vehicle.drop or 0), 0)
 
 	local model = Instance.new("Model")
 	model.Name = "Van"
@@ -83,7 +84,25 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	weld(chassis, belly)
 	belly.Parent = model
 
+	-- With the Blender parts on, the plain blocks are only there for cargo to bump into.
+	local detailed = Body.hasMeshes(vehicle) and Models.ready()
+	local shell, designs = {}, {} :: { Body.Wheel }
+	if detailed then
+		shell, designs = Body.meshes(vehicle, stats, gold)
+		for _, mesh in shell do
+			local p = Models.make(mesh)
+			p.CFrame = origin * mesh.at
+			weld(chassis, p)
+			p.Parent = model
+		end
+		chassis.Transparency = 1
+		belly.Transparency = 1
+	end
+
 	for _, piece in Body.pieces(vehicle, stats, gold) do
+		if detailed and not piece.solid then
+			continue
+		end
 		local p = Instance.new("Part")
 		p.Name = piece.name
 		p.Shape = piece.shape
@@ -91,7 +110,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		p.CFrame = origin * piece.at
 		p.Color = piece.color
 		p.Material = piece.material
-		p.Transparency = piece.clear
+		p.Transparency = if detailed then 1 else piece.clear
 		p.CustomPhysicalProperties = LIGHT
 		if not piece.solid then
 			cosmetic(p)
@@ -107,7 +126,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	seat.HeadsUpDisplay = false
 	seat.CanTouch = false -- or walking into it sits you down
 	seat.Color = Color3.fromRGB(40, 40, 46)
-	seat.Transparency = if vehicle.bare then 1 else 0
+	seat.Transparency = if vehicle.bare or detailed then 1 else 0
 	seat.CustomPhysicalProperties = LIGHT
 	weld(chassis, seat)
 	seat.Parent = model
@@ -177,15 +196,16 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	local stiffness = perWheel * workspace.Gravity / stats.springSag
 	local damping = 2 * stats.springDamping * math.sqrt(stiffness * perWheel)
 
-	local motors: { CylindricalConstraint } = {}
+	local motors: { [CylindricalConstraint | HingeConstraint]: number } = {} -- and the radius of what each one turns
+	local hubs: { { x: number, z: number, wheel: Part } } = {}
 	local steering: { Attachment } = {}
 	local springHeight = 3
 	local tyre, hubcap = Body.wheelColors(vehicle, gold)
 
 	local function addWheel(axle: Vehicles.Axle, side: number)
-		local x = axle.spread or width / 2 + 0.85
-		local hub = Vector3.new(side * x, -1, if axle.front then front + axle.front else back - (axle.back or 0))
-		local hidden = vehicle.water or axle.spread ~= nil
+		local x, radius = Body.wheelAt(vehicle, axle)
+		local hub = Vector3.new(side * x, Body.hubHeight(vehicle, axle), if axle.front then front + axle.front else back - (axle.back or 0))
+		local hidden = vehicle.water or axle.single or detailed
 		local wheel = Instance.new("Part")
 		wheel.Name = "Wheel"
 		wheel.Shape = Enum.PartType.Cylinder
@@ -195,7 +215,9 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		wheel.Material = Enum.Material.Rubber
 		wheel.Transparency = if hidden then 1 else 0
 		wheel.CustomPhysicalProperties = PhysicalProperties.new(1, if vehicle.water then 1.1 else 1.6, 0, 100, 1)
+		wheel.CollisionGroup = "Wheels" -- they reach up past the floor of some vehicles
 		wheel.Parent = model
+		table.insert(hubs, { x = hub.X, z = hub.Z, wheel = wheel })
 		-- Without this a turned wheel jams against the body and stops it dead.
 		for _, other in model:GetChildren() do
 			if other:IsA("BasePart") and other.CanCollide and other.Name ~= "Wheel" then
@@ -221,9 +243,9 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		end
 		if not hidden then
 			face(Vector3.new(1.36, radius * 1.1, radius * 1.1), 0, hubcap, Enum.Material.Metal)
-		elseif axle.spread and side < 0 then
-			face(Vector3.new(0.35, radius * 2, radius * 2), axle.spread, tyre, Enum.Material.Rubber)
-			face(Vector3.new(0.4, radius * 1.6, radius * 1.6), axle.spread, hubcap, Enum.Material.Metal)
+		elseif axle.single and not detailed and side < 0 then
+			face(Vector3.new(0.35, radius * 2, radius * 2), x, tyre, Enum.Material.Rubber)
+			face(Vector3.new(0.4, radius * 1.6, radius * 1.6), x, hubcap, Enum.Material.Metal)
 		end
 
 		local axlePoint = Instance.new("Attachment")
@@ -249,7 +271,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		joint.MotorMaxTorque = Config.MOTOR_TORQUE
 		joint.MotorMaxAngularAcceleration = 60
 		joint.Parent = chassis
-		table.insert(motors, joint)
+		motors[joint] = radius
 
 		local spring = Instance.new("SpringConstraint")
 		spring.Attachment0 = springTop
@@ -266,6 +288,43 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	for _, axle in vehicle.axles do
 		addWheel(axle, -1)
 		addWheel(axle, 1)
+	end
+
+	-- Puts the Blender wheels on the ones that roll. One with nothing to go on
+	-- (the back of the bike) just spins along.
+	for _, design in designs do
+		local rolling: Part? = nil
+		for _, hub in hubs do
+			if math.abs(hub.z - design.z) < 0.7 and (hub.x > 0) == (design.x > 0) then
+				rolling = hub.wheel
+			end
+		end
+		local middle = origin * CFrame.new(design.x, design.height - vehicle.wheel - 1 - (vehicle.drop or 0), design.z)
+		if not rolling then
+			local hub = Instance.new("Part")
+			hub.Name = "Wheel"
+			hub.Size = Vector3.new(0.4, 1, 1)
+			hub.Transparency = 1
+			hub.CFrame = middle
+			hub.CustomPhysicalProperties = LIGHT
+			cosmetic(hub)
+			hub.Parent = model
+			local hinge = Instance.new("HingeConstraint")
+			local on, off = Instance.new("Attachment"), Instance.new("Attachment")
+			on.CFrame, on.Parent, off.Parent = chassis.CFrame:ToObjectSpace(middle), chassis, hub
+			hinge.Attachment0, hinge.Attachment1 = on, off
+			hinge.ActuatorType = Enum.ActuatorType.Motor
+			hinge.MotorMaxTorque = 1000
+			hinge.Parent = chassis
+			motors[hinge] = design.height
+			rolling = hub
+		end
+		for _, mesh in design.meshes do
+			local p = Models.make(mesh)
+			p.CFrame = middle * mesh.at
+			weld(rolling :: Part, p)
+			p.Parent = model
+		end
 	end
 
 	-- A boat throws up spray behind it.
@@ -312,8 +371,8 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		local slowing = math.abs(target) < math.abs(speed) or target * speed < 0
 		local change = (if slowing then Config.BRAKING else stats.acceleration) * dt
 		speed += math.clamp(target - speed, -change, change)
-		for _, motor in motors do
-			motor.AngularVelocity = -speed / radius
+		for motor, size in motors do
+			motor.AngularVelocity = -speed / size
 		end
 		if wake then
 			wake.Enabled = math.abs(speed) > 6
@@ -355,7 +414,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		setOff = function()
 			prompt.Enabled = false
 			for _, p in model:GetDescendants() do
-				if p:IsA("BasePart") then
+				if p:IsA("BasePart") and p.CollisionGroup ~= "Wheels" then
 					p.CollisionGroup = "Moving"
 				end
 			end

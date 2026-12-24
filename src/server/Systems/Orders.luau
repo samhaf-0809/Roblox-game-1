@@ -56,7 +56,7 @@ function Orders.pick(random: Random, last: string, level: Levels.Level, vehicle:
 			return o.safeCount >= 2 and o.seconds <= limit
 		end }
 	end
-	local need = level.stars[1]
+	local need = math.floor(level.stars[1] * 0.07 + 0.5) * 10
 	return { kind = kind, text = `Deliver cargo worth ${need}`, reward = reward, done = function(o)
 		return o.value >= need
 	end }

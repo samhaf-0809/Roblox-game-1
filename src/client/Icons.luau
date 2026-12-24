@@ -153,11 +153,12 @@ function Icons.vehicle(vehicle: Vehicles.Vehicle): string
 			local long = Body.length(vehicle, stats)
 			for _, axle in vehicle.axles do
 				local z = if axle.front then axle.front - long / 2 else long / 2 - (axle.back or 0)
-				for _, side in if axle.spread then { 0 } else { -1, 1 } do
-					local at = turn * CFrame.new(side * (vehicle.width / 2 + 0.85), -1, z)
-					local thin = if side == 0 then 0.35 else 1.3
-					table.insert(pieces, { shape = "Cylinder", size = Vector3.new(thin, vehicle.wheel * 2, vehicle.wheel * 2), at = at, color = tyre })
-					table.insert(pieces, { shape = "Cylinder", size = Vector3.new(thin + 0.1, vehicle.wheel * 1.2, vehicle.wheel * 1.2), at = at, color = cap })
+				local x, radius = Body.wheelAt(vehicle, axle)
+				for _, side in if axle.single then { 0 } else { -1, 1 } do
+					local at = turn * CFrame.new(side * x, Body.hubHeight(vehicle, axle), z)
+					local thin = if axle.single then 0.35 else 1.3
+					table.insert(pieces, { shape = "Cylinder", size = Vector3.new(thin, radius * 2, radius * 2), at = at, color = tyre })
+					table.insert(pieces, { shape = "Cylinder", size = Vector3.new(thin + 0.1, radius * 1.2, radius * 1.2), at = at, color = cap })
 				end
 			end
 		end
