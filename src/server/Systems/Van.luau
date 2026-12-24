@@ -193,7 +193,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		end
 	end
 	local perWheel = mass / (#vehicle.axles * 2)
-	local stiffness = perWheel * workspace.Gravity / stats.springSag
+	local stiffness = perWheel * Config.GRAVITY / stats.springSag -- not the gravity of the moment, as events change it
 	local damping = 2 * stats.springDamping * math.sqrt(stiffness * perWheel)
 
 	local motors: { [CylindricalConstraint | HingeConstraint]: number } = {} -- and the radius of what each one turns

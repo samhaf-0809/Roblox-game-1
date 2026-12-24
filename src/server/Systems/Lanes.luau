@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Events = require(script.Parent:WaitForChild("Events"))
 local Models = require(script.Parent:WaitForChild("Models"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Round = require(script.Parent:WaitForChild("Round"))
@@ -197,6 +198,15 @@ function Lanes.start(folder: Folder)
 	Players.PlayerAdded:Connect(greet)
 	Players.PlayerRemoving:Connect(leave)
 
+	Events.began = function(kind)
+		if kind.lucky > 1 then
+			for _, lane in lanes do
+				if lane.round then
+					lane.round.restock()
+				end
+			end
+		end
+	end
 	Progress.joined = join
 	Progress.vanChanged = function(player)
 		local lane = laneOf(player)

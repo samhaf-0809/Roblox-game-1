@@ -215,6 +215,7 @@ end
 
 export type Cargo = {
 	spawn: (level: Levels.Level, seed: number, lucky: number) -> { Item },
+	untouched: () -> boolean, -- nobody has picked anything up yet
 	clear: () -> (),
 	destroy: () -> (),
 	inside: (contains: (Vector3) -> boolean) -> { Item },
@@ -334,6 +335,14 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 	return {
 		-- Puts things out at the depot and returns them. The same seed gives the
 		-- same luck, so starting over doesn't roll again for a rare find.
+		untouched = function(): boolean
+			for _, item in items do
+				if not item.part.Anchored then
+					return false
+				end
+			end
+			return true
+		end,
 		spawn = function(level: Levels.Level, seed: number, lucky: number): { Item }
 			random = Random.new(seed)
 			local names = choose(random, level)

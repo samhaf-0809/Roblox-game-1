@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
@@ -22,6 +23,7 @@ export type Result = {
 	best: number, -- the best run before this one
 	pay: number,
 	stars: number,
+	event: string?, -- the timed event that raised the pay
 	order: string,
 	reward: number, -- 0 if the order wasn't met
 	extra: number, -- streak bonus
@@ -114,11 +116,15 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 122))
+	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
+	local event = EventKinds.find(result.event)
+	if event then
+		Kit.text(content, `{event.icon} {event.name}: everything x{event.pay}`, 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 137), event.color:Lerp(C.white, 0.35))
+	end
 	local met = result.reward > 0
-	Kit.text(content, if met then `✓ {result.order}  +${Kit.number(result.reward)}` else `× {result.order}`, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 148), if met then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(190, 192, 206))
+	Kit.text(content, if met then `✓ {result.order}  +${Kit.number(result.reward)}` else `× {result.order}`, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if event then 158 else 148), if met then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(190, 192, 206))
 	local streak = if result.helped then `Same pay as {result.helped}. Thanks for helping!` elseif result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
-	Kit.text(content, streak, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 173), if result.streak > 0 then C.orange else Color3.fromRGB(190, 192, 206))
+	Kit.text(content, streak, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if event then 179 else 173), if result.streak > 0 then C.orange else Color3.fromRGB(190, 192, 206))
 	local targets = Levels.list[result.level].stars
 	local goal = if result.stars < 3 then `Next star at ${Kit.number(targets[result.stars + 1])}` else "All three stars!"
 	if result.best > 0 and total <= result.best then

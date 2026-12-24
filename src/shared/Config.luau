@@ -24,6 +24,9 @@ local Config = {
 	RARE_STACK = 0.05, -- the chance of a rare find being a second kind too, and then the third
 	RARE_AFTER = 8, -- this many runs without one and the next is certain
 	ORDER_SHARE = 0.6, -- a special order pays this much of the first star's target
+	EVENT_FIRST = 150, -- seconds until a new server's first timed event
+	EVENT_SECONDS = 180, -- how long one lasts
+	EVENT_GAP = 300, -- and the wait until the next
 	SHOW_SLOTS = 6, -- rare finds a showroom has room for
 	SHOW_RATE = 0.02, -- what each one earns a minute, as a share of its value
 	SHOW_HOURS = 8, -- earnings stop building up after this long without collecting
@@ -31,6 +34,7 @@ local Config = {
 	STREAK_MAX = 10,
 	STREAK_ITEMS = 3, -- a safe delivery needs at least this many things aboard
 
+	GRAVITY = 196.2,
 	MOTOR_TORQUE = 60000,
 	REVERSE_SPEED = 25,
 	BRAKING = 32,

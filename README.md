@@ -14,6 +14,9 @@ more it pays. Runs with nothing lost build a streak that pays extra, and there i
 in 10 have a rare find: golden, giant or rainbow, and very rarely two or three at once,
 which multiplies the price.
 
+A timed event starts every eight minutes and lasts three: low gravity (1.5x cash), lucky
+finds (3x more rare finds) or cash rush (2x cash).
+
 A rare find you deliver can be kept instead of sold. It goes in the showroom beside your
 road and earns cash, for up to eight hours while you are away.
 
@@ -33,6 +36,7 @@ Where to change things, all in `src/shared`:
 - `VehicleBody.luau`: what each vehicle looks like
 - `VehicleParts.luau`: where the Blender parts go (made by `art/vehicles/parts.py`), and `VehicleMeshes.luau`: their asset ids once uploaded
 - `ShowroomRules.luau`: what kept rare finds earn
+- `EventKinds.luau`: the timed events
 - `Themes.luau`: the colours and scenery of each kind of level
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape

@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -134,6 +135,55 @@ local function refresh()
 	TweenService:Create(vanIcon, TweenInfo.new(0.15), { Position = UDim2.fromScale(progress, 0.42) }):Play()
 end
 
+-- The timed event going on now, or how long until the next one.
+local function events(gui: ScreenGui)
+	local holder = Kit.box(gui, UDim2.fromOffset(236, 70), UDim2.new(1, -14, 0.38, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) })
+	Kit.fit(gui, holder, 1000, 600)
+	local pill = Kit.card(holder, 236, 70, UDim2.new(), C.white)
+	local icon = Kit.text(pill, "", 42, UDim2.fromOffset(54, 54), UDim2.fromOffset(6, 8))
+	local name = Kit.text(pill, "", 23, UDim2.fromOffset(166, 30), UDim2.fromOffset(62, 6))
+	local clock = Kit.text(pill, "", 23, UDim2.fromOffset(166, 28), UDim2.fromOffset(62, 36), C.yellow)
+	local waiting = Kit.text(holder, "", 18, UDim2.fromScale(1, 0.4), UDim2.fromScale(0, 0.3), C.white, { TextXAlignment = Enum.TextXAlignment.Right })
+
+	local splash = Kit.box(gui, UDim2.fromOffset(700, 130), UDim2.fromScale(0.5, 0.4), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 9 })
+	Kit.fit(gui, splash, 1000, 600)
+	local title = Kit.text(splash, "", 74, UDim2.new(1, 0, 0, 84), UDim2.new())
+	local blurb = Kit.text(splash, "", 28, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 88), C.yellow)
+
+	local function show()
+		local kind = EventKinds.find(workspace:GetAttribute("Event"))
+		pill.Visible = kind ~= nil
+		waiting.Visible = kind == nil
+		if kind then
+			pill.BackgroundColor3 = kind.color
+			icon.Text, name.Text = kind.icon, kind.name
+			title.Text, blurb.Text = `{kind.icon} {kind.name} {kind.icon}`, kind.blurb
+			title.TextColor3 = kind.color:Lerp(C.white, 0.25)
+			splash.Visible = true
+			Kit.pop(splash, 0.4)
+			Kit.pop(pill, 0.6)
+			Kit.play("win")
+			task.delay(3.5, function()
+				splash.Visible = false
+			end)
+		end
+	end
+	workspace:GetAttributeChangedSignal("Event"):Connect(show)
+	show()
+	Lane.changed:Connect(function()
+		holder.Visible = Lane.get("Phase") ~= "Results"
+	end)
+	task.spawn(function()
+		while true do
+			local left = math.max(0, math.ceil((workspace:GetAttribute("EventClock") or 0) - workspace:GetServerTimeNow()))
+			local text = string.format("%d:%02d", left // 60, left % 60)
+			clock.Text = text
+			waiting.Text = `Next event {text}`
+			task.wait(0.25)
+		end
+	end)
+end
+
 function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> () })
 	local clear = { BackgroundTransparency = 1 }
 
@@ -206,6 +256,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	speed = Kit.text(dial, "0", 66, UDim2.new(1, 0, 0, 66), UDim2.new(), C.white)
 	Kit.text(dial, "SPEED", 22, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 64), C.yellow)
 
+	events(gui)
 	helping = Kit.text(gui, "", 26, UDim2.fromOffset(420, 34), UDim2.new(0.5, 0, 1, -84), C.yellow, { AnchorPoint = Vector2.new(0.5, 1) })
 
 	toast = Kit.text(gui, "", 22, UDim2.fromOffset(0, 46), UDim2.new(0.5, 0, 1, -140), C.white, {

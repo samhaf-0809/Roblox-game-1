@@ -6,9 +6,11 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Cargo = require(script.Parent:WaitForChild("Cargo"))
+local Events = require(script.Parent:WaitForChild("Events"))
 local Orders = require(script.Parent:WaitForChild("Orders"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Showroom = require(script.Parent:WaitForChild("Showroom"))
@@ -19,6 +21,7 @@ export type Round = {
 	restart: () -> (),
 	pick: (level: number) -> (), -- ignored during a drive
 	refit: () -> boolean, -- puts on new upgrades; false if they have to wait
+	restock: () -> (), -- new cargo, unless somebody has started packing
 	rotate: (player: Player) -> (),
 	forget: (player: Player) -> (),
 	close: () -> (),
@@ -44,6 +47,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local van: Van.Van? = nil
 	local order: Orders.Order? = nil
 	local crew: { Player } = {} -- friends who were aboard as it set off
+	local event: EventKinds.Kind? = nil -- the timed event this run set off in
 	local madeAt, startedAt = 0, 0
 	local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
 	local run = 0 -- counts resets, so a late timer can tell its run is over
@@ -100,7 +104,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			World.build(level, base, lane, owner.DisplayName)
 			builtLevel = level
 		end
-		local items = cargo.spawn(here, seed, 1)
+		event = nil
+		local now = Events.current()
+		local items = cargo.spawn(here, seed, if now then now.lucky else 1)
 		local wanted = Orders.pick(random, if order then order.kind else "", here, vehicle, stats.topSpeed, items)
 		order = wanted
 		banked, furthest = 0, 0
@@ -148,7 +154,10 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		local early = math.clamp(1 - seconds / Levels.list[level].bonusSeconds, 0, 1)
 		local trip = math.floor(banked + 0.5)
 		local speedy = math.floor(value * Config.SPEED_BONUS * early + 0.5)
-		local pay = math.floor(value * times + 0.5) + speedy + trip
+		-- Setting off before an event ends is enough to get its bonus.
+		local lucky = event or Events.current()
+		local boost = if lucky then lucky.pay else 1
+		local pay = math.floor((math.floor(value * times + 0.5) + speedy + trip) * boost + 0.5)
 		local stars = 0
 		for index, target in Levels.list[level].stars do
 			if pay >= target then
@@ -158,7 +167,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		local list = {}
 		local finds: { [number]: Showroom.Find } = {}
 		for index, item in cargo.loadedItems() do
-			-- Keeping a rare find costs what it was just sold for.
+			-- Keeping a rare find costs what it was just sold for, before any event bonus.
 			local cost = if item.rare and survived[item] then math.floor(item.value * times + 0.5) else nil
 			if cost then
 				finds[index] = { piece = { name = item.name, rare = item.rare :: string, value = item.value }, cost = cost }
@@ -182,6 +191,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		local result = {
 			level = level, crashed = crashed, items = list, value = value, times = times, speedy = speedy, trip = trip,
 			best = best, pay = pay, stars = stars, order = wanted.text, reward = reward, extra = extra, streak = streak,
+			event = if lucky and boost > 1 then lucky.id else nil,
 			helped = nil :: string?,
 		}
 		local results = remotes:FindFirstChild("Result") :: RemoteEvent
@@ -220,6 +230,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			cargo.showLabels(loaded)
 			if position.Magnitude > Config.DRIVE_AFTER + 3 then
 				startedAt = os.clock()
+				event = Events.current()
 				current.setOff()
 				crew = current.riders()
 				cargo.depart(if current.seat.Occupant then owner else nil, loaded)
@@ -236,7 +247,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			banked += (progress - furthest) * worth(loaded) * Config.TRIP_PAY * times
 			furthest = progress
 			show("Banked", math.floor(banked))
-			show("Multiplier", math.floor(times * 100) / 100)
+			local now = event or Events.current()
+			show("Multiplier", math.floor(times * (if now then now.pay else 1) * 100) / 100)
 		end
 		if position.Y < -12 then
 			finish(current, true)
@@ -289,6 +301,12 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				return true
 			end
 			return false
+		end,
+		restock = function()
+			local current = van
+			if phase == "Packing" and current and not current.seat.Occupant and cargo.untouched() then
+				reset()
+			end
 		end,
 		rotate = cargo.rotateHeld,
 		forget = cargo.forget,
