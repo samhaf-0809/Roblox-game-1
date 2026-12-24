@@ -131,6 +131,15 @@ function Van.create(): Van
 		wheel.Material = Enum.Material.Rubber
 		wheel.CustomPhysicalProperties = PhysicalProperties.new(1, 1.6, 0, 100, 1)
 		wheel.Parent = model
+		-- Without this a turned wheel jams against the body and stops the van dead.
+		for _, other in model:GetChildren() do
+			if other:IsA("BasePart") and other.Name ~= "Wheel" then
+				local ignore = Instance.new("NoCollisionConstraint")
+				ignore.Part0 = wheel
+				ignore.Part1 = other
+				ignore.Parent = wheel
+			end
+		end
 
 		local axle = Instance.new("Attachment")
 		axle.Parent = wheel
@@ -186,7 +195,10 @@ function Van.create(): Van
 		end
 		local goal = if occupied then seat.SteerFloat else 0
 		steer += (goal - steer) * math.min(1, dt * 8)
-		local axleDirection = CFrame.Angles(0, -math.rad(tune.maxSteerDegrees) * steer, 0) * Vector3.xAxis
+		-- Turn the wheels less at speed, or a tap would spin the van.
+		local fast = math.clamp(math.abs(speed) / tune.topSpeed, 0, 1)
+		local degrees = tune.maxSteerDegrees + (tune.fastSteerDegrees - tune.maxSteerDegrees) * fast
+		local axleDirection = CFrame.Angles(0, -math.rad(degrees) * steer, 0) * Vector3.xAxis
 		for _, mount in steering do
 			mount.CFrame = CFrame.fromMatrix(mount.Position, UP, axleDirection)
 		end
