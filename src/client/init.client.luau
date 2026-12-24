@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Effects = require(script:WaitForChild("Effects"))
 local Hud = require(script:WaitForChild("Hud"))
+local Kit = require(script:WaitForChild("Kit"))
 local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
 local Results = require(script:WaitForChild("Results"))
@@ -123,7 +124,12 @@ remote("Result").OnClientEvent:Connect(function(result: Results.Result)
 	Results.show(result, latest)
 end)
 remote("Effect").OnClientEvent:Connect(Effects.play)
-remote("Notice").OnClientEvent:Connect(Hud.notice)
+remote("Notice").OnClientEvent:Connect(function(text: string)
+	Hud.notice(text)
+	if string.find(text, "RARE FIND", 1, true) then
+		Kit.play("win")
+	end
+end)
 local phase = nil
 Lane.changed:Connect(function()
 	if Lane.get("Phase") ~= phase then

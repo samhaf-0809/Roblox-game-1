@@ -272,6 +272,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		show("LoadValue", worth(loaded))
 		if phase == "Packing" then
 			cargo.showLabels(loaded)
+			local best = cargo.bestWaiting()
+			show("Rare", if best then `{string.upper(best.rare :: string)} {best.name}: ${best.value}` else nil)
 			if os.clock() >= swapAt then
 				swap(current)
 			end

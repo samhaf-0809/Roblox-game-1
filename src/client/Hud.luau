@@ -151,6 +151,8 @@ local function events(gui: ScreenGui)
 
 	local swap = Kit.text(holder, "", 20, UDim2.fromOffset(236, 26), UDim2.new(0, 0, 1, 6), C.yellow, { TextXAlignment = Enum.TextXAlignment.Right })
 
+	local rare = Kit.text(holder, "", 22, UDim2.fromOffset(236, 58), UDim2.new(0, 0, 1, 34), Color3.fromRGB(255, 120, 230), { TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top })
+
 	local splash = Kit.box(gui, UDim2.fromOffset(700, 130), UDim2.fromScale(0.5, 0.4), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 9 })
 	Kit.fit(gui, splash, 1000, 600)
 	local title = Kit.text(splash, "", 74, UDim2.new(1, 0, 0, 84), UDim2.new())
@@ -178,6 +180,7 @@ local function events(gui: ScreenGui)
 	show()
 	Lane.changed:Connect(function()
 		holder.Visible = Lane.get("Phase") ~= "Results"
+		rare.Text = if Lane.get("Phase") == "Packing" and Lane.get("Rare") then `At the depot: {Lane.get("Rare")}` else ""
 	end)
 	task.spawn(function()
 		while true do

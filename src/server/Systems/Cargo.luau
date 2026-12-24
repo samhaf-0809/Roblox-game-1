@@ -139,6 +139,37 @@ local function addLabel(part: Part, size: Vector3): TextLabel
 	return text
 end
 
+-- Marks a rare find waiting at the depot, so it stands out from ordinary cargo.
+local function spotlight(item: Item, find: Find)
+	local color = if find.rainbow then Color3.fromRGB(255, 90, 220) elseif find.golden then Color3.fromRGB(255, 205, 40) else Color3.fromRGB(80, 210, 255)
+	local tag = item.label.Parent :: BillboardGui
+	tag.Size = UDim2.fromScale(18, 4.8)
+	tag.StudsOffsetWorldSpace += Vector3.yAxis * 2
+	tag.MaxDistance = 250
+	local beam = Instance.new("Part") -- starts above the tag
+	beam.Name = "Beam"
+	beam.Shape = Enum.PartType.Cylinder
+	beam.Size = Vector3.new(60, 2.4, 2.4)
+	beam.CFrame = CFrame.new(item.part.Position + tag.StudsOffsetWorldSpace + Vector3.yAxis * 32.5) * CFrame.Angles(0, 0, math.pi / 2)
+	beam.Color = color
+	beam.Material = Enum.Material.Neon
+	beam.Transparency = 0.6
+	beam.Anchored, beam.CanCollide, beam.CanQuery, beam.CanTouch, beam.CastShadow = true, false, false, false, false
+	beam.Parent = item.model
+end
+
+-- Once it has been picked up it is just cargo again, with a normal tag.
+local function unmark(item: Item)
+	local beam = item.model:FindFirstChild("Beam")
+	if beam then
+		beam:Destroy()
+		local tag = item.label.Parent :: BillboardGui
+		tag.Size = UDim2.fromScale(8, 2.1)
+		tag.StudsOffsetWorldSpace -= Vector3.yAxis * 2
+		tag.MaxDistance = 50
+	end
+end
+
 local WALL = 0.9 -- how far in from the edge of a bed its walls reach
 local HOVER = 0.5 -- the gap under something being carried
 
@@ -231,6 +262,7 @@ export type Cargo = {
 	destroy: () -> (),
 	inside: (contains: (Vector3) -> boolean) -> { Item },
 	loadedItems: () -> { Item },
+	bestWaiting: () -> Item?, -- the priciest rare find nobody has picked up yet
 	showLabels: (aboard: { Item }) -> (),
 	setBed: (new: Bed) -> (),
 	handTo: (driver: Player) -> (),
@@ -251,6 +283,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 	local bed: Bed? = nil
 	local random = Random.new()
 	local dry, lastSeed, certain = 0, 0, false -- runs since the last rare find
+	local dull = 0 -- swaps since the last one
 
 	local function hit(item: Item)
 		effect(item.def.risk or "thud", item.part.Position)
@@ -350,6 +383,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end)
 		detector.DragStart:Connect(function(player: Player, cursorRay: Ray)
 			held[player] = item
+			unmark(item)
 			item.turn = item.part.CFrame.Rotation
 			-- Waiting cargo is fixed to the spot, which costs nothing to simulate.
 			item.part.Anchored = false
@@ -413,6 +447,9 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		}
 		describe(item)
 		makeDraggable(item)
+		if rare then
+			spotlight(item, rare)
+		end
 		model.Parent = folder
 		table.insert(items, item)
 		return item
@@ -479,6 +516,9 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			if certain and next(finds) == nil then
 				finds[random:NextInteger(1, #names)] = Cargo.roll(random, 1, true) :: Find
 			end
+			if next(finds) then
+				dull = 0
+			end
 			for index, name in names do
 				place(name, finds[index] :: Find?, index)
 			end
@@ -516,7 +556,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			table.clear(items)
 			table.move(staying, 1, #staying, 1, items)
 
-			local fresh = {}
+			local fresh, places, found = {}, {}, false
 			for slot, name in choose(random, level) do
 				local rare = Cargo.roll(random, lucky, false)
 				local spot, free = slotAt(slot), true
@@ -532,10 +572,25 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 						rare, sure = sure, nil
 					end
 					if rare then
-						dry = 0
+						found = true
 					end
 					table.insert(fresh, place(name, rare, slot))
+					table.insert(places, slot)
 				end
+			end
+			if not found and #fresh > 0 and dull >= Config.RARE_SWAPS then
+				-- A long dry spell ends here: one of them turns out to be special.
+				local pick = random:NextInteger(1, #fresh)
+				local plain = fresh[pick]
+				table.remove(items, table.find(items, plain))
+				plain.model:Destroy()
+				fresh[pick] = place(plain.name, Cargo.roll(random, 1, true), places[pick])
+				found = true
+			end
+			if found then
+				dry, dull = 0, 0
+			else
+				dull += 1
 			end
 			return fresh
 		end,
@@ -573,6 +628,16 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end,
 
 		-- Things already aboard don't need a price tag in the way.
+		bestWaiting = function(): Item?
+			local best: Item? = nil
+			for _, item in items do
+				if item.rare and item.part.Anchored and (not best or item.value > best.value) then
+					best = item
+				end
+			end
+			return best
+		end,
+
 		showLabels = function(aboard: { Item })
 			for _, item in items do
 				item.label.Visible = table.find(aboard, item) == nil

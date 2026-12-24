@@ -24,6 +24,7 @@ local Config = {
 		{ kind = "golden", chance = 0.0075, times = 3, scale = 1 },
 	},
 	RARE_STACK = 0.05, -- the chance of a rare find being a second kind too, and then the third
+	RARE_SWAPS = 4, -- this many swaps in a row without one and the next has one for certain
 	RARE_AFTER = 8, -- this many runs without one and the next is certain
 	ORDER_SHARE = 0.6, -- a special order pays this much of the first star's target
 	POWER_CHANCE = 0.25, -- how many drives have a power-up on the road
