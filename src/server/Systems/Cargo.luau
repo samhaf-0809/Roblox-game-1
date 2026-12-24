@@ -233,6 +233,7 @@ export type Cargo = {
 	loadedItems: () -> { Item },
 	showLabels: (aboard: { Item }) -> (),
 	setBed: (new: Bed) -> (),
+	handTo: (driver: Player) -> (),
 	depart: (driver: Player?, loaded: { Item }) -> (),
 	risks: (dt: number, contains: (Vector3) -> boolean) -> (),
 	rotateHeld: (player: Player) -> (),
@@ -579,8 +580,17 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			bed = new
 		end,
 
-		-- Called as the van sets off. The driver simulates the van, so they must
-		-- simulate its load too or it jitters through the floor.
+		-- The driver's computer moves the van, so it has to move the cargo as well,
+		-- from the same moment. Split between two computers they shove each other.
+		handTo = function(driver: Player)
+			for _, item in items do
+				if item.part.CollisionGroup == "Loose" and item.part:CanSetNetworkOwnership() then
+					item.part:SetNetworkOwner(driver)
+				end
+			end
+		end,
+
+		-- Packing is over: nothing can be picked up, and what is aboard counts.
 		depart = function(driver: Player?, loaded: { Item })
 			local carried = table.clone(held)
 			table.clear(held)

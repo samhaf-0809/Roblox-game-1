@@ -49,7 +49,8 @@ end
 
 -- `base` is the middle of the lane it stands in. Only the owner drives, and
 -- whoever `may` lets in can ride along.
-function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: boolean, base: CFrame, parent: Instance, owner: Player, may: (Player) -> boolean): Van
+-- `started` runs the moment someone drives, before the van moves.
+function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: boolean, base: CFrame, parent: Instance, owner: Player, may: (Player) -> boolean, started: (Player) -> ()): Van
 	local radius = vehicle.wheel
 	local width, length = vehicle.width, Body.length(vehicle, stats)
 	local front, back = -length / 2, length / 2
@@ -376,12 +377,11 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 			driving = false
 		elseif throttle ~= 0 and not driving then
 			driving = true
-			if chassis.Anchored then
-				chassis.Anchored = false
-				local driver = Players:GetPlayerFromCharacter((seat.Occupant :: Humanoid).Parent)
-				if driver then
-					chassis:SetNetworkOwner(driver)
-				end
+			chassis.Anchored = false
+			local driver = Players:GetPlayerFromCharacter((seat.Occupant :: Humanoid).Parent)
+			if driver then
+				chassis:SetNetworkOwner(driver)
+				started(driver)
 			end
 		end
 		local target = throttle * (if throttle >= 0 then stats.topSpeed else Config.REVERSE_SPEED)

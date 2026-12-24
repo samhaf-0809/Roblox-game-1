@@ -84,7 +84,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			van.destroy()
 		end
 		local vehicle, stats, gold = Progress.vehicle(owner, Levels.list[level].water == true)
-		local made = Van.create(vehicle, stats, gold, base, lane, owner, may)
+		local made = Van.create(vehicle, stats, gold, base, lane, owner, may, cargo.handTo)
 		van = made
 		madeAt = os.clock()
 		cargo.setBed(made.bed)
