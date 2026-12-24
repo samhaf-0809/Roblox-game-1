@@ -178,8 +178,6 @@ function Lanes.start(folder: Folder)
 	PhysicsService:CollisionGroupSetCollidable("Players", "Loose", false)
 	PhysicsService:CollisionGroupSetCollidable("Players", "Wheels", false)
 	PhysicsService:CollisionGroupSetCollidable("Loose", "Wheels", false)
-	Models.load()
-
 	local holder = Instance.new("Folder")
 	holder.Name = "Lanes"
 	for index, pad in World.street(workspace) do
@@ -191,6 +189,7 @@ function Lanes.start(folder: Folder)
 		table.insert(lanes, lane)
 	end
 	holder.Parent = workspace
+	Models.load() -- slow, so the street is already there to stand on
 
 	for _, player in Players:GetPlayers() do
 		greet(player)

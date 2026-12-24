@@ -20,9 +20,9 @@ finds (3x more rare finds) or cash rush (2x cash).
 A rare find you deliver can be kept instead of sold. It goes in the showroom beside your
 road and earns cash, for up to eight hours while you are away.
 
-Up to four players share a server, each with their own lane, vehicle and level. Anyone
+Up to six players share a server, each with their own lane, vehicle and level. Anyone
 can walk along the street to another lane, and friends can load each other's vehicles,
-ride along and get paid the same. Set the place's max players to 4.
+ride along and get paid the same. Set the place's max players to 6.
 
 - `src/shared` goes in ReplicatedStorage as `Shared`
 - `src/server` goes in ServerScriptService as `Server`

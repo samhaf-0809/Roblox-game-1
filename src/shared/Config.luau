@@ -2,7 +2,7 @@
 -- Numbers worth tuning. Levels are in Levels.luau, items in CargoCatalog.luau.
 
 local Config = {
-	LANES = 4, -- one player each; set the place's max players to match
+	LANES = 6, -- one player each; set the place's max players to match
 	LANE_SPACING = 200,
 	LANE_LEFT = -75, -- where a lane's land starts, measured from the middle of its road
 	STREET_Z = 26, -- the street along the top of every lane starts here
