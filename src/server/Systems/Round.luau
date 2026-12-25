@@ -17,6 +17,7 @@ local Powerups = require(Shared:WaitForChild("Powerups"))
 local Orders = require(script.Parent:WaitForChild("Orders"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Showroom = require(script.Parent:WaitForChild("Showroom"))
+local Steps = require(script.Parent:WaitForChild("Steps"))
 local Van = require(script.Parent:WaitForChild("Van"))
 local World = require(script.Parent:WaitForChild("World"))
 
@@ -299,6 +300,15 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		show("LoadValue", worth(loaded))
 		if phase == "Packing" then
 			cargo.showLabels(loaded)
+			if #loaded >= 1 then
+				Steps.mark(owner, "First item aboard")
+			end
+			if #loaded >= 3 then
+				Steps.mark(owner, "Three items aboard")
+			end
+			if current.seat.Occupant then
+				Steps.mark(owner, "Got in")
+			end
 			local best = cargo.bestWaiting()
 			show("Rare", if best then `{string.upper(best.rare :: string)} {best.name}: ${best.value}` else nil)
 			if os.clock() >= swapAt then
@@ -311,6 +321,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				crew = current.riders()
 				cargo.depart(if current.seat.Occupant then owner else nil, loaded)
 				setPhase("Driving")
+				Steps.mark(owner, "Set off")
+				Steps.mark(owner, "Set off again")
 				seed = random:NextInteger(1, 1e9)
 				-- Only once they are off, so starting over can't be used to look for one.
 				local kind = certain or (if random:NextNumber() < Config.POWER_CHANCE then Powerups.list[random:NextInteger(1, #Powerups.list)] else nil)

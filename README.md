@@ -56,4 +56,7 @@ save, which comes back on leaving or with "Put my real save back". The server ch
 Progress only saves in a published place. In an unpublished copy the game runs
 normally but forgets everything when you stop.
 
+`src/server/Systems/Steps.luau` counts how far new players get, from joining to buying level 2.
+The live game's numbers are on the Creator Dashboard under Analytics > Funnels.
+
 `art/vehicles` has the Blender designs the road vehicles are based on.

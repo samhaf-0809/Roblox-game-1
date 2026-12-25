@@ -10,6 +10,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Data = require(script.Parent:WaitForChild("Data"))
+local Steps = require(script.Parent:WaitForChild("Steps"))
 
 local Progress = {}
 Progress.joined = nil :: ((Player) -> ())? -- their save has loaded
@@ -132,6 +133,7 @@ function Progress.recordRun(player: Player, run: Run): (number, number, number)
 	profile.cash += total
 	profile.runs += 1
 	profile.stars[key] = math.max(profile.stars[key] or 0, run.stars)
+	Steps.mark(player, "First payout")
 	Progress.send(player)
 	return extra, profile.safeRuns, before
 end
@@ -224,6 +226,9 @@ local function buyLevel(player: Player, choice: unknown)
 	end
 	profile.cash -= nextLevel.price
 	profile.level += 1
+	if profile.level == 2 then
+		Steps.mark(player, "Bought level 2")
+	end
 	Progress.send(player)
 	Progress.notice(player, `{nextLevel.name} is open!`)
 	if Progress.levelBought then
@@ -288,6 +293,7 @@ local function addPlayer(player: Player)
 	end
 	stats.Parent = player
 	if Data.load(player) then
+		Steps.join(player)
 		Progress.send(player)
 		if Progress.joined then
 			Progress.joined(player)
@@ -309,7 +315,10 @@ function Progress.start()
 	Progress.listen("ClaimDaily", 1, function(player)
 		Progress.claimDaily(player, Daily.today(os.time()))
 	end)
-	Progress.listen("Ready", 1, Progress.send)
+	Progress.listen("Ready", 1, function(player)
+		Steps.loaded(player)
+		Progress.send(player)
+	end)
 	Players.PlayerAdded:Connect(addPlayer)
 	for _, player in Players:GetPlayers() do
 		task.spawn(addPlayer, player)
