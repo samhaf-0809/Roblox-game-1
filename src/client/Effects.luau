@@ -51,6 +51,9 @@ function Effects.play(kind: string, position: Vector3)
 	elseif kind == "chicken" then
 		Kit.play("chicken", pitch)
 		burst(position, Color3.fromRGB(255, 255, 255), 10, 9)
+	elseif kind == "squish" then
+		Kit.play("squish", pitch * 1.3)
+		burst(position, Color3.fromRGB(120, 200, 255), 14, 12)
 	end
 end
 

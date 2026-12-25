@@ -197,7 +197,7 @@ local function events(gui: ScreenGui)
 	end)
 end
 
-function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> () })
+function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (), invite: () -> () })
 	local clear = { BackgroundTransparency = 1 }
 
 	-- Left side: picture buttons with the cash under them. On touch screens the
@@ -221,7 +221,8 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	end
 	local admin = Kit.tile(side, "Admin", "wrench", 90, C.red, function()
 		Menus.open("Admin")
-	end, { Position = UDim2.fromOffset(200, first + 100) })
+	end, { Position = UDim2.fromOffset(300, first + 100) })
+	Kit.tile(side, "Invite", "friends", 90, C.green, actions.invite, { Position = UDim2.fromOffset(200, first + 100) })
 	local function showAdmin()
 		admin.Visible = me:GetAttribute("Admin") == true
 	end

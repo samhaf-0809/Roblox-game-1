@@ -9,7 +9,8 @@ export type Def = {
 	color: Color3,
 	material: Enum.Material?,
 	hidden: boolean?, -- only the pieces are drawn
-	risk: ("glass" | "bomb" | "chicken")?,
+	risk: ("glass" | "bomb" | "chicken")?, -- "chicken" hops about
+	noise: "squish"?, -- the sound it makes, if not the usual one for its risk
 	pieces: { Piece }?,
 }
 
@@ -168,7 +169,7 @@ local Catalog: { [string]: Def } = {
 	["Pearl"] = { value = 2900, size = v(2.6, 2.6, 2.6), shape = Ball, color = rgb(250, 236, 246), risk = "glass" },
 	["Deckchair"] = { value = 1300, size = v(3, 3, 4), shape = Block, color = red, hidden = true, pieces = { box(v(2.8, 0.3, 2.4), v(0, -0.5, -0.6), red, Enum.Material.Fabric), box(v(2.8, 2.6, 0.3), v(0, 0.4, 0.9), white, Enum.Material.Fabric), box(v(3, 0.3, 0.3), v(0, 1.4, 0.9), brown, Wood), box(v(0.3, 1.2, 3.6), v(-1.35, -0.9, 0), brown, Wood), box(v(0.3, 1.2, 3.6), v(1.35, -0.9, 0), brown, Wood) } },
 	["Cannon"] = { value = 2600, size = v(5, 2.8, 2.6), shape = Block, color = black, hidden = true, pieces = { rod(1.8, 5, v(0, 0.4, 0), rgb(60, 64, 80), Metal), rod(2.1, 0.5, v(-2.2, 0.4, 0), rgb(60, 64, 80), Metal), rod(2, 0.4, v(0.6, 0.4, 0), gold, Metal), box(v(3.2, 0.8, 2), v(0.6, -0.8, 0), brown, Wood), box(v(1.2, 1.2, 0.4), v(1.4, -0.8, -1.1), rgb(158, 104, 58), Wood), box(v(1.2, 1.2, 0.4), v(1.4, -0.8, 1.1), rgb(158, 104, 58), Wood) } },
-	["Octopus"] = { value = 5300, size = v(3.4, 3.2, 3.4), shape = Block, color = rgb(230, 90, 160), hidden = true, risk = "chicken", pieces = { ball(2.8, v(0, 0.2, 0), rgb(236, 96, 164)), ball(0.7, v(-0.6, 0.5, -1.2), white), ball(0.7, v(0.6, 0.5, -1.2), white), ball(0.35, v(-0.6, 0.5, -1.5), black), ball(0.35, v(0.6, 0.5, -1.5), black), box(v(3.4, 0.5, 0.6), v(0, -1.3, -0.8), rgb(206, 70, 140)), box(v(3.4, 0.5, 0.6), v(0, -1.3, 0.8), rgb(206, 70, 140)), box(v(0.6, 0.5, 3.4), v(-0.6, -1.35, 0), rgb(236, 96, 164)), box(v(0.6, 0.5, 3.4), v(0.6, -1.35, 0), rgb(236, 96, 164)) } },
+	["Octopus"] = { value = 5300, size = v(3.4, 3.2, 3.4), shape = Block, color = rgb(230, 90, 160), hidden = true, risk = "chicken", noise = "squish", pieces = { ball(2.8, v(0, 0.2, 0), rgb(236, 96, 164)), ball(0.7, v(-0.6, 0.5, -1.2), white), ball(0.7, v(0.6, 0.5, -1.2), white), ball(0.35, v(-0.6, 0.5, -1.5), black), ball(0.35, v(0.6, 0.5, -1.5), black), box(v(3.4, 0.5, 0.6), v(0, -1.3, -0.8), rgb(206, 70, 140)), box(v(3.4, 0.5, 0.6), v(0, -1.3, 0.8), rgb(206, 70, 140)), box(v(0.6, 0.5, 3.4), v(-0.6, -1.35, 0), rgb(236, 96, 164)), box(v(0.6, 0.5, 3.4), v(0.6, -1.35, 0), rgb(236, 96, 164)) } },
 	["Mermaid statue"] = { value = 5700, size = v(2.6, 5.4, 2.6), shape = Block, color = gold, hidden = true, pieces = { can(2.6, 0.8, v(0, -2.3, 0), rgb(120, 130, 146), Enum.Material.Slate), can(1.5, 2.2, v(0, -0.9, 0), rgb(50, 190, 160), Metal), box(v(2.4, 0.5, 0.8), v(0.3, -1.7, 0), rgb(50, 190, 160), Metal), box(v(1.3, 1.5, 0.8), v(0, 0.8, 0), gold, Metal), ball(1.2, v(0, 2, 0), gold, Metal), box(v(1.4, 1.8, 0.5), v(0, 1.4, 0.5), rgb(236, 90, 70), Metal) } },
 	["Diving helmet"] = { value = 4200, size = v(3, 3.2, 3), shape = Block, color = gold, hidden = true, pieces = { ball(3, v(0, 0.2, 0), rgb(206, 140, 70), Metal), can(3, 0.7, v(0, -1.25, 0), rgb(176, 112, 50), Metal), box(v(1.4, 1.4, 0.3), v(0, 0.3, -1.4), rgb(120, 210, 240), Glass), box(v(0.3, 1, 1), v(-1.45, 0.3, 0), rgb(120, 210, 240), Glass), box(v(0.3, 1, 1), v(1.45, 0.3, 0), rgb(120, 210, 240), Glass) } },
 	["Giant clam"] = { value = 4600, size = v(4.4, 2.6, 3.4), shape = Block, color = rgb(190, 120, 200), hidden = true, risk = "glass", pieces = { box(v(4.4, 0.9, 3.4), v(0, -0.8, 0), rgb(180, 120, 210)), box(v(3.6, 0.3, 2.8), v(0, -0.3, 0), rgb(255, 180, 210)), box(v(4.4, 2.2, 0.8), v(0, 0.2, 1.3), rgb(180, 120, 210)), ball(1.3, v(0, 0.4, -0.1), white, Neon) } },

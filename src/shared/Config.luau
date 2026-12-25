@@ -68,6 +68,7 @@ local Config = {
 		glass = "rbxassetid://9114614830",
 		boom = "rbxassetid://9117876706",
 		chicken = "rbxassetid://77584650945481",
+		squish = "rbxasset://sounds/impact_water.mp3", -- comes with Roblox
 		engine = "rbxassetid://80317022777602",
 		win = "rbxassetid://9042409054",
 		music = "rbxassetid://9040143305",

@@ -32,6 +32,11 @@ local function van(body: Color3, trim: Color3): { Piece }
 end
 
 local models: { [string]: { Piece } } = {
+	friends = {
+		p("Block", 2, 2, 1.2, 0.95, -1, -0.8, PURPLE), p("Ball", 1.7, 1.7, 1.7, 0.95, 0.85, -0.8, CREAM),
+		p("Block", 2.2, 2.1, 1.3, -0.75, -1.1, 0.5, BLUE), p("Ball", 1.9, 1.9, 1.9, -0.75, 0.85, 0.5, CREAM),
+		p("Ball", 0.3, 0.42, 0.3, -1.1, 0.95, 1.4, DARK), p("Ball", 0.3, 0.42, 0.3, -0.4, 0.95, 1.4, DARK),
+	},
 	gift = {
 		p("Block", 3, 2.2, 3, 0, -0.6, 0, RED), p("Block", 3.5, 0.8, 3.5, 0, 0.8, 0, RED),
 		p("Block", 0.8, 2.22, 3.06, 0, -0.6, 0, GOLD), p("Block", 3.06, 2.22, 0.8, 0, -0.6, 0, GOLD),

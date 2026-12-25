@@ -110,10 +110,10 @@ function Cargo.exhibit(name: string, rare: string): Model?
 	return model
 end
 
-local RISK_ICON = { glass = "🔍", bomb = "💣", chicken = "🐔" }
+local RISK_ICON = { glass = "🔍", bomb = "💣", chicken = "🐔", squish = "🐙" }
 
 local function describe(item: Item)
-	local icon = if item.def.risk then RISK_ICON[item.def.risk] .. " " else ""
+	local icon = if item.def.risk then RISK_ICON[item.def.noise or item.def.risk] .. " " else ""
 	item.label.Text = `{if item.rare then string.upper(item.rare) .. " " else ""}{icon}{item.name}\n${item.value}`
 	item.label.TextColor3 = if item.rare then Color3.fromRGB(255, 224, 90) else Color3.new(1, 1, 1)
 end
@@ -286,7 +286,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 	local dull = 0 -- swaps since the last one
 
 	local function hit(item: Item)
-		effect(item.def.risk or "thud", item.part.Position)
+		effect(item.def.noise or item.def.risk or "thud", item.part.Position)
 	end
 
 	-- Puts it down where it hangs, or just above whatever is already there.

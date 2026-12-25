@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -57,10 +58,33 @@ local function rotate()
 	rotateCargo:FireServer()
 end
 
+-- Opens Roblox's own list of friends to invite. Some accounts aren't allowed to.
+local inviting = false
+local function invite()
+	if inviting then
+		return
+	end
+	inviting = true
+	local worked, allowed = pcall(function()
+		return SocialService:CanSendGameInviteAsync(Players.LocalPlayer)
+	end)
+	if worked and allowed then
+		worked = pcall(function()
+			SocialService:PromptGameInvite(Players.LocalPlayer)
+		end)
+	end
+	if not worked then
+		Hud.notice("Couldn't open invites, try again in a moment")
+	elseif not allowed then
+		Hud.notice("Your account can't send invites")
+	end
+	inviting = false
+end
+
 local latest: Menus.Profile? = nil
 
 Lane.start()
-Hud.start(gui, { rotate = rotate, restart = restart })
+Hud.start(gui, { rotate = rotate, restart = restart, invite = invite })
 Results.start(gui, {
 	again = restart,
 	buyLevel = buyLevel,
