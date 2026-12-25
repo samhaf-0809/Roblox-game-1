@@ -6,6 +6,8 @@ local Config = {
 	LANE_SPACING = 200,
 	LANE_LEFT = -75, -- where a lane's land starts, measured from the middle of its road
 	STREET_Z = 26, -- the street along the top of every lane starts here
+	END_Z = -1400, -- and the lanes' land stops here
+	HILLS = 250, -- how far the hills stand from the outside lanes
 	START_Z = -29, -- the road runs from the depot (z = 0) towards negative Z
 	ROAD_WIDTH = 40,
 	FALLEN_Y = -12, -- anything this low has gone over the edge
@@ -34,6 +36,7 @@ local Config = {
 	EVENT_GAP = 300, -- and the wait until the next
 	SHOW_SLOTS = 6, -- rare finds a showroom has room for
 	SHOW_RATE = 0.02, -- what each one earns a minute, as a share of its value
+	SHOW_AWAY = 0.5, -- the share of that they earn while their owner is away
 	SHOW_HOURS = 8, -- earnings stop building up after this long without collecting
 	STREAK_BONUS = 0.1, -- extra pay for each safe delivery in a row
 	STREAK_MAX = 10,

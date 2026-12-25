@@ -68,7 +68,7 @@ function Hud.setProfile(profile: Menus.Profile)
 	shownCash = profile.cash
 	cash.Text = `${Kit.number(profile.cash)}`
 	dailyDot.Visible = profile.canClaim
-	streak.Text = if profile.safeRuns > 0 then `🔥 Safe streak {profile.safeRuns}: +{math.min(profile.safeRuns, Config.STREAK_MAX) * Config.STREAK_BONUS * 100}%` else ""
+	streak.Text = if profile.safeRuns > 0 then `🔥 Safe streak {profile.safeRuns}: +{math.round(math.min(profile.safeRuns, Config.STREAK_MAX) * Config.STREAK_BONUS * 100)}%` else ""
 	-- Whichever is cheaper: the next level or the next vehicle.
 	local nextLevel = Levels.list[profile.level + 1]
 	local nextVehicle = Vehicles.nextFor(profile.fleet, false) or (if profile.level >= Levels.firstWater then Vehicles.nextFor(profile.fleet, true) else nil)

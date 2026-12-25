@@ -131,6 +131,7 @@ function Data.load(player: Player): Profile?
 				Data.write(store, keyOf(player), owner(), os.time(), profile, true)
 				return nil
 			end
+			Rules.settle(profile.showroom, os.time(), true) -- everything since the last save was time away
 			profiles[player] = profile
 			return profile
 		end
@@ -184,6 +185,7 @@ end
 local function save(player: Player, release: boolean)
 	local profile = real[player] or profiles[player]
 	if profile and store then
+		Rules.settle(profile.showroom, os.time(), false) -- so the time since then counts as away
 		Data.write(store, keyOf(player), owner(), os.time(), profile, release)
 	end
 	if release then

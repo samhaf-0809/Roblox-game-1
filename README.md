@@ -23,7 +23,7 @@ About one drive in four has a power-up on the road, marked by a tall beam: 1.1x 
 1.5x speed until the end of that run.
 
 A rare find you deliver can be kept instead of sold. It goes in the showroom beside your
-road and earns cash, for up to eight hours while you are away.
+road and earns cash, and half as much while you are away, for up to eight hours.
 
 Up to six players share a server, each with their own lane, vehicle and level. Anyone
 can walk along the street to another lane, and friends can load each other's vehicles,
@@ -42,9 +42,11 @@ Where to change things, all in `src/shared`:
 - `VehicleBody.luau`: what each vehicle looks like
 - `VehicleParts.luau`: where the Blender parts go (made by `art/vehicles/parts.py`), and `VehicleMeshes.luau`: their asset ids once uploaded
 - `ShowroomRules.luau`: what kept rare finds earn
+- `Props.luau`: the pieces scenery is made of, for the server and each player's own screen
 - `EventKinds.luau`: the timed events
 - `Powerups.luau`: the power-ups on the road
 - `Themes.luau`: the colours and scenery of each kind of level
+- `client/Backdrop.luau` and `client/Scenes.luau`: the sky, light and far-off land, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape
 - `Upgrades.luau`: what the garage sells

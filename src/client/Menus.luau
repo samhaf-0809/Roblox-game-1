@@ -329,7 +329,7 @@ local function showroom(holder: Instance, sell: (number) -> (), collect: () -> (
 		local rate = Rules.rate(current.items)
 		local waiting = math.floor(Rules.waiting(current.held, rate, current.since, workspace:GetServerTimeNow()))
 		local full = rate > 0 and waiting >= math.floor(rate * Config.SHOW_HOURS * 60)
-		line.Text = if #current.items == 0 then "Deliver a rare find, then press KEEP" elseif full then "Full! Collect to start earning again" else `Earning ${Kit.number(rate)} a minute, even while you're away`
+		line.Text = if #current.items == 0 then "Deliver a rare find, then press KEEP" elseif full then "Full! Collect to start earning again" else `Earning ${Kit.number(rate)} a minute, half while you're away`
 		Kit.setButton(button, `COLLECT ${Kit.number(waiting)}`, if waiting > 0 then C.green else C.grey)
 		button.Interactable = waiting > 0
 	end

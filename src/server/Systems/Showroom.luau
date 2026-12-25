@@ -1,6 +1,6 @@
 --!strict
 -- Rare finds a player kept. They stand beside the road in their lane and earn
--- cash, even while the player is away.
+-- cash, and half as much while the player is away.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,9 +22,7 @@ local waiting: { [Player]: number } = {} -- the one to put in as soon as there i
 
 -- Banks what has been earned so far, before anything about it changes.
 local function settle(show: Rules.Showroom)
-	local now = os.time()
-	show.held = Rules.waiting(show.held, Rules.rate(show.items), show.since, now)
-	show.since = now
+	Rules.settle(show, os.time(), false)
 end
 
 local function collect(player: Player)
@@ -88,9 +86,6 @@ function Showroom.open(player: Player, folder: Folder, base: CFrame)
 	rooms[player] = { folder = folder, base = base }
 	local profile = Data.get(player)
 	if profile then
-		if profile.showroom.since == 0 then
-			profile.showroom.since = os.time()
-		end
 		settle(profile.showroom)
 		if profile.showroom.held >= 1 then
 			Progress.notice(player, `Your showroom has ${math.floor(profile.showroom.held)} waiting for you!`)

@@ -9,6 +9,7 @@ local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Backdrop = require(script:WaitForChild("Backdrop"))
 local Effects = require(script:WaitForChild("Effects"))
 local Guide = require(script:WaitForChild("Guide"))
 local Hud = require(script:WaitForChild("Hud"))
@@ -84,6 +85,7 @@ end
 local latest: Menus.Profile? = nil
 
 Lane.start()
+Backdrop.start()
 Hud.start(gui, { rotate = rotate, restart = restart, invite = invite })
 Results.start(gui, {
 	again = restart,

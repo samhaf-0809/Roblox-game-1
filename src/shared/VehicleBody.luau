@@ -188,13 +188,13 @@ local LOOK: { [string]: (Build) -> () } = {
 			b.trim(v(W + 0.3, 0.3, 0.7), v(0, TOP + 0.03, z), rgb(226, 206, 160), Fabric)
 		end
 		b.solid("CrateFront", v(W, b.wall, 0.4), v(0, TOP + b.wall / 2, b.bed + 0.2), plank, Planks)
-		b.solid("Stool", v(2, 1, 1.6), v(0, TOP + 0.5, front + 3.4), rgb(206, 156, 92), Planks)
+		b.solid("Stool", v(2, 1, 1.6), v(0, TOP + 0.5, front + 3), rgb(206, 156, 92), Planks)
 		-- A pirate flag, and barrels to help it float.
 		b.trim(v(0.35, 9, 0.35), v(W / 2 - 0.7, TOP + 4.5, b.bed - 0.6), plank2, Wood)
 		b.trim(v(0.12, 2.2, 3.4), v(W / 2 - 0.7, TOP + 7.6, b.bed + 1.2), ink, Fabric)
 		b.trim(Vector3.one * 1.1, v(W / 2 - 0.7, TOP + 7.8, b.bed + 1.2), cream, Smooth, Ball)
 		for _, x in { -1, 1 } do
-			for _, z in { front + 3, b.back - 3 } do
+			for _, z in { front + 2.6, b.back - 2.6 } do
 				b.trim(v(3.6, 2.6, 2.6), CFrame.new(x * (W / 2 + 0.8), -1.3, z) * CFrame.Angles(0, math.pi / 2, 0), if z < 0 then rgb(236, 80, 60) else rgb(40, 140, 220), Metal, Cylinder)
 			end
 		end

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Props = require(Shared:WaitForChild("Props"))
 local Themes = require(Shared:WaitForChild("Themes"))
 
 type Theme = Themes.Theme
@@ -15,228 +16,13 @@ local Smooth, Wood = Enum.Material.SmoothPlastic, Enum.Material.Wood
 
 local World = {}
 
--- Where the lane being built is, and what it goes in. Everything below works
--- in lane coordinates: the road runs from z = 0 towards negative Z.
-local origin = CFrame.identity
-local folder: Folder? = nil
+-- Everything below works in lane coordinates: the road runs from z = 0 towards negative Z.
 
 -- A lane's own strip of land, from its left edge to its right edge.
 local LEFT, RIGHT = Config.LANE_LEFT, Config.LANE_SPACING + Config.LANE_LEFT
-local STREET, END, SIDE = Config.STREET_Z, -1400, 420 -- where the land ends, and how far it goes on either side
+local STREET, END, SIDE = Config.STREET_Z, Config.END_Z, 420 -- where the land ends, and how far it goes on either side
 
-local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	if shape then
-		p.Shape = shape
-	end
-	p.Size = size
-	p.CFrame = origin * cframe
-	p.Color = color
-	p.Material = material or Smooth
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = folder
-	return p
-end
-
--- Scenery nobody can reach, so it costs no physics.
-local function prop(size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
-	local p = part("Prop", size, cframe, color, material, shape)
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	return p
-end
-
-local function post(diameter: number, height: number, base: CFrame, y: number, color: Color3, material: Enum.Material?): Part
-	return prop(Vector3.new(height, diameter, diameter), base * CFrame.new(0, y + height / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), color, material, Enum.PartType.Cylinder)
-end
-
-local function wedge(size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material): WedgePart
-	local w = Instance.new("WedgePart")
-	w.Name = "Prop"
-	w.Anchored = true
-	w.CanCollide = false
-	w.CanTouch = false
-	w.CanQuery = false
-	w.Size = size
-	w.CFrame = origin * cframe
-	w.Color = color
-	w.Material = material
-	w.Parent = folder
-	return w
-end
-
-local function gable(base: CFrame, width: number, depth: number, y: number, rise: number, color: Color3, material: Enum.Material)
-	local half = depth / 2 + 1
-	wedge(Vector3.new(width + 2, rise, half), base * CFrame.new(0, y + rise / 2, -half / 2), color, material)
-	wedge(Vector3.new(width + 2, rise, half), base * CFrame.new(0, y + rise / 2, half / 2) * CFrame.Angles(0, math.pi, 0), color, material)
-end
-
-local function building(base: CFrame, random: Random, walls: { Color3 }, roof: Color3, size: Vector3)
-	local wall = walls[random:NextInteger(1, #walls)]
-	prop(size, base * CFrame.new(0, size.Y / 2, 0), wall)
-	gable(base, size.X, size.Z, size.Y, size.Y * 0.55, roof, Enum.Material.Slate)
-	local front = -size.Z / 2
-	prop(Vector3.new(3.4, 6.4, 0.4), base * CFrame.new(0, 3.2, front), rgb(120, 74, 46), Wood)
-	for _, x in { -size.X * 0.3, size.X * 0.3 } do
-		prop(Vector3.new(4.4, 4.4, 0.3), base * CFrame.new(x, size.Y * 0.55, front), Color3.new(1, 1, 1))
-		prop(Vector3.new(3.6, 3.6, 0.4), base * CFrame.new(x, size.Y * 0.55, front - 0.05), rgb(255, 232, 160), Enum.Material.Neon)
-	end
-end
-
-local BUILD: { [string]: (CFrame, Random) -> () } = {
-	tree = function(base, random)
-		local s = random:NextNumber(0.8, 1.4)
-		post(1.6 * s, 7 * s, base, 0, rgb(126, 84, 52), Wood)
-		local green = rgb(random:NextInteger(70, 110), random:NextInteger(160, 190), 74)
-		for _, o in { Vector3.new(0, 9, 0), Vector3.new(2.4, 7.4, 1), Vector3.new(-2.2, 7.6, -1.2) } do
-			prop(Vector3.one * (if o.X == 0 then 7 else 5.4) * s, base * CFrame.new(o * s), green, Smooth, Enum.PartType.Ball)
-		end
-	end,
-	bush = function(base, random)
-		for i = -1, 1 do
-			prop(Vector3.one * random:NextNumber(3, 4.4), base * CFrame.new(i * 2, 1.2, 0), rgb(84, 172, 78), Smooth, Enum.PartType.Ball)
-		end
-	end,
-	house = function(base, random)
-		building(base, random, { rgb(255, 214, 140), rgb(160, 210, 240), rgb(250, 170, 160), rgb(230, 230, 236) }, rgb(196, 84, 70), Vector3.new(20, 12, 16))
-	end,
-	barn = function(base, random)
-		building(base, random, { rgb(196, 62, 54) }, rgb(96, 70, 60), Vector3.new(24, 15, 20))
-	end,
-	cabin = function(base, random)
-		building(base, random, { rgb(150, 98, 62) }, rgb(244, 248, 255), Vector3.new(18, 10, 14))
-	end,
-	lamp = function(base)
-		post(0.7, 13, base, 0, rgb(60, 66, 84), Enum.Material.Metal)
-		prop(Vector3.one * 2.4, base * CFrame.new(0, 13.6, 0), rgb(255, 240, 180), Enum.Material.Neon, Enum.PartType.Ball)
-	end,
-	hay = function(base)
-		prop(Vector3.new(5, 5, 5), base * CFrame.new(0, 2.5, 0), rgb(236, 200, 96), Enum.Material.Grass, Enum.PartType.Cylinder)
-	end,
-	windmill = function(base)
-		post(5, 24, base, 0, rgb(236, 226, 206))
-		for i = 0, 3 do
-			prop(Vector3.new(2, 13, 0.4), base * CFrame.new(0, 23, -3.2) * CFrame.Angles(0, 0, i * math.pi / 2 + 0.4) * CFrame.new(0, 6.5, 0), rgb(170, 90, 60), Wood)
-		end
-	end,
-	pine = function(base, random)
-		local s = random:NextNumber(0.8, 1.5)
-		post(1.4 * s, 3 * s, base, 0, rgb(110, 76, 54), Wood)
-		for i = 0, 3 do
-			post((8 - i * 1.9) * s, 2.6 * s, base, (2.4 + i * 2.4) * s, rgb(50, 124, 92))
-			post((7 - i * 1.9) * s, 0.5 * s, base, (4.8 + i * 2.4) * s, rgb(244, 250, 255))
-		end
-	end,
-	snowman = function(base)
-		for _, o in { { 5, 2 }, { 3.6, 5.6 }, { 2.4, 8.2 } } do
-			prop(Vector3.one * o[1], base * CFrame.new(0, o[2], 0), rgb(248, 252, 255), Enum.Material.Snow, Enum.PartType.Ball)
-		end
-		prop(Vector3.new(0.4, 0.4, 1.6), base * CFrame.new(0, 8.2, -1.6), rgb(255, 140, 50))
-		post(2, 1.8, base, 9.2, rgb(40, 40, 52))
-	end,
-	rock = function(base, random)
-		local s = random:NextNumber(3, 8)
-		prop(Vector3.new(s * 1.3, s, s), base * CFrame.new(0, s * 0.3, 0) * CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), 0.3), rgb(140, 128, 128), Enum.Material.Slate)
-	end,
-	mesa = function(base, random)
-		local s = random:NextNumber(1, 1.7)
-		post(30 * s, 14 * s, base, -1, rgb(200, 112, 70), Enum.Material.Sandstone)
-		post(23 * s, 12 * s, base, 12 * s, rgb(224, 138, 88), Enum.Material.Sandstone)
-		post(16 * s, 8 * s, base, 23 * s, rgb(200, 112, 70), Enum.Material.Sandstone)
-	end,
-	cactus = function(base, random)
-		local s = random:NextNumber(0.8, 1.4)
-		local green = rgb(84, 168, 96)
-		post(2.2 * s, 11 * s, base, 0, green)
-		prop(Vector3.new(6 * s, 1.5 * s, 1.5 * s), base * CFrame.new(0, 5 * s, 0), green)
-		post(1.5 * s, 4 * s, base * CFrame.new(-3 * s, 0, 0), 4.4 * s, green)
-		post(1.5 * s, 3 * s, base * CFrame.new(3 * s, 0, 0), 4.4 * s, green)
-	end,
-	spike = function(base, random)
-		local s = random:NextNumber(4, 9)
-		prop(Vector3.new(s, s * 3, s), base * CFrame.new(0, s, 0) * CFrame.Angles(random:NextNumber(-0.3, 0.3), random:NextNumber(0, 6), random:NextNumber(-0.3, 0.3)), rgb(92, 74, 106), Enum.Material.Basalt)
-	end,
-	crystal = function(base, random)
-		for i = 1, 3 do
-			local h = random:NextNumber(5, 11)
-			prop(Vector3.new(2, h, 2), base * CFrame.new(i * 2 - 4, h / 2 - 1, 0) * CFrame.Angles(0.2 * (i - 2), i, 0.3 * (i - 2)), rgb(200, 110, 255), Enum.Material.Neon)
-		end
-	end,
-	volcano = function(base)
-		for i = 0, 5 do
-			post(60 - i * 8, 9, base, i * 8 - 1, rgb(112, 86, 108), Enum.Material.Basalt)
-		end
-		post(18, 2, base, 47, rgb(255, 110, 30), Enum.Material.Neon)
-	end,
-	tank = function(base)
-		post(9, 13, base, 0, rgb(150, 160, 180), Enum.Material.Metal)
-		post(9.3, 1.6, base, 5, rgb(120, 255, 160), Enum.Material.Neon)
-	end,
-	island = function(base, random)
-		local s = random:NextNumber(0.8, 1.3)
-		post(30 * s, 3, base, -1.4, rgb(246, 218, 150), Enum.Material.Sand)
-		post(20 * s, 2, base, 1, rgb(110, 196, 92), Enum.Material.Grass)
-		for i = 0, 2 do
-			prop(Vector3.new(1.4, 5.4 * s, 1.4), base * CFrame.new(i * 1.1, (2.6 + i * 4.6) * s, 0) * CFrame.Angles(0, 0, -0.2), rgb(160, 112, 70), Wood)
-		end
-		for i = 0, 5 do
-			prop(Vector3.new(1.8, 0.4, 8 * s), base * CFrame.new(3.4, 14.4 * s, 0) * CFrame.Angles(0, i * math.pi / 3, 0) * CFrame.Angles(0.35, 0, 0) * CFrame.new(0, 0, -3.6 * s), rgb(66, 176, 84))
-		end
-	end,
-	sailboat = function(base, random)
-		local colors = { rgb(255, 90, 90), rgb(255, 200, 60), rgb(255, 255, 255) }
-		prop(Vector3.new(5, 2.4, 13), base * CFrame.new(0, 1, 0), rgb(150, 96, 60), Wood)
-		prop(Vector3.new(3.6, 2.4, 3.6), base * CFrame.new(0, 1, -6.4) * CFrame.Angles(0, math.pi / 4, 0), rgb(150, 96, 60), Wood)
-		post(0.7, 20, base, 2, rgb(110, 70, 46), Wood)
-		wedge(Vector3.new(0.4, 14, 8), base * CFrame.new(0, 13, 4.6) * CFrame.Angles(0, math.pi, 0), colors[random:NextInteger(1, 3)], Enum.Material.Fabric)
-		wedge(Vector3.new(0.4, 10, 5), base * CFrame.new(0, 11, -3.2), colors[random:NextInteger(1, 3)], Enum.Material.Fabric)
-	end,
-	searock = function(base, random)
-		for i = 1, 3 do
-			local s = random:NextNumber(3, 8)
-			prop(Vector3.new(s, s * 1.4, s), base * CFrame.new(i * 4 - 8, s * 0.3, random:NextNumber(-3, 3)) * CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), 0.3), rgb(112, 116, 134), Enum.Material.Slate)
-		end
-	end,
-	lighthouse = function(base)
-		post(24, 5, base, -1, rgb(120, 122, 136), Enum.Material.Slate)
-		for i = 0, 4 do
-			post(10 - i, 6, base, 4 + i * 6, if i % 2 == 0 then rgb(255, 255, 255) else rgb(230, 60, 56))
-		end
-		post(8, 0.8, base, 34, rgb(44, 36, 58))
-		post(4.4, 4, base, 34.8, rgb(255, 236, 140), Enum.Material.Neon)
-		post(7, 1.6, base, 38.8, rgb(230, 60, 56))
-	end,
-	buoy = function(base)
-		post(4, 1.6, base, 0, rgb(255, 86, 60))
-		post(2, 4, base, 1.6, rgb(255, 255, 255))
-		prop(Vector3.one * 1.8, base * CFrame.new(0, 6.2, 0), rgb(255, 220, 90), Enum.Material.Neon, Enum.PartType.Ball)
-	end,
-	shark = function(base, random)
-		local turn = base * CFrame.Angles(0, random:NextNumber(0, 6), 0)
-		prop(Vector3.new(3, 2, 12), turn * CFrame.new(0, 0.2, 0), rgb(92, 108, 138))
-		wedge(Vector3.new(0.7, 4.4, 4), turn * CFrame.new(0, 3, 0) * CFrame.Angles(0, math.pi, 0), rgb(92, 108, 138), Smooth)
-		wedge(Vector3.new(0.6, 3, 2.4), turn * CFrame.new(0, 2, 7) * CFrame.Angles(0, math.pi, 0), rgb(92, 108, 138), Smooth)
-	end,
-	wreck = function(base)
-		local tilt = base * CFrame.Angles(0.3, 0.6, 0.35)
-		prop(Vector3.new(9, 7, 26), tilt * CFrame.new(0, 0, 0), rgb(112, 74, 52), Enum.Material.WoodPlanks)
-		prop(Vector3.new(6.4, 7, 6.4), tilt * CFrame.new(0, 0, -13) * CFrame.Angles(0, math.pi / 4, 0), rgb(96, 62, 44), Enum.Material.WoodPlanks)
-		post(1.2, 22, tilt, 2, rgb(84, 54, 40), Wood)
-		prop(Vector3.new(12, 0.8, 0.8), tilt * CFrame.new(0, 18, 0), rgb(84, 54, 40), Wood)
-		prop(Vector3.new(9, 7, 0.3), tilt * CFrame.new(0, 13.6, 0.6), rgb(214, 206, 190), Enum.Material.Fabric)
-	end,
-	iceberg = function(base, random)
-		local s = random:NextNumber(8, 14)
-		prop(Vector3.new(s * 1.4, s, s), base * CFrame.new(0, s * 0.3, 0) * CFrame.Angles(0.2, 0.7, 0.2), rgb(214, 238, 255), Enum.Material.Ice)
-		prop(Vector3.new(s * 0.7, s * 1.3, s * 0.7), base * CFrame.new(s * 0.2, s * 0.7, 0) * CFrame.Angles(-0.2, 0.3, 0.25), rgb(236, 248, 255), Enum.Material.Ice)
-	end,
-}
--- Big things stand further back.
-local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 50, volcano = 80, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, iceberg = 24, sailboat = 24, searock = 14, shark = 16 }
+local part, prop, post, wedge = Props.part, Props.prop, Props.post, Props.wedge
 
 local function textBoard(board: BasePart, text: string)
 	local gui = Instance.new("SurfaceGui")
@@ -306,8 +92,7 @@ local function begin(base: CFrame, parent: Folder, name: string?): Folder
 	end
 	local built = Instance.new("Folder")
 	built.Name = name or "World"
-	origin = base
-	folder = built
+	Props.into(base, built)
 	return built
 end
 
@@ -331,22 +116,29 @@ function World.street(parent: Instance): { SpawnLocation }
 	end
 	local built = Instance.new("Folder")
 	built.Name = "Street"
-	origin = CFrame.identity
-	folder = built
-	local grass, last = rgb(116, 196, 92), (Config.LANES - 1) * Config.LANE_SPACING + RIGHT
+	Props.into(CFrame.identity, built)
+	local last = (Config.LANES - 1) * Config.LANE_SPACING + RIGHT
 	local middle, wide = (LEFT + last) / 2, last - LEFT + SIDE * 2
-	part("Ground", Vector3.new(wide, 6, 200), CFrame.new(middle, -3.2, STREET + 100), grass, Enum.Material.Grass)
+	-- Only something to stand on. Each player's screen draws the land itself, to match
+	-- the level they are looking at.
+	local function floor(size: Vector3, at: CFrame)
+		part("Floor", size, at, rgb(116, 196, 92)).Transparency = 1
+	end
+	floor(Vector3.new(wide, 6, 200), CFrame.new(middle, -3.2, STREET + 100))
 	for _, x in { LEFT - SIDE / 2, last + SIDE / 2 } do
-		part("Ground", Vector3.new(SIDE, 6, STREET - END), CFrame.new(x, -3.2, (STREET + END) / 2), grass, Enum.Material.Grass)
+		floor(Vector3.new(SIDE, 6, STREET - END), CFrame.new(x, -3.2, (STREET + END) / 2))
 	end
-	part("Pavement", Vector3.new(last - LEFT, 1, 40), CFrame.new(middle, -0.42, STREET + 24), rgb(214, 206, 196), Enum.Material.Pavement)
-	for x = LEFT + 6, last - 6, 12 do
+	-- Nobody can wander off into the hills.
+	local out = Config.HILLS
+	for _, x in { LEFT - out, last + out } do
+		floor(Vector3.new(2, 120, STREET - END + 200), CFrame.new(x, 40, (STREET + END) / 2 + 100))
+	end
+	for _, z in { STREET + 180, END + 2 } do
+		floor(Vector3.new(wide, 120, 2), CFrame.new(middle, 40, z))
+	end
+	part("Pavement", Vector3.new(last - LEFT + out * 2, 1, 40), CFrame.new(middle, -0.42, STREET + 24), rgb(214, 206, 196), Enum.Material.Pavement)
+	for x = LEFT - out + 6, last + out - 6, 12 do
 		prop(Vector3.new(6, 0.06, 1.2), CFrame.new(x, 0.1, STREET + 24), rgb(255, 196, 50))
-	end
-	local random = Random.new(5)
-	for x = LEFT, last, 24 do
-		local kind = if (x - LEFT) / 24 % 3 == 0 then "lamp" elseif (x - LEFT) / 24 % 3 == 1 then "tree" else "bush"
-		BUILD[kind](CFrame.new(x, 0, STREET + 52 + random:NextNumber(0, 6)), random)
 	end
 	local pads = {}
 	for index = 1, Config.LANES do
@@ -415,7 +207,8 @@ end
 -- A lane nobody has yet.
 function World.vacant(base: CFrame, parent: Folder)
 	local built = begin(base, parent)
-	part("Ground", Vector3.new(RIGHT - LEFT, 6, STREET - END), CFrame.new((LEFT + RIGHT) / 2, -3.2, (STREET + END) / 2), rgb(116, 196, 92), Enum.Material.Grass)
+	-- Seen through each player's own land, like the ground round the street.
+	part("Floor", Vector3.new(RIGHT - LEFT, 6, STREET - END), CFrame.new((LEFT + RIGHT) / 2, -3.2, (STREET + END) / 2), rgb(116, 196, 92)).Transparency = 1
 	sign("FREE LANE", "Invite a friend!", rgb(132, 136, 152))
 	built.Parent = parent
 end
@@ -543,7 +336,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 		local z = if side == 1 then -60 else -44 -- clear of the depot and the showroom
 		while z > far do
 			local kind = theme.props[random:NextInteger(1, #theme.props)]
-			local back = (SETBACK[kind] or 8) + random:NextNumber(0, 14)
+			local back = (Props.setback[kind] or 8) + random:NextNumber(0, 14)
 			local x = side * (width / 2 + back)
 			local clear = z < -80 or back < 60 -- keep the giants off the next lane's depot
 			for _, pit in pits do
@@ -551,9 +344,29 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			end
 			if clear then
 				-- Buildings face the road.
-				BUILD[kind](CFrame.new(x, 0, z) * CFrame.Angles(0, side * math.pi / 2, 0), random)
+				Props.build[kind](CFrame.new(x, 0, z) * CFrame.Angles(0, side * math.pi / 2, 0), random)
 			end
-			z -= if (SETBACK[kind] or 0) > 20 then 34 else random:NextNumber(12, 22)
+			z -= if (Props.setback[kind] or 0) > 20 then 34 else random:NextNumber(12, 22)
+		end
+	end
+
+	-- A wall of rocks down both sides, so a lane that looks nothing like its
+	-- neighbour still ends somewhere.
+	local divider = theme.divider
+	if divider then
+		for _, x in { LEFT + 3, RIGHT - 3 } do
+			local z = near - 6
+			while z > far do
+				local long = random:NextNumber(12, 22)
+				local open = true
+				for _, pit in pits do
+					open = open and not (z - long < pit.from + 2 and z > pit.to - 2)
+				end
+				if open then
+					divider(CFrame.new(x, 0, z - long / 2), long, random)
+				end
+				z -= long * 0.92
+			end
 		end
 	end
 

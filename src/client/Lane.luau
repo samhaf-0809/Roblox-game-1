@@ -1,15 +1,12 @@
 --!strict
 -- Which lane the screen is about: a friend's while you're over there helping,
 -- otherwise your own. The server keeps each lane's state in its attributes.
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local Config = require(Shared:WaitForChild("Config"))
-local Levels = require(Shared:WaitForChild("Levels"))
-local Themes = require(Shared:WaitForChild("Themes"))
 
 local Lane = {}
 Lane.moved = nil :: ((helping: string?) -> ())? -- told whose lane you've walked into, or nil for your own
@@ -70,55 +67,27 @@ local function focus(): Instance?
 	return mine()
 end
 
--- Each player sees the sky of the level in front of them.
-local function sky()
-	local level = Levels.list[Lane.get("Level") or 1]
-	local theme = Themes[level.theme]
-	Lighting.ClockTime = theme.time
-	Lighting.Brightness = 2.4
-	Lighting.Ambient = theme.ambient
-	Lighting.OutdoorAmbient = theme.ambient
-	Lighting.EnvironmentDiffuseScale = 0.5
-	Lighting.EnvironmentSpecularScale = 0.4
-	Lighting.GlobalShadows = true
-	local function effect(class: string): any
-		local old = Lighting:FindFirstChildOfClass(class)
-		if old then
-			return old
-		end
-		local new = Instance.new(class :: any)
-		new.Parent = Lighting
-		return new
-	end
-	local air = effect("Atmosphere")
-	air.Density, air.Color, air.Decay, air.Haze, air.Glare, air.Offset = theme.density, theme.haze, theme.haze, 1.4, 0.2, 0.1
-	local bloom = effect("BloomEffect")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 24, 1.6
-	local grade = effect("ColorCorrectionEffect")
-	grade.Saturation, grade.Contrast = 0.16, 0.06
-	effect("SunRaysEffect").Intensity = 0.06
+-- The middle of the road of the lane on screen.
+function Lane.middle(): number
+	local index = if current then table.find(folders, current) else nil
+	return ((index or 1) - 1) * Config.LANE_SPACING
 end
 
 function Lane.start()
 	local holder = workspace:WaitForChild("Lanes")
 	for index = 1, Config.LANES do
 		folders[index] = holder:WaitForChild(`Lane{index}`)
-		folders[index].AttributeChanged:Connect(function(name)
+		folders[index].AttributeChanged:Connect(function()
 			if folders[index] == current then
 				changed:Fire()
-				if name == "Level" then
-					sky()
-				end
 			end
 		end)
 	end
-	sky()
 	task.spawn(function()
 		while true do
 			local now = focus()
 			if now ~= current then
 				current = now
-				sky()
 				changed:Fire()
 				if Lane.moved then
 					Lane.moved(if now and not Lane.isMine() then Lane.get("OwnerName") else nil)

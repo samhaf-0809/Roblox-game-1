@@ -22,6 +22,7 @@ export type Vehicle = {
 	acceleration: number,
 	soft: number, -- how much the springs give; more is a calmer ride
 	walls: number,
+	rise: number?, -- how much of each "high walls" upgrade fits; all of it unless given
 	stretch: number, -- how much each "longer bed" upgrade adds, compared to the van
 	wheel: number, -- radius
 	drop: number?, -- how much lower the wheels sit, for a floor above them
@@ -62,9 +63,9 @@ Vehicles.list = {
 		axles = { { front = 4.6, x = 4.8, steers = true }, { back = 9.25, x = 4.8 }, { back = 4.45, x = 4.8 } }, seat = Vector3.new(-2.2, 0.9, 10.5), items = 14,
 	},
 	{
-		id = "raft", name = "Log Raft", icon = "🪵", blurb = "It floats. Mostly.", price = 0, water = true, color = rgb(196, 132, 76),
-		width = 9, length = 18, bedFrom = 5.4, topSpeed = 38, acceleration = 11, soft = 1, walls = 1.4, stretch = 0.8, wheel = 2.2,
-		axles = { { front = 3, steers = true }, { back = 3 } }, seat = Vector3.new(0, 1.1, 3.4), items = 5,
+		id = "raft", name = "Log Raft", icon = "🪵", blurb = "Tiny. Big upgrades barely fit.", price = 0, water = true, color = rgb(196, 132, 76),
+		width = 7.6, length = 14, bedFrom = 5, topSpeed = 38, acceleration = 11, soft = 1, walls = 1.1, rise = 0.3, stretch = 0.25, wheel = 2.2,
+		axles = { { front = 2.4, steers = true }, { back = 2.4 } }, seat = Vector3.new(0, 1.1, 3), items = 4,
 	},
 	{
 		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 240000, water = true, color = rgb(255, 60, 110),
@@ -109,7 +110,7 @@ function Vehicles.stats(vehicle: Vehicle, levels: Upgrades.Levels): Stats
 		acceleration = vehicle.acceleration * now.acceleration / base.acceleration,
 		springSag = now.springSag * vehicle.soft,
 		springDamping = now.springDamping,
-		wallHeight = vehicle.walls + now.wallHeight - base.wallHeight,
+		wallHeight = vehicle.walls + (now.wallHeight - base.wallHeight) * (vehicle.rise or 1),
 		bedExtra = now.bedExtra * vehicle.stretch,
 	}
 end
