@@ -16,8 +16,8 @@ export type Theme = {
 	pit: Color3,
 	pitMaterial: Enum.Material,
 	sea: Color3?, -- water lies over everything but the depot
-	divider: ((base: CFrame, long: number, random: Random) -> ())?, -- one stretch of the wall between lanes
 	street: { string }?, -- what stands along the street behind the lanes
+	works: boolean?, -- an industrial road, from Works.luau
 	wild: { string }?, -- what stands on lanes nobody has yet
 	look: Look?,
 }
@@ -43,18 +43,8 @@ export type Look = {
 	clouds: { color: Color3, cover: number, density: number }?,
 }
 
-local Props = require(script.Parent:WaitForChild("Props"))
-
 local rgb = Color3.fromRGB
 local Smooth = Enum.Material.SmoothPlastic
-
--- Broken columns of black rock with lava showing between them.
-local function basalt(base: CFrame, long: number, random: Random)
-	local high = random:NextNumber(4, 11)
-	local color = rgb(66, 48, 82):Lerp(rgb(104, 80, 122), random:NextNumber())
-	Props.prop(Vector3.new(random:NextNumber(4, 6), high, long * 0.86), base * CFrame.new(0, high / 2 - 0.6, 0) * CFrame.Angles(0, random:NextNumber(-0.09, 0.09), random:NextNumber(-0.1, 0.1)), color, Enum.Material.Basalt)
-	Props.prop(Vector3.new(3, 1.2, long), base * CFrame.new(0, 0.2, 0), rgb(255, 104, 24), Enum.Material.Neon)
-end
 
 return {
 	suburb = {
@@ -78,14 +68,14 @@ return {
 		time = 17.3, ambient = rgb(184, 140, 120), haze = rgb(255, 196, 140), density = 0.34, pit = rgb(120, 60, 40), pitMaterial = Enum.Material.Rock,
 	},
 	lava = {
-		ground = rgb(122, 98, 136), groundMaterial = Enum.Material.Basalt, road = rgb(150, 140, 176), roadMaterial = Enum.Material.DiamondPlate,
-		edge = rgb(255, 120, 40), hazard = rgb(190, 90, 255), props = { "shard", "shard", "shard", "pool", "vent", "crystal", "tank" },
-		time = 17.1, ambient = rgb(206, 150, 184), haze = rgb(214, 66, 32), density = 0.27, pit = rgb(255, 96, 20), pitMaterial = Enum.Material.Neon,
-		divider = basalt, street = { "lamp", "shard", "crystal", "shard" }, wild = { "shard", "shard", "shard", "pool", "vent" },
+		works = true, ground = rgb(66, 60, 62), groundMaterial = Enum.Material.Basalt, road = rgb(58, 56, 60), roadMaterial = Enum.Material.Asphalt,
+		edge = rgb(134, 128, 122), hazard = rgb(72, 70, 74), props = {},
+		time = 16.9, ambient = rgb(104, 88, 90), haze = rgb(176, 92, 60), density = 0.3, pit = rgb(255, 112, 36), pitMaterial = Enum.Material.CrackedLava,
+		street = { "lamp" },
 		look = {
-			brightness = 4, latitude = -50, exposure = -0.25, diffuse = 0.6, outdoor = rgb(160, 104, 146), decay = rgb(58, 18, 70), hazy = 2.5, glare = 0,
-			offset = 0.35, clearFor = 260, bloom = 0.5, rays = 0.22, saturation = 0.18, contrast = 0.14, tint = rgb(255, 228, 214), stars = 4000, sun = 16,
-			clouds = { color = rgb(82, 40, 74), cover = 0.6, density = 0.5 },
+			brightness = 3.4, latitude = -50, exposure = 0.25, diffuse = 1, outdoor = rgb(176, 148, 142), decay = rgb(70, 48, 50), hazy = 2.3, glare = 0.1,
+			offset = 0.35, clearFor = 260, bloom = 0.4, rays = 0.2, saturation = 0, contrast = 0.12, tint = rgb(255, 240, 228), stars = 4000, sun = 16,
+			clouds = { color = rgb(84, 68, 66), cover = 0.6, density = 0.5 },
 		},
 	},
 	harbour = {

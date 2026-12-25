@@ -12,7 +12,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local Props = require(Shared:WaitForChild("Props"))
 local Themes = require(Shared:WaitForChild("Themes"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
-local Scenes = require(script.Parent:WaitForChild("Scenes"))
+local Land = require(script.Parent:WaitForChild("Land"))
 
 local Backdrop = {}
 
@@ -21,7 +21,7 @@ local LEFT, RIGHT = Config.LANE_LEFT, Config.LANE_LEFT + Config.LANES * Config.L
 local FAR = 700 -- how much land there is past the hills' feet
 
 local land: Folder? = nil
-local plots: { { ground: BasePart, props: Folder } } = {} -- the land of each lane, seen while it is free
+local plots: { { ground: BasePart } } = {} -- the land of each lane, seen while it is free
 local embers: Part? = nil
 local shownTheme, shownMiddle = "", 0
 local change = 0
@@ -78,11 +78,10 @@ local function showPlots()
 		local lane = workspace.Lanes:FindFirstChild(`Lane{index}`)
 		local free = not (lane and lane:GetAttribute("Owner"))
 		plot.ground.Transparency = if free then 0 else 1
-		plot.props.Parent = if free then land else nil
 	end
 end
 
-local function build(theme: Themes.Theme, name: string, middle: number)
+local function build(theme: Themes.Theme, name: string)
 	if land then
 		land:Destroy()
 	end
@@ -101,33 +100,24 @@ local function build(theme: Themes.Theme, name: string, middle: number)
 		end
 		return made
 	end
+	if Land.has(name) then
+		-- Real terrain instead, which takes a moment longer.
+		folder.Parent = workspace
+		return
+	end
 	ground(LEFT - FAR, RIGHT + FAR, STREET + FAR, STREET)
 	ground(LEFT - FAR, LEFT, STREET, END)
 	ground(RIGHT, RIGHT + FAR, STREET, END)
 	ground(LEFT - FAR, RIGHT + FAR, END, END - FAR)
-	for _, plot in plots do
-		plot.props:Destroy() -- a taken lane's are not in the folder
-	end
 	table.clear(plots)
 	local random = Random.new(5)
 	for index = 1, Config.LANES do
 		local x = LEFT + (index - 1) * Config.LANE_SPACING
-		plots[index] = { ground = ground(x, x + Config.LANE_SPACING, STREET, END), props = Instance.new("Folder") }
-		if theme.wild then
-			Props.into(CFrame.identity, plots[index].props)
-			for z = -20, END + 40, -75 do
-				local kind = theme.wild[random:NextInteger(1, #theme.wild)]
-				Props.build[kind](CFrame.new(x + random:NextNumber(25, Config.LANE_SPACING - 25), 0, z - random:NextNumber(0, 40)), random)
-			end
-			Props.into(CFrame.identity, folder)
-		end
+		plots[index] = { ground = ground(x, x + Config.LANE_SPACING, STREET, END) }
 	end
 	local row = theme.street or { "lamp", "tree", "bush" }
 	for index = 0, (RIGHT - LEFT) // 24 do
 		Props.build[row[index % #row + 1]](CFrame.new(LEFT + index * 24, 0, STREET + 52 + random:NextNumber(0, 6)), random)
-	end
-	if Scenes[name] then
-		Scenes[name](middle)
 	end
 	for _, piece in folder:GetDescendants() do
 		if piece:IsA("BasePart") then
@@ -170,15 +160,26 @@ local function drift(on: boolean)
 	embers = box
 end
 
+-- Brings the terrain in line with what every lane has on it.
+local function sculpt()
+	local levels = {}
+	for index = 1, Config.LANES do
+		local lane = workspace.Lanes:FindFirstChild(`Lane{index}`)
+		levels[index] = if lane and lane:GetAttribute("Owner") then lane:GetAttribute("Level") or 0 else 0
+	end
+	task.spawn(Land.show, shownTheme, levels, shownMiddle)
+end
+
 local function refresh()
 	local level = Levels.list[Lane.get("Level") or 1]
 	local name, middle = level.theme, Lane.middle()
-	-- Only a level with its own scenery cares which road it is seen from.
-	if name == shownTheme and (middle == shownMiddle or not Scenes[name]) then
+	shownMiddle = middle
+	if name == shownTheme then
+		sculpt()
 		return
 	end
 	local first = shownTheme == ""
-	shownTheme, shownMiddle = name, middle
+	shownTheme = name
 	change += 1
 	local mine = change
 	local theme = Themes[name]
@@ -192,7 +193,8 @@ local function refresh()
 		if change ~= mine then
 			return
 		end
-		build(theme, name, middle)
+		build(theme, name)
+		sculpt()
 		light(theme)
 		drift(name == "lava")
 		local wanted = air(theme)
@@ -209,7 +211,11 @@ end
 function Backdrop.start()
 	Lane.changed:Connect(refresh)
 	for _, lane in workspace:WaitForChild("Lanes"):GetChildren() do
-		lane:GetAttributeChangedSignal("Owner"):Connect(showPlots)
+		lane:GetAttributeChangedSignal("Owner"):Connect(function()
+			showPlots()
+			sculpt()
+		end)
+		lane:GetAttributeChangedSignal("Level"):Connect(sculpt)
 	end
 	RunService.RenderStepped:Connect(function()
 		if embers then
