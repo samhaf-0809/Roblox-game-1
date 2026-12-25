@@ -112,7 +112,7 @@ Shapes.lava = {
 			-- keep to a narrow gap and would lie across the road.
 			height = -8 + (height + 8) * smooth((off - 23) / 15)
 			if off < 25 and z > finish then
-				height = -8 -- under the road
+				height = -36 -- under the road, out of the way of its reflections
 			elseif flat < 0.1 and off > 34 and wall > 24 and math.abs(noise(x / 60, z / 60, 12)) < 0.06 then
 				height, material = math.min(height, 0.6), Lava
 			end

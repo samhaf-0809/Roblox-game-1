@@ -9,102 +9,57 @@ local Props = require(Shared:WaitForChild("Props"))
 
 local Works = {}
 
-local part, prop, post, wedge = Props.part, Props.prop, Props.post, Props.wedge
+local part, prop, post, wedge, put = Props.part, Props.prop, Props.post, Props.wedge, Props.put
 local rgb = Color3.fromRGB
-local Asphalt, Concrete, Metal, Rust, Plate = Enum.Material.Asphalt, Enum.Material.Concrete, Enum.Material.Metal, Enum.Material.CorrodedMetal, Enum.Material.DiamondPlate
+local Concrete, Metal, Rust = Enum.Material.Concrete, Enum.Material.Metal, Enum.Material.CorrodedMetal
 local Cylinder = Enum.PartType.Cylinder
 
 local HALF = Config.ROAD_WIDTH / 2
-local TAR, PAINT, YELLOW = rgb(58, 56, 60), rgb(186, 182, 174), rgb(206, 152, 44)
+local YELLOW = rgb(206, 152, 44)
+local STONE = Color3.new(2.4, 2.3, 2.3) -- lifts the dark rock models out of the gloom
 local LAVA_LIGHT = rgb(255, 106, 34)
 local CEMENT, STEEL, DARK, RUST = rgb(134, 128, 122), rgb(96, 98, 104), rgb(42, 42, 46), rgb(122, 78, 56)
 
-local function alongZ(diameter: number, long: number, x: number, y: number, z: number, color: Color3, material: Enum.Material): Part
-	return prop(Vector3.new(long, diameter, diameter), CFrame.new(x, y, z) * CFrame.Angles(0, math.pi / 2, 0), color, material, Cylinder)
+-- Lays a model end to end from one place to another, stretched a little to fit.
+local function run(from: number, to: number, step: number, place: (z: number, stretch: Vector3) -> ())
+	local count = math.max(1, math.round((from - to) / step))
+	local long = (from - to) / count
+	for i = 1, count do
+		place(from - (i - 0.5) * long, Vector3.new(1, 1, long / step))
+	end
 end
 
--- A beam between two points.
-local function beam(from: Vector3, to: Vector3, thick: number, color: Color3, material: Enum.Material): Part
-	return prop(Vector3.new(thick, thick, (to - from).Magnitude), CFrame.lookAt((from + to) / 2, to), color, material)
-end
-
--- Paint, patches and cracks on one unbroken length of road.
+-- Asphalt with puddles you can see into: Reflect.luau puts what they mirror below.
 function Works.surface(from: number, to: number, random: Random)
-	local long, middle = from - to, (from + to) / 2
-	for _, x in { 1.9 - HALF, HALF - 1.9 } do
-		prop(Vector3.new(0.45, 0.04, long), CFrame.new(x, 0.01, middle), PAINT, Concrete).Transparency = 0.25
-	end
-	-- Darker where the wheels go.
-	for _, x in { -11.5, -5.5, 5.5, 11.5 } do
-		prop(Vector3.new(2.4, 0.03, long), CFrame.new(x, 0.002, middle), rgb(36, 35, 38), Asphalt).Transparency = 0.45
-	end
-	local z = from - random:NextNumber(8, 30)
-	while z > to + 14 do
-		local x = random:NextNumber(-14, 14)
-		if random:NextNumber() < 0.55 then
-			local size = Vector3.new(random:NextNumber(5, 11), 0.03, random:NextNumber(6, 14))
-			prop(size, CFrame.new(x, 0.012, z), rgb(44, 43, 47), Asphalt)
-			for _, side in { -1, 1 } do
-				prop(Vector3.new(0.22, 0.035, size.Z), CFrame.new(x + side * size.X / 2, 0.014, z), rgb(24, 24, 27), Asphalt)
-			end
-		else
-			-- A crack with heat showing through.
-			local at, turn = Vector3.new(x, 0.02, z + 6), random:NextNumber(-0.5, 0.5)
-			for i = 1, random:NextInteger(3, 5) do
-				local step = random:NextNumber(2, 4)
-				local nextAt = at + Vector3.new(math.sin(turn) * step, 0, -math.cos(turn) * step)
-				local crack = prop(Vector3.new(0.5 - i * 0.05, 0.04, step + 0.2), CFrame.lookAt((at + nextAt) / 2, nextAt), rgb(28, 24, 25), Asphalt)
-				crack.CastShadow = false
-				prop(Vector3.new(0.14, 0.05, step), crack.CFrame, rgb(226, 84, 26), Enum.Material.Neon)
-				at, turn = nextAt, turn + random:NextNumber(-0.9, 0.9)
-			end
-		end
-		z -= random:NextNumber(26, 54)
-	end
+	run(from, to, 40, function(z, stretch)
+		put(if random:NextNumber() < 0.5 then "roadA" else "roadB", CFrame.new(0, 0.015, z) * CFrame.Angles(0, if random:NextNumber() < 0.5 then math.pi else 0, 0), stretch)
+	end)
 end
 
 -- Concrete barriers down both sides, dressing the kerbs.
 function Works.barrier(from: number, to: number)
-	local long, middle = from - to, (from + to) / 2
 	for _, side in { -1, 1 } do
-		local x = side * HALF
-		prop(Vector3.new(2.6, 0.9, long), CFrame.new(x, 0.35, middle), CEMENT, Concrete)
-		prop(Vector3.new(0.9, 1.3, long), CFrame.new(x, 2.6, middle), CEMENT, Concrete)
-		for z = from - 7, to + 4, -14 do
-			prop(Vector3.new(1.7, 3.1, 0.18), CFrame.new(x, 1.7, z), rgb(60, 57, 55), Concrete)
-			prop(Vector3.new(0.12, 0.4, 0.7), CFrame.new(x - side * 0.52, 2.7, z - 5), rgb(255, 140, 50), Enum.Material.Neon)
-		end
-		-- Striped ends, where a bridge or the start leaves a gap.
-		for _, z in { from - 1.4, to + 1.4 } do
-			for i = 0, 2 do
-				prop(Vector3.new(1.62, 3.05, 0.95), CFrame.new(x, 1.68, z + (i - 1) * 0.95), if i % 2 == 0 then YELLOW else DARK, Concrete)
-			end
-		end
+		run(from, to, 14, function(z, stretch)
+			put("barrier", CFrame.new(side * HALF, 0, z), stretch)
+			prop(Vector3.new(0.12, 0.3, 0.5), CFrame.new(side * (HALF - 0.66), 2.9, z - 2), rgb(255, 140, 50), Enum.Material.Neon)
+		end)
 	end
 end
 
 function Works.bridge(from: number, to: number, width: number)
-	local long, middle = from - to, (from + to) / 2
+	local long = from - to
 	for z = from - 5, to + 2, -10 do
 		prop(Vector3.new(width, 0.05, 0.35), CFrame.new(0, 0.015, z), DARK, Metal)
-		prop(Vector3.new(width + 3, 1.2, 0.9), CFrame.new(0, -1.7, z), RUST, Rust)
-	end
-	for _, x in { -width / 2 + 0.9, 0, width / 2 - 0.9 } do
-		prop(Vector3.new(0.9, 2.4, long), CFrame.new(x, -2.2, middle), RUST, Rust)
+		prop(Vector3.new(width - 1, 1.2, 0.9), CFrame.new(0, -1.7, z), RUST, Rust)
 	end
 	for _, side in { -1, 1 } do
-		-- A lip in worn yellow, too low to save anybody.
-		prop(Vector3.new(0.5, 0.06, long), CFrame.new(side * (width / 2 - 0.35), 0.02, middle), YELLOW, Metal)
-		alongZ(0.6, long, side * (width / 2 + 1.1), -1, middle, STEEL, Metal)
+		run(from, to, 10, function(z, stretch)
+			put("girder", CFrame.new(side * (width / 2 + 0.1), 0, z), stretch)
+		end)
 	end
-	-- Legs down into the lava, braced crosswise.
-	for i = 1, math.max(1, long // 34) do
-		local z = from - long * i / (long // 34 + 1)
-		for _, x in { -width / 2 + 1, width / 2 - 1 } do
-			prop(Vector3.new(1.6, 25, 1.6), CFrame.new(x, -15, z), RUST, Rust)
-		end
-		beam(Vector3.new(-width / 2 + 1, -4, z), Vector3.new(width / 2 - 1, -20, z), 0.8, RUST, Rust)
-		beam(Vector3.new(width / 2 - 1, -4, z), Vector3.new(-width / 2 + 1, -20, z), 0.8, RUST, Rust)
+	local legs = math.max(1, long // 34)
+	for i = 1, legs do
+		put("pier", CFrame.new(0, 0, from - long * i / (legs + 1)), Vector3.new(width / 20, 1, 1))
 	end
 end
 
@@ -147,36 +102,16 @@ function Works.ramp(z: number, height: number, width: number)
 	end
 end
 
-local function truss(x: number, z: number, high: number)
-	for _, a in { -1, 1 } do
-		for _, b in { -1, 1 } do
-			prop(Vector3.new(0.45, high, 0.45), CFrame.new(x + a, high / 2, z + b), STEEL, Metal)
-		end
-	end
-	for y = 1.6, high - 2, 3.2 do
-		for _, b in { -1, 1 } do
-			beam(Vector3.new(x - 1, y, z + b), Vector3.new(x + 1, y + 3, z + b), 0.25, STEEL, Metal)
-		end
-	end
-	part("Post", Vector3.new(4, 2, 4), CFrame.new(x, 0.8, z), CEMENT, Concrete)
-end
-
 -- A steel gantry. Returns the board for World to write on.
 function Works.gantry(z: number, color: Color3): BasePart
 	local half = HALF + 3.6
+	put("gantry", CFrame.new(0, 0, z))
 	for _, x in { -half, half } do
-		truss(x, z, 21)
+		part("Post", Vector3.new(3.6, 21, 3.6), CFrame.new(x, 10.5, z), STEEL).Transparency = 1
 	end
-	for _, y in { 14, 20.4 } do
-		for _, b in { -1, 1 } do
-			prop(Vector3.new(half * 2 + 2, 0.45, 0.45), CFrame.new(0, y, z + b), STEEL, Metal)
-		end
-	end
-	prop(Vector3.new(half * 2 - 3, 6.8, 0.5), CFrame.new(0, 17.2, z + 1.2), DARK, Concrete)
-	local board = part("Board", Vector3.new(half * 2 - 4, 5.8, 0.3), CFrame.new(0, 17.2, z + 1.5), color:Lerp(DARK, 0.45), Metal)
-	for x = -half + 6, half - 6, 9.5 do
-		prop(Vector3.new(1.6, 0.5, 0.9), CFrame.new(x, 21.6, z + 3.2) * CFrame.Angles(0.7, 0, 0), rgb(255, 226, 180), Enum.Material.Neon)
-		beam(Vector3.new(x, 20.5, z + 1), Vector3.new(x, 21.8, z + 3), 0.2, STEEL, Metal)
+	local board = part("Board", Vector3.new(half * 2 - 4, 5.8, 0.3), CFrame.new(0, 17.3, z + 1.5), color:Lerp(DARK, 0.45), Metal)
+	for _, x in { -15, -5, 5, 15 } do
+		prop(Vector3.new(1.4, 0.08, 0.6), CFrame.new(x, 21.66, z + 3.35) * CFrame.Angles(-0.6, 0, 0), rgb(255, 226, 180), Enum.Material.Neon)
 	end
 	local light = Instance.new("SurfaceLight")
 	light.Face, light.Color, light.Range, light.Brightness, light.Shadows = Enum.NormalId.Back, rgb(255, 214, 160), 22, 1.2, false
@@ -187,92 +122,47 @@ end
 -- A road lamp leaning over the kerb.
 local function lamp(side: number, z: number)
 	local x = side * (HALF + 3)
-	post(1.8, 1, CFrame.new(x, 0, z), 0, CEMENT, Concrete)
-	post(0.6, 17, CFrame.new(x, 0, z), 0.6, STEEL, Metal)
-	beam(Vector3.new(x, 17.4, z), Vector3.new(x - side * 6, 18.6, z), 0.45, STEEL, Metal)
-	local head = prop(Vector3.new(3, 0.5, 1.2), CFrame.new(x - side * 6.6, 18.5, z), DARK, Metal)
-	prop(Vector3.new(2.4, 0.1, 0.9), CFrame.new(x - side * 6.6, 18.22, z), rgb(255, 210, 150), Enum.Material.Neon)
+	put("lamppost", CFrame.new(x, 0, z) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0))
+	local head = prop(Vector3.new(2.4, 0.1, 0.9), CFrame.new(x - side * 6.7, 18.56, z), rgb(255, 210, 150), Enum.Material.Neon)
 	local light = Instance.new("SpotLight")
 	light.Face, light.Angle, light.Range, light.Brightness, light.Shadows = Enum.NormalId.Bottom, 118, 38, 3, false
 	light.Color = rgb(255, 186, 120)
 	light.Parent = head
 end
 
--- Two pipes beside the road, over the pits and all.
-local function pipeline(from: number, to: number)
-	for z = from, to + 1, -120 do
-		local long = math.min(120, z - to)
-		alongZ(2.6, long, HALF + 13, 4.6, z - long / 2, rgb(116, 104, 96), Rust)
-		alongZ(1.3, long, HALF + 15.6, 4, z - long / 2, rgb(150, 120, 60), Metal)
-		alongZ(3.2, 0.7, HALF + 13, 4.6, z - long / 2, STEEL, Metal)
-	end
-end
-
 local KINDS: { (x: number, z: number, side: number, random: Random) -> () } = {
-	-- Basalt columns, the way they really crack.
 	function(x, z, _, random)
-		for i = 1, 11 do
-			local angle, out = i * 2.4, math.sqrt(i) * 1.75
-			local high = random:NextNumber(3, 6) + math.max(0, 9 - out * 1.7)
-			local shade = random:NextNumber(0, 0.35)
-			prop(Vector3.new(high, 3.1, 3.1), CFrame.new(x + math.cos(angle) * out, high / 2 - 1, z + math.sin(angle) * out) * CFrame.Angles(0, angle, math.pi / 2 + random:NextNumber(-0.05, 0.05)), rgb(58, 53, 55):Lerp(rgb(112, 100, 96), shade), Enum.Material.Basalt, Cylinder)
-		end
+		put("basalt", CFrame.new(x, 0, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), Vector3.one * random:NextNumber(0.8, 1.15), STONE)
 	end,
-	-- A storage tank with a ladder.
-	function(x, z, side, random)
-		local at = CFrame.new(x + side * 5, 0, z)
-		local high = random:NextNumber(13, 18)
-		post(13, 1, at, -0.2, CEMENT, Concrete)
-		post(11.4, high, at, 0.6, rgb(134, 128, 120), Rust)
-		for y = 3, high, 4.4 do
-			post(11.7, 0.35, at, y, STEEL, Metal)
-		end
-		post(9, 0.9, at, high + 0.6, rgb(104, 100, 98), Metal)
-		for _, b in { -0.8, 0.8 } do
-			prop(Vector3.new(0.2, high + 2, 0.2), at * CFrame.new(-side * 6.1, high / 2 + 1, b), DARK, Metal)
-		end
-		for y = 1.5, high, 1.6 do
-			prop(Vector3.new(0.15, 0.15, 1.6), at * CFrame.new(-side * 6.1, y, 0), DARK, Metal)
-		end
+	function(x, z, side)
+		put("tank", CFrame.new(x + side * 6, -0.3, z) * CFrame.Angles(0, if side == 1 then 0 else math.pi, 0))
 	end,
 	-- Containers, one on another.
 	function(x, z, side, random)
-		local colors = { rgb(120, 60, 46), rgb(62, 82, 96), rgb(128, 104, 58) }
+		local tints = { rgb(255, 255, 255), rgb(150, 215, 255), rgb(225, 255, 170) }
 		for level = 0, random:NextInteger(0, 1) do
-			local at = CFrame.new(x + side * 3, 3.9 + level * 7.4, z + level) * CFrame.Angles(0, random:NextNumber(-0.12, 0.12), 0)
-			local color = colors[random:NextInteger(1, 3)]
-			prop(Vector3.new(7, 7.2, 17), at, color, Rust)
-			for rib = -7.6, 7.6, 1.9 do
-				prop(Vector3.new(7.3, 6.4, 0.5), at * CFrame.new(0, 0, rib), color:Lerp(DARK, 0.18), Rust)
-			end
-			for _, a in { -3.5, 3.5 } do
-				prop(Vector3.new(0.6, 0.6, 17.4), at * CFrame.new(a, 3.5, 0), color:Lerp(DARK, 0.4), Metal)
-			end
+			local turn = random:NextNumber(-0.12, 0.12) + random:NextInteger(0, 1) * math.pi
+			put("container", CFrame.new(x + side * 3, level * 7.4 - 0.2, z + level) * CFrame.Angles(0, turn, 0), nil, tints[random:NextInteger(1, 3)])
 		end
 	end,
 	-- Barrels, some knocked over.
 	function(x, z, _, random)
 		for i = 1, 6 do
-			local at = CFrame.new(x + random:NextNumber(-5, 5), 0, z + random:NextNumber(-5, 5))
-			local color = if i % 3 == 0 then YELLOW else rgb(70, 74, 80)
-			if i > 4 then
-				prop(Vector3.new(4, 2.8, 2.8), at * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, random:NextNumber(0, 6), 0), color, Rust, Cylinder)
-			else
-				post(2.8, 4, at, 0.1, color, Rust)
-				post(2.95, 0.2, at, 1.4, DARK, Metal)
-				post(2.95, 0.2, at, 2.8, DARK, Metal)
-			end
+			local at = CFrame.new(x + random:NextNumber(-5, 5), 0, z + random:NextNumber(-5, 5)) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
+			put("barrel", if i > 4 then at * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.pi / 2) else at, nil, if i % 3 == 0 then rgb(120, 150, 255) else nil)
 		end
+	end,
+	function(x, z, _, random)
+		put("rocks", CFrame.new(x, 0, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), Vector3.one * random:NextNumber(0.9, 1.5), STONE)
+	end,
+	function(x, z, _, random)
+		put(if random:NextNumber() < 0.5 then "rockA" else "rockB", CFrame.new(x, -0.6, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), Vector3.one * random:NextNumber(0.9, 1.6), STONE)
 	end,
 	-- A steaming vent in the rock.
 	function(x, z, _, random)
+		put("ventring", CFrame.new(x, 0, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), nil, STONE)
 		local at = CFrame.new(x, 0, z)
-		for i = 1, 9 do
-			local angle = i * math.pi * 2 / 9
-			local size = random:NextNumber(3, 5)
-			prop(Vector3.new(size, size * 0.8, size * 1.1), at * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.5, 4) * CFrame.Angles(random:NextNumber(-0.5, 0.2), random:NextNumber(0, 3), random:NextNumber(-0.4, 0.4)), rgb(62, 55, 56), Enum.Material.Basalt)
-		end
-		local heart = post(6, 0.6, at, -0.1, LAVA_LIGHT, Enum.Material.CrackedLava)
+		local heart = post(5, 0.6, at, -0.1, LAVA_LIGHT, Enum.Material.CrackedLava)
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Shadows = LAVA_LIGHT, 26, 3, false
 		light.Parent = heart
@@ -290,19 +180,13 @@ local KINDS: { (x: number, z: number, side: number, random: Random) -> () } = {
 }
 
 function Works.roadside(from: number, to: number, clear: (z: number, room: number) -> boolean, random: Random)
-	pipeline(from - 78, to)
+	run(from - 78, to, 30, function(z, stretch)
+		put("pipes", CFrame.new(HALF + 13, 0, z), stretch)
+	end)
 	for index = 0, (from - to) // 80 do
 		local z = from - 24 - index * 80
 		if z > to and clear(z, 6) then
 			lamp(if index % 2 == 0 then -1 else 1, z)
-		end
-	end
-	for z = from - 84, to, -30 do
-		if clear(z, 4) then
-			for _, x in { HALF + 11.6, HALF + 16.8 } do
-				prop(Vector3.new(0.6, 5.6, 0.6), CFrame.new(x, 2.4, z), STEEL, Metal)
-			end
-			prop(Vector3.new(5.8, 0.5, 0.8), CFrame.new(HALF + 14.2, 3.1, z), STEEL, Metal)
 		end
 	end
 	local last = 0
@@ -363,7 +247,5 @@ function Works.depot(house: CFrame, yard: CFrame, wide: number, long: number)
 		end
 	end
 end
-
-Works.colors = { tar = TAR, cement = CEMENT, yellow = YELLOW, steel = STEEL }
 
 return Works

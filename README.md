@@ -48,6 +48,7 @@ Where to change things, all in `src/shared`:
 - `Themes.luau`: the colours and scenery of each kind of level
 - `client/Backdrop.luau` and `client/Land.luau`: the sky, light and far-off land, drawn on each player's own screen
 - `server/Systems/Works.luau`: the industrial road's looks (asphalt, barriers, bridges, lamps), for levels with `works` in Themes
+- `client/Reflect.luau`: what the puddles mirror, an upside-down copy of the road kept under it on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape
 - `Upgrades.luau`: what the garage sells
@@ -63,3 +64,4 @@ normally but forgets everything when you stop.
 The live game's numbers are on the Creator Dashboard under Analytics > Funnels.
 
 `art/vehicles` has the Blender designs the road vehicles are based on.
+`art/lavalab/build.py` makes the Lava Lab models (run in Blender, output in `out`, not kept here). They are uploaded (`ids.json`) and live in the place itself as `ReplicatedStorage.Scenery`, because scripts cannot set their textures.

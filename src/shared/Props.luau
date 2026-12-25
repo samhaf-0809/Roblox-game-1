@@ -4,6 +4,8 @@
 local rgb = Color3.fromRGB
 local Smooth, Wood = Enum.Material.SmoothPlastic, Enum.Material.Wood
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Props = {}
 
 -- Where things being built are measured from, and what they go in.
@@ -37,6 +39,29 @@ function Props.prop(size: Vector3, cframe: CFrame, color: Color3, material: Enum
 	p.CanCollide = false
 	p.CanTouch = false
 	p.CanQuery = false
+	return p
+end
+
+-- A Blender-made model from ReplicatedStorage.Scenery (see art/lavalab). `tint`
+-- multiplies its own colours; `size` stretches it.
+function Props.put(name: string, cframe: CFrame, size: Vector3?, tint: Color3?): BasePart?
+	local models = ReplicatedStorage:FindFirstChild("Scenery")
+	local model = models and models:FindFirstChild(name)
+	if not (model and model:IsA("BasePart")) then
+		return nil
+	end
+	local p = model:Clone()
+	if size then
+		local middle = p.PivotOffset.Position
+		p.Size *= size
+		p.PivotOffset = p.PivotOffset.Rotation + middle * size
+	end
+	local surface = p:FindFirstChildOfClass("SurfaceAppearance")
+	if tint and surface then
+		surface.Color = tint
+	end
+	p:PivotTo(origin * cframe)
+	p.Parent = folder
 	return p
 end
 

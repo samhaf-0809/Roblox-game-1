@@ -67,6 +67,10 @@ local function focus(): Instance?
 	return mine()
 end
 
+function Lane.folder(): Instance?
+	return current
+end
+
 -- The middle of the road of the lane on screen.
 function Lane.middle(): number
 	local index = if current then table.find(folders, current) else nil

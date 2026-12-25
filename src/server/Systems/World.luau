@@ -230,8 +230,20 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 	-- Ground and road are laid in stretches, leaving a pit under each bridge.
 	local function stretch(from: number, to: number)
 		local long, middle = from - to, (from + to) / 2
-		part("Ground", Vector3.new(wide, 6, long), CFrame.new(across, -3.2, middle), theme.ground, theme.groundMaterial)
-		part("Road", Vector3.new(width, 1, long), CFrame.new(0, -0.5, middle), theme.road, theme.roadMaterial)
+		if theme.works then
+			-- Nothing lies under the road, so its puddles have room for reflections.
+			for _, side in { { LEFT, -width / 2 - 1.4 }, { width / 2 + 1.4, RIGHT } } do
+				part("Ground", Vector3.new(side[2] - side[1], 1, long), CFrame.new((side[1] + side[2]) / 2, -0.7, middle), theme.ground, theme.groundMaterial)
+			end
+		else
+			part("Ground", Vector3.new(wide, 6, long), CFrame.new(across, -3.2, middle), theme.ground, theme.groundMaterial)
+		end
+		local road = part("Road", Vector3.new(width, 1, long), CFrame.new(0, -0.5, middle), theme.road, theme.roadMaterial)
+		if theme.works and ReplicatedStorage:FindFirstChild("Scenery") then
+			-- Seen only through the puddles, where nothing better is drawn: water. The grip stays.
+			road.CustomPhysicalProperties = PhysicalProperties.new(theme.roadMaterial)
+			road.Material, road.Color, road.Reflectance = Enum.Material.SmoothPlastic, rgb(30, 26, 32), 0.6
+		end
 	end
 	local cursor = near
 	local pits: { { from: number, to: number } } = {}
@@ -242,7 +254,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			cursor = to
 			table.insert(pits, { from = o.z, to = to })
 			local long, middle, planks = o.z - to, (o.z + to) / 2, o.width or 20
-			part("Road", Vector3.new(planks, 1, long), CFrame.new(0, -0.5, middle), if theme.works then rgb(92, 90, 92) else rgb(170, 118, 74), if theme.works then Enum.Material.DiamondPlate else Wood)
+			part("Road", Vector3.new(planks, 1, long), CFrame.new(0, -0.5, middle), if theme.works then rgb(52, 50, 52) else rgb(170, 118, 74), if theme.works then Enum.Material.DiamondPlate else Wood)
 			if theme.works then
 				Works.bridge(o.z, to, planks)
 				Works.glow(o.z, to, LEFT, RIGHT)
@@ -301,7 +313,8 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 					prop(Vector3.new(3.4, 1.8, 1.8), CFrame.new(x, 0.9, z) * CFrame.Angles(0, math.pi / 2, 0), if (from - z) // 10 % 2 == 0 then theme.edge else Color3.new(1, 1, 1), Smooth, Enum.PartType.Cylinder)
 				end
 			else
-				part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, Enum.Material.Concrete)
+				local kerb = part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, Enum.Material.Concrete)
+				kerb.Transparency = if theme.works and ReplicatedStorage:FindFirstChild("Scenery") then 1 else 0 -- a model stands there
 			end
 			if theme.works and x < 0 then
 				Works.barrier(from, to)
@@ -312,6 +325,9 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			wall.CanQuery = false
 			wall.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 1)
 		end
+	end
+	if theme.works then
+		Works.surface(near, Config.START_Z, Random.new(index))
 	end
 	cursor = Config.START_Z
 	for _, pit in pits do

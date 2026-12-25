@@ -27,6 +27,7 @@ export type Look = {
 	latitude: number?, -- moves the sun round
 	exposure: number?,
 	diffuse: number?,
+	shine: number?, -- how much shiny things mirror the sky
 	outdoor: Color3?,
 	decay: Color3?,
 	hazy: number?,
@@ -73,7 +74,7 @@ return {
 		time = 16.9, ambient = rgb(104, 88, 90), haze = rgb(176, 92, 60), density = 0.3, pit = rgb(255, 112, 36), pitMaterial = Enum.Material.CrackedLava,
 		street = { "lamp" },
 		look = {
-			brightness = 3.4, latitude = -50, exposure = 0.25, diffuse = 1, outdoor = rgb(176, 148, 142), decay = rgb(70, 48, 50), hazy = 2.3, glare = 0.1,
+			brightness = 3.4, latitude = -50, exposure = 0.25, diffuse = 1, shine = 1, outdoor = rgb(176, 148, 142), decay = rgb(70, 48, 50), hazy = 2.3, glare = 0.1,
 			offset = 0.35, clearFor = 260, bloom = 0.4, rays = 0.2, saturation = 0, contrast = 0.12, tint = rgb(255, 240, 228), stars = 4000, sun = 16,
 			clouds = { color = rgb(84, 68, 66), cover = 0.6, density = 0.5 },
 		},

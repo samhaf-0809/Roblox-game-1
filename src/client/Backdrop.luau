@@ -45,7 +45,7 @@ local function light(theme: Themes.Theme)
 	Lighting.Ambient = theme.ambient
 	Lighting.OutdoorAmbient = look.outdoor or theme.ambient
 	Lighting.EnvironmentDiffuseScale = look.diffuse or 0.5
-	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.EnvironmentSpecularScale = look.shine or 0.4
 	Lighting.GlobalShadows = true
 	local bloom = effect("BloomEffect")
 	bloom.Intensity, bloom.Size, bloom.Threshold = look.bloom or 0.5, 24, 1.6

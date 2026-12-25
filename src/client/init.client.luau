@@ -16,6 +16,7 @@ local Hud = require(script:WaitForChild("Hud"))
 local Kit = require(script:WaitForChild("Kit"))
 local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
+local Reflect = require(script:WaitForChild("Reflect"))
 local Results = require(script:WaitForChild("Results"))
 local Showroom = require(script:WaitForChild("Showroom"))
 
@@ -86,6 +87,7 @@ local latest: Menus.Profile? = nil
 
 Lane.start()
 Backdrop.start()
+Reflect.start()
 Hud.start(gui, { rotate = rotate, restart = restart, invite = invite })
 Results.start(gui, {
 	again = restart,
