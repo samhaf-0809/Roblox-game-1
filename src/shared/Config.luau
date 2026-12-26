@@ -7,7 +7,7 @@ local Config = {
 	LANE_LEFT = -75, -- where a lane's land starts, measured from the middle of its road
 	STREET_Z = 26, -- the street along the top of every lane starts here
 	END_Z = -1400, -- and the lanes' land stops here
-	HILLS = 250, -- how far the hills stand from the outside lanes
+	HILLS = 26, -- how far past the outside lanes, and the back of the street, anyone can walk
 	START_Z = -29, -- the road runs from the depot (z = 0) towards negative Z
 	ROAD_WIDTH = 40,
 	FALLEN_Y = -12, -- anything this low has gone over the edge

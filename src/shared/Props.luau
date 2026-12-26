@@ -16,6 +16,14 @@ function Props.into(at: CFrame, parent: Instance)
 	origin, folder = at, parent
 end
 
+-- Small, flat and glowing things cast no shadow: nobody would miss it, and every
+-- shadow is drawn again each frame.
+local function shades(size: Vector3, material: Enum.Material?): boolean
+	return math.max(size.X, size.Y, size.Z) > 2.5 and size.Y > 0.35 and material ~= Enum.Material.Neon
+end
+
+local FLAT = { roadA = true, roadB = true, girder = true }
+
 function Props.part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
 	p.Name = name
@@ -27,6 +35,7 @@ function Props.part(name: string, size: Vector3, cframe: CFrame, color: Color3, 
 	p.CFrame = origin * cframe
 	p.Color = color
 	p.Material = material or Smooth
+	p.CastShadow = shades(size, material)
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = folder
@@ -60,6 +69,7 @@ function Props.put(name: string, cframe: CFrame, size: Vector3?, tint: Color3?):
 	if tint and surface then
 		surface.Color = tint
 	end
+	p.CastShadow = not FLAT[name]
 	p:PivotTo(origin * cframe)
 	p.Parent = folder
 	return p

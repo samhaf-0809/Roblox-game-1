@@ -133,12 +133,12 @@ function World.street(parent: Instance): { SpawnLocation }
 	for _, x in { LEFT - SIDE / 2, last + SIDE / 2 } do
 		floor(Vector3.new(SIDE, 6, STREET - END), CFrame.new(x, -3.2, (STREET + END) / 2))
 	end
-	-- Nobody can wander off into the hills.
+	-- Nobody can wander off: cliffs or a garden wall show where these stand.
 	local out = Config.HILLS
 	for _, x in { LEFT - out, last + out } do
 		floor(Vector3.new(2, 120, STREET - END + 200), CFrame.new(x, 40, (STREET + END) / 2 + 100))
 	end
-	for _, z in { STREET + 180, END + 2 } do
+	for _, z in { STREET + out + 26, END + 2 } do
 		floor(Vector3.new(wide, 120, 2), CFrame.new(middle, 40, z))
 	end
 	part("Pavement", Vector3.new(last - LEFT + out * 2, 1, 40), CFrame.new(middle, -0.42, STREET + 24), rgb(214, 206, 196), Enum.Material.Pavement)
@@ -224,7 +224,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 	local finish = -level.length
 	local built = begin(base, parent)
 	local width = Config.ROAD_WIDTH
-	local near, far = STREET, finish - 130
+	local near, far = if theme.works then STREET + 4 else STREET, finish - 130
 	local wide, across = RIGHT - LEFT, (LEFT + RIGHT) / 2
 
 	-- Ground and road are laid in stretches, leaving a pit under each bridge.
@@ -328,6 +328,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 	end
 	if theme.works then
 		Works.surface(near, Config.START_Z, Random.new(index))
+		Works.edging(near, Config.START_Z)
 	end
 	cursor = Config.START_Z
 	for _, pit in pits do

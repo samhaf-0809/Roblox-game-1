@@ -1,6 +1,9 @@
 --!strict
--- Sculpts real terrain for levels that have it: rock beside every such road, and
--- mountains round the map of the player looking. It is only ever on this screen.
+--!native
+--!optimize 2
+-- Sculpts real terrain for levels that have it: rock between the lanes and in the
+-- pits, and mountains round the map. The floor itself is flat and made of parts.
+-- It is only ever on the screen of the player looking.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -9,11 +12,12 @@ local Levels = require(Shared:WaitForChild("Levels"))
 
 local Land = {}
 
-local CELL, CHUNK = 4, 32 -- studs a cell, cells a chunk
+local CELL, CHUNK = 4, 16 -- studs a cell, cells a chunk
 local STREET, END = Config.STREET_Z, Config.END_Z
 local LEFT, WIDE = Config.LANE_LEFT, Config.LANE_SPACING
 local RIGHT = LEFT + Config.LANES * WIDE
 local BUDGET = 0.006 -- seconds of each frame to spend on it
+local NONE = -12 -- no terrain: the flat floor is ordinary parts, as terrain always bulges
 local HOLE = -31 -- how deep the pits under bridges go
 
 local noise = math.noise
@@ -95,58 +99,42 @@ Shapes.lava = {
 				table.insert(pits, { from = o.z, to = o.z - (o.length or 60) })
 			end
 		end
-		local finish = -Levels.list[level].length - 150
 		return function(x, z)
 			local off = math.abs(x)
 			local wall = math.min(x - LEFT, LEFT + WIDE - x) -- how far to the next lane
-			local rough = ridge(x, z, 46, level)
-			local height = 0.1 + math.abs(noise(x / 13, z / 13, 2)) * 1.1
-			height += smooth((off - 30) / 45) * (1 + rough * 11)
-			height += smooth((22 - wall) / 20) * (5 + rough * 13)
-			-- Level ground for the depot, the showroom and the street.
-			local flat = math.max(if x > 0 and x < 108 then smooth((z + 58) / 22) else 0, if x < 0 then smooth((z + 48) / 22) else 0, smooth((z - 6) / 12))
-			-- The lane's own floor shows there, so the rock stays well under it.
-			height += (-6 - height) * smooth(flat * 2.5)
-			local material = stone(x, z, height)
-			-- Rises gradually, because far-off terrain is drawn too roughly to
-			-- keep to a narrow gap and would lie across the road.
-			height = -8 + (height + 8) * smooth((off - 23) / 15)
-			if off < 25 and z > finish then
-				height = -36 -- under the road, out of the way of its reflections
-			elseif flat < 0.1 and off > 34 and wall > 24 and math.abs(noise(x / 60, z / 60, 12)) < 0.06 then
-				height, material = math.min(height, 0.6), Lava
-			end
 			for _, pit in pits do
-				local deep = math.min(pit.from - z, z - pit.to) + noise(x / 9, z / 9, 6) * 4
-				local inside = (if off < 25 then 1 else smooth((deep + 2) / 5)) * smooth((wall - 4) / 7)
-				if pit.from > z and pit.to < z and inside > 0 then
-					height += (HOLE + (if off < 25 then 0 else rough * 11) - height) * inside
-					material = if material == Lava then Basalt else material
+				if z < pit.from and z > pit.to then
+					-- Broken rock down the sides, and lava along the bottom.
+					local deep = math.min(pit.from - z, z - pit.to, (wall + 2) * 1.5) + noise(x / 9, z / 9, 6) * 5
+					local rough = if off < 25 then 0 else ridge(x, z, 46, level) * 11
+					local height = HOLE + rough + (1 - smooth(deep / 13)) * 24
+					return height, stone(x, z, height)
 				end
 			end
-			return height, material
+			local crest = smooth((16 - wall) / 14) * smooth((-50 - z) / 20)
+			if crest <= 0 then
+				return NONE, Basalt
+			end
+			-- A wall of rock between this lane and the next.
+			local height = NONE + crest * (18 + ridge(x, z, 46, level) * 13)
+			return height, stone(x, z, height)
 		end
 	end,
 	around = function(x, z)
-		local outX = math.max(LEFT - x, x - RIGHT, 0)
-		local out = math.max(outX, END - z, z - (STREET + 90))
-		local rough = ridge(x, z, 210, 1)
-		local height = 0.4 + math.abs(noise(x / 15, z / 15, 2)) * 1.6 + ridge(x, z, 60, 5) * 5 * smooth(out / 40)
-		local free = out <= 0 -- a lane nobody has
-		if free then
-			height += ridge(x, z, 52, 8) ^ 2 * 15 * smooth((STREET - 50 - z) / 40)
-		end
-		height += smooth((out - 40) / 330) * (40 + rough * 190)
-		-- The street runs on into the hills on both sides.
-		local street = 1 - smooth((math.abs(z - (STREET + 24)) - 23) / 16)
-		if outX < Config.HILLS + 12 then
-			height += (-0.4 - height) * street
-			if z > STREET - 2 and z < STREET + 46 then
-				height = -6 -- the pavement shows instead
+		-- Cliffs rise right behind the walls of the map, and mountains behind them.
+		local side = math.max(LEFT - x, x - RIGHT) - Config.HILLS + 6
+		local cliff = math.max(side, z - (STREET + Config.HILLS) - 22)
+		local ahead = END - z
+		local height = NONE
+		if cliff > 0 or ahead > 40 then
+			local rough = ridge(x, z, 210, 1)
+			if cliff > 0 then
+				height += smooth(cliff / 24) * (32 + ridge(x, z, 48, 5) * 16)
+				height += smooth((cliff - 26) / 90) * (16 + rough * 90)
 			end
-		end
-		if z > STREET - 14 and z < STREET + 60 and outX <= 0 then
-			height = math.min(height, -0.3)
+			if ahead > 40 then
+				height += smooth((ahead - 40) / 330) * (52 + rough * 190)
+			end
 		end
 		local cone, molten = volcano(x, z)
 		if cone > math.max(height, 1) then
@@ -154,28 +142,31 @@ Shapes.lava = {
 		else
 			molten = false
 		end
-		local material = if molten then Lava else stone(x, z, height)
-		if not molten and height < 13 and street < 0.05 and (not free or z < STREET - 60) and math.abs(noise(x / 150, z / 150, 21)) < 0.045 then
-			height, material = 0.2, Lava
-		end
+		local material = if molten then Lava elseif height > NONE then stone(x, z, height) else Basalt
 		return height, material
 	end,
 }
 
 local terrain = workspace.Terrain
-local around = "" -- whose mountains are up
-local lanes: { [number]: string } = {} -- what each lane's strip was sculpted as
-local job = 0
+local around = "" -- whose mountains are up, or going up
+local working = false
+local lanes: { [number]: string } = {} -- what each lane's strip is, or will be
+
+-- Only once, as changing a colour makes the engine redraw all the terrain.
+for _, any in Shapes do
+	for material, color in any.colors do
+		terrain:SetMaterialColor(material, color)
+	end
+end
+
+function Land.busy(): boolean
+	return working
+end
 
 function Land.has(theme: string): boolean
 	return Shapes[theme] ~= nil
 end
 
--- The top of the ground, for standing things on it.
-function Land.top(theme: string, x: number, z: number): number
-	local height = Shapes[theme].around(x, z)
-	return height
-end
 
 -- Molten rock running down the volcano. Terrain lava hardly glows, so bright
 -- strips lie along the middle of each flow.
@@ -230,7 +221,11 @@ local function pour(theme: string)
 	smoke:Emit(12)
 end
 
-type Piece = { x: number, z: number, wide: number, long: number, ground: Ground, middle: number }
+type Piece = { lane: number, x: number, z: number, wide: number, long: number, ground: Ground, middle: number }
+
+-- Most rows of cells are all rock or all air, so those are made once and shared.
+local FULL, EMPTY, SKY = table.create(CHUNK, 1), table.create(CHUNK, 0), table.create(CHUNK, Air)
+local SOLID = table.create(CHUNK, Basalt)
 
 local function sculpt(piece: Piece)
 	local wide, long, middle, ground = piece.wide, piece.long, piece.middle, piece.ground
@@ -245,21 +240,34 @@ local function sculpt(piece: Piece)
 		end
 		tops[i], kinds[i] = top, kind
 	end
+	if high <= NONE then
+		return
+	end
 	local bottom = (math.floor(low / CELL) - 2) * CELL
 	local tall = math.ceil((high - bottom) / CELL) + 1
 	local materials, filled = table.create(wide), table.create(wide)
 	for i = 1, wide do
 		local top, kind = tops[i], kinds[i]
 		local layers, amounts = table.create(tall), table.create(tall)
+		local least, most = math.huge, -math.huge
+		for k = 1, long do
+			least, most = math.min(least, top[k]), math.max(most, top[k])
+		end
 		for j = 1, tall do
 			local y = bottom + (j - 1) * CELL
-			local row, amount = table.create(long), table.create(long)
-			for k = 1, long do
-				local full = math.clamp((top[k] - y) / CELL, 0, 1)
-				amount[k] = full
-				row[k] = if full > 0 then kind[k] else Air
+			if long == CHUNK and y >= most then
+				layers[j], amounts[j] = SKY, EMPTY
+			elseif long == CHUNK and y + CELL * 3 <= least then
+				layers[j], amounts[j] = SOLID, FULL -- too deep to be seen
+			else
+				local row, amount = table.create(long), table.create(long)
+				for k = 1, long do
+					local full = math.clamp((top[k] - y) / CELL, 0, 1)
+					amount[k] = full
+					row[k] = if full > 0 then kind[k] else Air
+				end
+				layers[j], amounts[j] = row, amount
 			end
-			layers[j], amounts[j] = row, amount
 		end
 		materials[i], filled[i] = layers, amounts
 	end
@@ -271,11 +279,13 @@ local function wipe(x1: number, x2: number, z1: number, z2: number)
 	terrain:FillBlock(CFrame.new((x1 + x2) / 2, 200, (z1 + z2) / 2), Vector3.new(x2 - x1, 600, z2 - z1), Air)
 end
 
-local function pieces(list: { Piece }, x1: number, x2: number, z1: number, z2: number, ground: Ground, middle: number)
+local queue: { Piece } = {} -- still to be sculpted, nearest last
+
+local function pieces(lane: number, x1: number, x2: number, z1: number, z2: number, ground: Ground, middle: number)
 	local step = CHUNK * CELL
 	for x = x1, x2 - 1, step do
 		for z = z1, z2 - 1, step do
-			table.insert(list, { x = x, z = z, wide = math.ceil((math.min(x + step, x2) - x) / CELL), long = math.ceil((math.min(z + step, z2) - z) / CELL), ground = ground, middle = middle })
+			table.insert(queue, { lane = lane, x = x, z = z, wide = math.ceil((math.min(x + step, x2) - x) / CELL), long = math.ceil((math.min(z + step, z2) - z) / CELL), ground = ground, middle = middle })
 		end
 	end
 end
@@ -285,73 +295,73 @@ local function snap(value: number): number
 	return math.round(value / CELL) * CELL
 end
 
--- `themes` is each lane's level by lane number, or 0 for a free one. Nearest
--- pieces to `middle` come first; it stops early if it is asked for again.
-function Land.show(theme: string, levels: { number }, middle: number)
-	job += 1
-	local mine = job
-	local shape = Shapes[theme]
-	local list: { Piece } = {}
-	local top, bottom = snap(STREET), snap(END)
-	if around ~= theme then
-		terrain:Clear()
-		flows:ClearAllChildren()
-		around = ""
-		table.clear(lanes)
-	end
-	for index, level in levels do
-		local own = Shapes[if level > 0 then Levels.list[level].theme else ""]
-		local wanted = if own then `level {level}` elseif level == 0 and shape then `free {theme}` else "none"
-		if lanes[index] ~= wanted then
-			local road = (index - 1) * WIDE
-			local x1, x2 = snap(road + LEFT), snap(road + LEFT + WIDE)
-			if lanes[index] then
-				wipe(x1, x2, bottom, top)
-			end
-			lanes[index] = "unfinished"
-			if wanted ~= "none" then
-				pieces(list, x1, x2, bottom, top, if own then own.beside(level) else (shape :: Shape).around, if own then road else 0)
-			end
-		end
-	end
-	if shape and around ~= theme then
-		local x1, x2 = snap(LEFT), snap(RIGHT)
-		pieces(list, x1, x2, top, top + 320, shape.around, 0)
-		pieces(list, x1 - 420, x1, bottom, top + 320, shape.around, 0)
-		pieces(list, x2, x2 + 420, bottom, top + 320, shape.around, 0)
-		pieces(list, x1 - 420, x2 + 420, bottom - 800, bottom, shape.around, 0)
-	end
-	for _, any in Shapes do
-		for material, color in any.colors do
-			terrain:SetMaterialColor(material, color)
-		end
-	end
-	local eye = Vector3.new(middle, 0, -100)
-	local function far(piece: Piece): number
-		return (Vector3.new(piece.x + 64, 0, piece.z + 64) - eye).Magnitude
-	end
-	table.sort(list, function(a, b)
-		return far(a) < far(b)
-	end)
+local function work()
+	working = true
 	local started = os.clock()
-	for _, piece in list do
-		sculpt(piece)
+	while #queue > 0 do
+		sculpt(table.remove(queue) :: Piece)
 		if os.clock() - started > BUDGET then
 			task.wait()
-			if job ~= mine then
-				-- Whatever was half done is done again by the newer call.
-				return
-			end
 			started = os.clock()
 		end
 	end
-	if around ~= theme then
-		pour(theme)
-	end
-	around = theme
-	for index, level in levels do
-		local own = Shapes[if level > 0 then Levels.list[level].theme else ""]
-		lanes[index] = if own then `level {level}` elseif level == 0 and shape then `free {theme}` else "none"
+	working = false
+	if #flows:GetChildren() == 0 then
+		pour(around)
 	end
 end
+
+-- `levels` is each lane's level by lane number, or 0 for a free one. Only what has
+-- changed is sculpted, nearest to `middle` first, a little every frame.
+function Land.show(theme: string, levels: { number }, middle: number)
+	local shape = Shapes[theme]
+	local top, bottom = snap(STREET), snap(END)
+	local fresh = around ~= theme
+	if fresh then
+		around = theme
+		table.clear(queue)
+		table.clear(lanes)
+		flows:ClearAllChildren()
+		terrain:Clear()
+	end
+	for index, level in levels do
+		local own = Shapes[if level > 0 then Levels.list[level].theme else ""]
+		local wanted = if own then `level {level}` else "none"
+		if (lanes[index] or "none") ~= wanted then
+			local road = (index - 1) * WIDE
+			local x1, x2 = snap(road + LEFT), snap(road + LEFT + WIDE)
+			for i = #queue, 1, -1 do
+				if queue[i].lane == index then
+					table.remove(queue, i)
+				end
+			end
+			if lanes[index] then
+				wipe(x1, x2, bottom, top)
+			end
+			if own then
+				pieces(index, x1, x2, bottom, top, own.beside(level), road)
+			end
+		end
+		lanes[index] = wanted
+	end
+	if shape and fresh then
+		local x1, x2 = snap(LEFT), snap(RIGHT)
+		pieces(0, x1, x2, top, top + 192, shape.around, 0)
+		pieces(0, x1 - 128, x1, bottom, top + 192, shape.around, 0)
+		pieces(0, x2, x2 + 128, bottom, top + 192, shape.around, 0)
+		-- Only as far as the peaks, since nobody ever sees behind them.
+		pieces(0, x1 - 256, x2 + 256, bottom - 448, bottom, shape.around, 0)
+	end
+	local eye = Vector3.new(middle, 0, -100)
+	local function far(piece: Piece): number
+		return (Vector3.new(piece.x + 32, 0, piece.z + 32) - eye).Magnitude
+	end
+	table.sort(queue, function(a, b)
+		return far(a) > far(b)
+	end)
+	if not working then
+		task.spawn(work)
+	end
+end
+
 return Land

@@ -69,7 +69,7 @@ return {
 		time = 17.3, ambient = rgb(184, 140, 120), haze = rgb(255, 196, 140), density = 0.34, pit = rgb(120, 60, 40), pitMaterial = Enum.Material.Rock,
 	},
 	lava = {
-		works = true, ground = rgb(66, 60, 62), groundMaterial = Enum.Material.Basalt, road = rgb(58, 56, 60), roadMaterial = Enum.Material.Asphalt,
+		works = true, ground = rgb(124, 110, 106), groundMaterial = Enum.Material.Basalt, road = rgb(58, 56, 60), roadMaterial = Enum.Material.Asphalt,
 		edge = rgb(134, 128, 122), hazard = rgb(72, 70, 74), props = {},
 		time = 16.9, ambient = rgb(104, 88, 90), haze = rgb(176, 92, 60), density = 0.3, pit = rgb(255, 112, 36), pitMaterial = Enum.Material.CrackedLava,
 		street = { "lamp" },

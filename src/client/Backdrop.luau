@@ -100,25 +100,34 @@ local function build(theme: Themes.Theme, name: string)
 		end
 		return made
 	end
-	if Land.has(name) then
-		-- Real terrain instead, which takes a moment longer.
-		folder.Parent = workspace
-		return
-	end
-	ground(LEFT - FAR, RIGHT + FAR, STREET + FAR, STREET)
-	ground(LEFT - FAR, LEFT, STREET, END)
-	ground(RIGHT, RIGHT + FAR, STREET, END)
-	ground(LEFT - FAR, RIGHT + FAR, END, END - FAR)
+	-- Where there are mountains (see Land.luau) the floor only has to reach their feet.
+	local peaks = Land.has(name)
+	local far = if peaks then 90 else FAR
+	ground(LEFT - far, RIGHT + far, STREET + (if peaks then 110 else FAR), STREET)
+	ground(LEFT - far, LEFT, STREET, END)
+	ground(RIGHT, RIGHT + far, STREET, END)
+	ground(LEFT - far, RIGHT + far, END, END - (if peaks then 260 else FAR))
 	table.clear(plots)
 	local random = Random.new(5)
 	for index = 1, Config.LANES do
 		local x = LEFT + (index - 1) * Config.LANE_SPACING
 		plots[index] = { ground = ground(x, x + Config.LANE_SPACING, STREET, END) }
 	end
+	if peaks then
+		showPlots()
+		folder.Parent = workspace
+		return
+	end
 	local row = theme.street or { "lamp", "tree", "bush" }
 	for index = 0, (RIGHT - LEFT) // 24 do
-		Props.build[row[index % #row + 1]](CFrame.new(LEFT + index * 24, 0, STREET + 52 + random:NextNumber(0, 6)), random)
+		Props.build[row[index % #row + 1]](CFrame.new(LEFT + index * 24, 0, STREET + 59 + random:NextNumber(0, 6)), random)
 	end
+	-- A garden wall where the map ends.
+	local out, back = Config.HILLS, STREET + Config.HILLS + 26
+	for _, x in { LEFT - out, RIGHT + out } do
+		Props.prop(Vector3.new(2, 7, back - END), CFrame.new(x, 3, (back + END) / 2), theme.edge, Enum.Material.Brick)
+	end
+	Props.prop(Vector3.new(RIGHT - LEFT + out * 2 + 2, 7, 2), CFrame.new((LEFT + RIGHT) / 2, 3, back), theme.edge, Enum.Material.Brick)
 	for _, piece in folder:GetDescendants() do
 		if piece:IsA("BasePart") then
 			piece.CastShadow = false -- too far away to be worth it

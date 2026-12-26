@@ -36,6 +36,13 @@ function Works.surface(from: number, to: number, random: Random)
 	end)
 end
 
+-- Concrete edging where there is no barrier, up to the street.
+function Works.edging(from: number, to: number)
+	for _, side in { -1, 1 } do
+		prop(Vector3.new(2.4, 0.6, from - to), CFrame.new(side * 20.5, -0.24, (from + to) / 2), CEMENT, Concrete)
+	end
+end
+
 -- Concrete barriers down both sides, dressing the kerbs.
 function Works.barrier(from: number, to: number)
 	for _, side in { -1, 1 } do
@@ -139,7 +146,7 @@ local KINDS: { (x: number, z: number, side: number, random: Random) -> () } = {
 	end,
 	-- Containers, one on another.
 	function(x, z, side, random)
-		local tints = { rgb(255, 255, 255), rgb(150, 215, 255), rgb(225, 255, 170) }
+		local tints = { Color3.new(2, 2, 2), Color3.new(1.2, 1.7, 2), Color3.new(1.8, 2, 1.35) }
 		for level = 0, random:NextInteger(0, 1) do
 			local turn = random:NextNumber(-0.12, 0.12) + random:NextInteger(0, 1) * math.pi
 			put("container", CFrame.new(x + side * 3, level * 7.4 - 0.2, z + level) * CFrame.Angles(0, turn, 0), nil, tints[random:NextInteger(1, 3)])
@@ -149,7 +156,7 @@ local KINDS: { (x: number, z: number, side: number, random: Random) -> () } = {
 	function(x, z, _, random)
 		for i = 1, 6 do
 			local at = CFrame.new(x + random:NextNumber(-5, 5), 0, z + random:NextNumber(-5, 5)) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
-			put("barrel", if i > 4 then at * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.pi / 2) else at, nil, if i % 3 == 0 then rgb(120, 150, 255) else nil)
+			put("barrel", if i > 4 then at * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.pi / 2) else at, nil, if i % 3 == 0 then Color3.new(0.9, 1.2, 2.1) else Color3.new(2, 2, 2))
 		end
 	end,
 	function(x, z, _, random)
