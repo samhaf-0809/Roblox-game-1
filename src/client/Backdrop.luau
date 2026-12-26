@@ -81,6 +81,25 @@ local function showPlots()
 	end
 end
 
+-- A wall of grass far too tall to jump, from one corner to another. It is made of
+-- uneven blocks so it looks grown, and is solid so the camera stays on this side.
+local function hedge(x1: number, z1: number, x2: number, z2: number, color: Color3, random: Random)
+	local from, to = Vector3.new(x1, 0, z1), Vector3.new(x2, 0, z2)
+	-- A little past each corner, so they close.
+	local past = (to - from).Unit * 15
+	from -= past
+	to += past
+	local long = (to - from).Magnitude
+	local count = math.ceil(long / 26)
+	local start = CFrame.lookAt(from, to)
+	for i = 1, count do
+		local tall, back = 34 + random:NextNumber(-3, 4), random:NextNumber(0, 1.6)
+		local at = start * CFrame.new(7 + back, 0, -(i - 0.5) * long / count)
+		local shade = color:Lerp(Color3.new(0, 0, 0), random:NextNumber(0.16, 0.28))
+		Props.part("Hedge", Vector3.new(14, tall + 1, long / count + 0.2), at * CFrame.new(0, tall / 2 - 0.5, 0), shade, Enum.Material.LeafyGrass)
+	end
+end
+
 local function build(theme: Themes.Theme, name: string)
 	if land then
 		land:Destroy()
@@ -102,11 +121,11 @@ local function build(theme: Themes.Theme, name: string)
 	end
 	-- Where there are mountains (see Land.luau) the floor only has to reach their feet.
 	local peaks = Land.has(name)
-	local far = if peaks then 90 else FAR
-	ground(LEFT - far, RIGHT + far, STREET + (if peaks then 110 else FAR), STREET)
+	local far = if peaks then 90 elseif theme.hedge then Config.HILLS + 20 else FAR
+	ground(LEFT - far, RIGHT + far, STREET + (if peaks then 110 elseif theme.hedge then 80 else FAR), STREET)
 	ground(LEFT - far, LEFT, STREET, END)
 	ground(RIGHT, RIGHT + far, STREET, END)
-	ground(LEFT - far, RIGHT + far, END, END - (if peaks then 260 else FAR))
+	ground(LEFT - far, RIGHT + far, END, END - (if peaks then 260 elseif theme.hedge then 20 else FAR))
 	table.clear(plots)
 	local random = Random.new(5)
 	for index = 1, Config.LANES do
@@ -118,12 +137,22 @@ local function build(theme: Themes.Theme, name: string)
 		folder.Parent = workspace
 		return
 	end
+	local out, back = Config.HILLS, STREET + Config.HILLS + 26
+	if theme.hedge then
+		local x1, x2, z1, z2 = LEFT - out, RIGHT + out, back, END
+		hedge(x1, z2, x1, z1, theme.ground, random)
+		hedge(x1, z1, x2, z1, theme.ground, random)
+		hedge(x2, z1, x2, z2, theme.ground, random)
+		hedge(x2, z2, x1, z2, theme.ground, random)
+		showPlots()
+		folder.Parent = workspace
+		return
+	end
 	local row = theme.street or { "lamp", "tree", "bush" }
 	for index = 0, (RIGHT - LEFT) // 24 do
 		Props.build[row[index % #row + 1]](CFrame.new(LEFT + index * 24, 0, STREET + 59 + random:NextNumber(0, 6)), random)
 	end
 	-- A garden wall where the map ends.
-	local out, back = Config.HILLS, STREET + Config.HILLS + 26
 	for _, x in { LEFT - out, RIGHT + out } do
 		Props.prop(Vector3.new(2, 7, back - END), CFrame.new(x, 3, (back + END) / 2), theme.edge, Enum.Material.Brick)
 	end

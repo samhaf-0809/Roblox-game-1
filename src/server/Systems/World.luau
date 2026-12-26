@@ -265,14 +265,14 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			end
 			prop(Vector3.new(wide, 2, long), CFrame.new(across, -26, middle), theme.pit, theme.pitMaterial)
 			for _, z in { o.z, to } do
-				prop(Vector3.new(wide, 24, 1), CFrame.new(across, -14, z), theme.ground, Enum.Material.Rock)
+				prop(Vector3.new(wide, 24, 1), CFrame.new(across, -14, z), theme.soil or theme.ground, Enum.Material.Rock)
 			end
 			-- Wheels hanging off the side ride up this instead of jamming on the lip.
 			local bank = wedge(Vector3.new(width, 4, 9), CFrame.new(0, -2.05, to + 4.5) * CFrame.Angles(0, math.pi, 0), theme.ground, theme.groundMaterial)
 			bank.Name = "Bank"
 			bank.CanCollide = true
 			for _, x in { LEFT, RIGHT } do
-				prop(Vector3.new(1, 26, long), CFrame.new(x, -13.2, middle), theme.ground, Enum.Material.Rock)
+				prop(Vector3.new(1, 26, long), CFrame.new(x, -13.2, middle), theme.soil or theme.ground, Enum.Material.Rock)
 			end
 		end
 	end

@@ -154,7 +154,7 @@ local models: { [string]: { Piece } } = {
 local Icons = {}
 
 -- Which icon stands for each level theme and each garage upgrade.
-Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", harbour = "anchor", shark = "shark", storm = "storm" } :: { [string]: string }
+Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", meadow = "volcano", harbour = "anchor", shark = "shark", storm = "storm" } :: { [string]: string }
 Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows", luck = "clover", swaps = "stopwatch" } :: { [string]: string }
 
 -- A picture of a rare find from the showroom.

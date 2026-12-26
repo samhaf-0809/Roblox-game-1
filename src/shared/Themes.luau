@@ -17,6 +17,8 @@ export type Theme = {
 	pitMaterial: Enum.Material,
 	sea: Color3?, -- water lies over everything but the depot
 	street: { string }?, -- what stands along the street behind the lanes
+	soil: Color3?, -- the sides of the pits, if not like the ground
+	hedge: boolean?, -- a tall wall of grass round the map, instead of a low one of brick
 	works: boolean?, -- an industrial road, from Works.luau
 	wild: { string }?, -- what stands on lanes nobody has yet
 	look: Look?,
@@ -67,6 +69,12 @@ return {
 		ground = rgb(222, 146, 88), groundMaterial = Enum.Material.Sand, road = rgb(168, 104, 72), roadMaterial = Enum.Material.Sandstone,
 		edge = rgb(130, 74, 50), hazard = rgb(255, 214, 90), props = { "mesa", "cactus", "cactus", "rock", "rock" },
 		time = 17.3, ambient = rgb(184, 140, 120), haze = rgb(255, 196, 140), density = 0.34, pit = rgb(120, 60, 40), pitMaterial = Enum.Material.Rock,
+	},
+	-- Lava Lab, as a trial (2026-12-26). For the rocky version, put its theme in Levels.luau back to "lava".
+	meadow = {
+		hedge = true, ground = rgb(116, 196, 92), groundMaterial = Enum.Material.Grass, road = rgb(92, 96, 110), roadMaterial = Enum.Material.Asphalt,
+		edge = rgb(240, 240, 244), hazard = rgb(255, 196, 50), props = { "tree", "tree", "bush", "bush", "lamp" }, soil = rgb(138, 98, 66),
+		time = 14, ambient = rgb(150, 160, 180), haze = rgb(200, 226, 255), density = 0.28, pit = rgb(255, 92, 20), pitMaterial = Enum.Material.Neon,
 	},
 	lava = {
 		works = true, ground = rgb(124, 110, 106), groundMaterial = Enum.Material.Basalt, road = rgb(58, 56, 60), roadMaterial = Enum.Material.Asphalt,
