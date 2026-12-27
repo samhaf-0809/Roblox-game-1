@@ -46,9 +46,8 @@ Where to change things, all in `src/shared`:
 - `EventKinds.luau`: the timed events
 - `Powerups.luau`: the power-ups on the road
 - `Themes.luau`: the colours and scenery of each kind of level
-- `client/Backdrop.luau` and `client/Land.luau`: the sky, light and far-off land, drawn on each player's own screen
-- `server/Systems/Works.luau`: the industrial road's looks (asphalt, barriers, bridges, lamps), for levels with `works` in Themes
-- `client/Reflect.luau`: what the puddles mirror, an upside-down copy of the road kept under it on each player's own screen, with ripples over the top
+- `shared/Layout.luau`: where the lanes, sidewalks and shared road stand (three lanes a side, the far side is the near side turned round)
+- `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape
 - `Upgrades.luau`: what the garage sells
