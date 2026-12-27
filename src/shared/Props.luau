@@ -4,8 +4,6 @@
 local rgb = Color3.fromRGB
 local Smooth, Wood = Enum.Material.SmoothPlastic, Enum.Material.Wood
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Props = {}
 
 -- Where things being built are measured from, and what they go in.
@@ -21,8 +19,6 @@ end
 local function shades(size: Vector3, material: Enum.Material?): boolean
 	return math.max(size.X, size.Y, size.Z) > 2.5 and size.Y > 0.35 and material ~= Enum.Material.Neon
 end
-
-local FLAT = { roadA = true, roadB = true, girder = true }
 
 function Props.part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
@@ -51,30 +47,6 @@ function Props.prop(size: Vector3, cframe: CFrame, color: Color3, material: Enum
 	return p
 end
 
--- A Blender-made model from ReplicatedStorage.Scenery (see art/lavalab). `tint`
--- multiplies its own colours; `size` stretches it.
-function Props.put(name: string, cframe: CFrame, size: Vector3?, tint: Color3?): BasePart?
-	local models = ReplicatedStorage:FindFirstChild("Scenery")
-	local model = models and models:FindFirstChild(name)
-	if not (model and model:IsA("BasePart")) then
-		return nil
-	end
-	local p = model:Clone()
-	if size then
-		local middle = p.PivotOffset.Position
-		p.Size *= size
-		p.PivotOffset = p.PivotOffset.Rotation + middle * size
-	end
-	local surface = p:FindFirstChildOfClass("SurfaceAppearance")
-	if tint and surface then
-		surface.Color = tint
-	end
-	p.CastShadow = not FLAT[name]
-	p:PivotTo(origin * cframe)
-	p.Parent = folder
-	return p
-end
-
 function Props.post(diameter: number, height: number, base: CFrame, y: number, color: Color3, material: Enum.Material?): Part
 	return Props.prop(Vector3.new(height, diameter, diameter), base * CFrame.new(0, y + height / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), color, material, Enum.PartType.Cylinder)
 end
@@ -92,44 +64,6 @@ function Props.wedge(size: Vector3, cframe: CFrame, color: Color3, material: Enu
 	w.Material = material
 	w.Parent = folder
 	return w
-end
-
--- A flat triangle, made of two wedges. The mountains are built from these.
-function Props.triangle(a: Vector3, b: Vector3, c: Vector3, color: Color3, material: Enum.Material)
-	local ab, ac, bc = (b - a).Magnitude, (c - a).Magnitude, (c - b).Magnitude
-	if ab > ac and ab > bc then
-		a, c = c, a
-	elseif ac > bc and ac > ab then
-		a, b = b, a
-	end
-	local long = (c - b).Unit
-	local right = (c - a):Cross(b - a).Unit
-	local up = long:Cross(right).Unit
-	local height = math.abs((b - a):Dot(up))
-	Props.wedge(Vector3.new(1, height, math.abs((b - a):Dot(long))), CFrame.fromMatrix((a + b) / 2, right, up, long), color, material)
-	Props.wedge(Vector3.new(1, height, math.abs((c - a):Dot(long))), CFrame.fromMatrix((a + c) / 2, -right, up, -long), color, material)
-end
-
--- Roblox has no light that shows up in the air, so a shaft is a few see-through
--- strips inside each other that turn to face the camera and fade out at the top.
-function Props.shaft(from: Vector3, to: Vector3, startWidth: number, endWidth: number, color: Color3, strength: number)
-	local holder = Props.prop(Vector3.one, CFrame.new(from), color)
-	holder.Transparency = 1
-	local low, high = Instance.new("Attachment"), Instance.new("Attachment")
-	low.Parent, high.Parent = holder, holder
-	high.Position = to - from
-	local layers = 5
-	for i = 1, layers do
-		local beam = Instance.new("Beam")
-		beam.Attachment0, beam.Attachment1 = low, high
-		beam.Width0, beam.Width1 = startWidth * i / layers, endWidth * i / layers
-		beam.FaceCamera = true
-		beam.Color = ColorSequence.new(color)
-		beam.LightEmission, beam.LightInfluence = 1, 0
-		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - strength / layers), NumberSequenceKeypoint.new(0.4, 1 - strength / layers * 0.55), NumberSequenceKeypoint.new(1, 1) })
-		beam.Segments = 8
-		beam.Parent = holder
-	end
 end
 
 local prop, post, wedge = Props.prop, Props.post, Props.wedge
@@ -221,45 +155,37 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 		post(1.5 * s, 4 * s, base * CFrame.new(-3 * s, 0, 0), 4.4 * s, green)
 		post(1.5 * s, 3 * s, base * CFrame.new(3 * s, 0, 0), 4.4 * s, green)
 	end,
-	crystal = function(base, random)
-		for i = 1, 3 do
-			local h = random:NextNumber(5, 11)
-			prop(Vector3.new(2, h, 2), base * CFrame.new(i * 2 - 4, h / 2 - 1, 0) * CFrame.Angles(0.2 * (i - 2), i, 0.3 * (i - 2)), rgb(200, 110, 255), Enum.Material.Neon)
+	volcano = function(base, random)
+		local s = random:NextNumber(0.9, 1.4)
+		for i = 0, 3 do
+			post((32 - i * 7) * s, 7 * s, base, i * 6.5 * s - 1, if i % 2 == 0 then rgb(134, 88, 92) else rgb(156, 104, 104), Enum.Material.Slate)
 		end
-		Props.shaft(base.Position, base.Position + Vector3.yAxis * 30, 9, 16, rgb(170, 70, 255), 0.28)
-	end,
-	-- Broken black glass.
-	shard = function(base, random)
-		for i = 1, 3 do
-			local h = random:NextNumber(5, 15) * (if i == 2 then 1.3 else 0.8)
-			local turn = base * CFrame.new(i * 4 - 8, 0, random:NextNumber(-3, 3)) * CFrame.Angles(random:NextNumber(-0.25, 0.25), random:NextNumber(0, 6), random:NextNumber(-0.25, 0.25))
-			local color = rgb(62, 44, 78):Lerp(rgb(112, 84, 130), random:NextNumber())
-			wedge(Vector3.new(4.6, h, 3.4), turn * CFrame.new(0, h / 2 - 1, -1.7), color, Enum.Material.Basalt)
-			wedge(Vector3.new(4.6, h * 0.8, 3), turn * CFrame.new(0, h * 0.4 - 1, 1.5) * CFrame.Angles(0, math.pi, 0), color, Enum.Material.Basalt)
-		end
-	end,
-	-- A puddle of lava with a crust round it.
-	pool = function(base, random)
-		local s = random:NextNumber(9, 15)
-		local lava = post(s, 0.5, base, -0.35, rgb(255, 104, 24), Enum.Material.Neon)
-		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness, light.Shadows = rgb(255, 110, 40), 26, 2.4, false
-		light.Parent = lava
-		for i = 1, 7 do
-			local turn = base * CFrame.Angles(0, i * math.pi * 2 / 7 + random:NextNumber(-0.2, 0.2), 0)
-			local w = random:NextNumber(3, 5)
-			prop(Vector3.new(w * 1.4, w * 0.7, w * 0.8), turn * CFrame.new(0, w * 0.1, s / 2 + 0.4) * CFrame.Angles(0.3, random:NextNumber(-0.4, 0.4), 0), rgb(74, 56, 88), Enum.Material.Basalt)
-		end
-	end,
-	-- A chimney in the ground, glowing up into the air.
-	vent = function(base, random)
-		local s = random:NextNumber(0.9, 1.3)
+		post(8 * s, 0.8, base, 24.8 * s, rgb(255, 120, 36))
+		-- Lava running down over the steps.
 		for i = 0, 2 do
-			post((11 - i * 2.8) * s, 4 * s, base * CFrame.Angles(0, i, 0), i * 3.4 * s - 1, rgb(84 + i * 10, 62 + i * 8, 100 + i * 10), Enum.Material.Basalt)
+			local turn = base * CFrame.Angles(0, i * 2.1 + 0.5, 0)
+			for step = 0, 3 do
+				local out = (16 - step * 3.5) * s
+				prop(Vector3.new(3.4 * s, 7 * s, 0.8), turn * CFrame.new(0, (step * 6.5 + 2.5) * s, -out), rgb(255, 120, 36))
+				if step > 0 then
+					prop(Vector3.new(3.4 * s, 0.6, 4 * s), turn * CFrame.new(0, (step * 6.5) * s - 0.7, -out - 1.6 * s), rgb(255, 156, 50))
+				end
+			end
 		end
-		post(3.6 * s, 0.4, base, 9.8 * s, rgb(255, 120, 30), Enum.Material.Neon)
-		local foot = base.Position + Vector3.yAxis * 6 * s
-		Props.shaft(foot, foot + Vector3.new(random:NextNumber(-4, 4), 46 * s, 0), 7 * s, 22 * s, rgb(255, 104, 30), 0.75)
+	end,
+	lab = function(base, random)
+		building(base, random, { rgb(236, 234, 244), rgb(214, 226, 240) }, rgb(150, 84, 200), Vector3.new(22, 13, 16))
+	end,
+	-- A tree the lava got to.
+	burnt = function(base, random)
+		local s = random:NextNumber(0.8, 1.4)
+		local bark = rgb(96, 70, 76)
+		post(1.6 * s, 10 * s, base, 0, bark, Wood)
+		for i, side in { -1, 1 } do
+			prop(Vector3.new(1 * s, 6 * s, 1 * s), base * CFrame.new(side * 1.8 * s, (6 + i * 1.6) * s, 0) * CFrame.Angles(0, 0, -side * 0.8), bark, Wood)
+			prop(Vector3.one * 3.4 * s, base * CFrame.new(side * 4 * s, (8 + i * 1.6) * s, 0), rgb(255, 150, 60), Smooth, Enum.PartType.Ball)
+		end
+		prop(Vector3.one * 4.6 * s, base * CFrame.new(0, 11 * s, 0), rgb(240, 104, 56), Smooth, Enum.PartType.Ball)
 	end,
 	tank = function(base)
 		post(9, 13, base, 0, rgb(150, 160, 180), Enum.Material.Metal)
@@ -325,7 +251,7 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 	end,
 }
 -- Big things stand further back.
-local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 50, vent = 18, pool = 14, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, iceberg = 24, sailboat = 24, searock = 14, shark = 16 }
+local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 50, volcano = 46, lab = 26, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, iceberg = 24, sailboat = 24, searock = 14, shark = 16 }
 
 Props.build, Props.setback = BUILD, SETBACK
 

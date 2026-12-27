@@ -2,12 +2,15 @@
 -- Numbers worth tuning. Levels are in Levels.luau, items in CargoCatalog.luau.
 
 local Config = {
-	LANES = 6, -- one player each; set the place's max players to match
+	LANES = 6, -- one player each, half on either side of the road; set the place's max players to match
 	LANE_SPACING = 200,
-	LANE_LEFT = -75, -- where a lane's land starts, measured from the middle of its road
-	STREET_Z = 26, -- the street along the top of every lane starts here
+	LANE_LEFT = -100, -- where a lane's land starts, measured from the middle of its road
+	STREET_Z = 26, -- a lane's land ends here, where the sidewalk starts
+	SIDEWALK = 20, -- how wide each sidewalk is,
+	STREET_ROAD = 40, -- and the shared road between them (see Layout.luau)
+	ROAD_SPEED = 32, -- walking speed on that road; anywhere else it is Roblox's usual 16
 	END_Z = -1400, -- and the lanes' land stops here
-	HILLS = 26, -- how far past the outside lanes, and the back of the street, anyone can walk
+	HILLS = 26, -- how far past the outside lanes anyone can walk, before the wall
 	START_Z = -29, -- the road runs from the depot (z = 0) towards negative Z
 	ROAD_WIDTH = 40,
 	FALLEN_Y = -12, -- anything this low has gone over the edge

@@ -1,14 +1,14 @@
 --!strict
 -- Builds the street everyone shares, and a level in each player's lane: the
--- depot, the road, the finish and the scenery. Lanes lie side by side.
+-- depot, the road, the finish and the scenery. Layout.luau says where they stand.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Props = require(Shared:WaitForChild("Props"))
 local Themes = require(Shared:WaitForChild("Themes"))
-local Works = require(script.Parent:WaitForChild("Works"))
 
 type Theme = Themes.Theme
 
@@ -21,7 +21,7 @@ local World = {}
 
 -- A lane's own strip of land, from its left edge to its right edge.
 local LEFT, RIGHT = Config.LANE_LEFT, Config.LANE_SPACING + Config.LANE_LEFT
-local STREET, END, SIDE = Config.STREET_Z, Config.END_Z, 420 -- where the land ends, and how far it goes on either side
+local STREET, END = Config.STREET_Z, Config.END_Z -- where the land ends, at the front and the back
 
 local part, prop, post, wedge = Props.part, Props.prop, Props.post, Props.wedge
 
@@ -42,11 +42,7 @@ local function textBoard(board: BasePart, text: string)
 	label.Parent = gui
 end
 
-local function arch(text: string, z: number, color: Color3, works: boolean?)
-	if works then
-		textBoard(Works.gantry(z, color), text)
-		return
-	end
+local function arch(text: string, z: number, color: Color3)
 	local half = Config.ROAD_WIDTH / 2 + 2.5
 	for _, x in { -half, half } do
 		part("Post", Vector3.new(2, 18, 2), CFrame.new(x, 9, z), color)
@@ -111,7 +107,7 @@ local function sign(top: string, bottom: string, color: Color3)
 	textBoard(part("Sign", Vector3.new(37, 4, 1.5), CFrame.new(45, 13.4, STREET + 3), rgb(66, 50, 96)), bottom)
 end
 
--- The street along the top of every lane, and the land around them.
+-- The road everyone shares, and the limits of the land around it.
 function World.street(parent: Instance): { SpawnLocation }
 	for _, name in { "Baseplate", "SpawnLocation" } do
 		local old = workspace:FindFirstChild(name)
@@ -122,28 +118,38 @@ function World.street(parent: Instance): { SpawnLocation }
 	local built = Instance.new("Folder")
 	built.Name = "Street"
 	Props.into(CFrame.identity, built)
-	local last = (Config.LANES - 1) * Config.LANE_SPACING + RIGHT
-	local middle, wide = (LEFT + last) / 2, last - LEFT + SIDE * 2
 	-- Only something to stand on. Each player's screen draws the land itself, to match
 	-- the level they are looking at.
 	local function floor(size: Vector3, at: CFrame)
 		part("Floor", size, at, rgb(116, 196, 92)).Transparency = 1
 	end
-	floor(Vector3.new(wide, 6, 200), CFrame.new(middle, -3.2, STREET + 100))
-	for _, x in { LEFT - SIDE / 2, last + SIDE / 2 } do
-		floor(Vector3.new(SIDE, 6, STREET - END), CFrame.new(x, -3.2, (STREET + END) / 2))
-	end
-	-- Nobody can wander off: cliffs or a tall wall show where these stand.
+	local left, right, middle = Layout.LEFT, Layout.RIGHT, Layout.MIDDLE
 	local out = Config.HILLS
-	for _, x in { LEFT - out, last + out } do
-		floor(Vector3.new(2, 120, STREET - END + 200), CFrame.new(x, 40, (STREET + END) / 2 + 100))
+	local wide, across = right - left + out * 2, (left + right) / 2
+	for _, side in Layout.sides do
+		Props.into(side, built)
+		for _, x in { left - out / 2, right + out / 2 } do
+			floor(Vector3.new(out, 6, STREET - END), CFrame.new(x, -3.2, (STREET + END) / 2))
+		end
+		-- Nobody gets past these: a tall wall and the tunnels show where they stand.
+		for _, x in { left - out, right + out } do
+			floor(Vector3.new(2, 120, middle - END), CFrame.new(x, 40, (middle + END) / 2))
+		end
+		floor(Vector3.new(wide, 120, 2), CFrame.new(across, 40, END + 2))
+		local walk = Config.SIDEWALK
+		part("Sidewalk", Vector3.new(wide, 3, walk), CFrame.new(across, -1.15, STREET + walk / 2), rgb(214, 206, 196), Enum.Material.Pavement)
+		part("Curb", Vector3.new(wide, 3, 1), CFrame.new(across, -1.1, STREET + walk - 0.5), rgb(240, 236, 228), Enum.Material.Concrete)
 	end
-	for _, z in { STREET + out + 26, END + 2 } do
-		floor(Vector3.new(wide, 120, 2), CFrame.new(middle, 40, z))
+	Props.into(CFrame.identity, built)
+	part("Street", Vector3.new(wide, 3, Config.STREET_ROAD), CFrame.new(across, -1.5, middle), rgb(92, 96, 110), Enum.Material.Asphalt)
+	for x = left - out + 6, right + out - 6, 14 do
+		prop(Vector3.new(7, 0.06, 1), CFrame.new(x, 0.02, middle), rgb(255, 196, 50))
 	end
-	part("Pavement", Vector3.new(last - LEFT + out * 2, 1, 40), CFrame.new(middle, -0.42, STREET + 24), rgb(214, 206, 196), Enum.Material.Pavement)
-	for x = LEFT - out + 6, last + out - 6, 12 do
-		prop(Vector3.new(6, 0.06, 1.2), CFrame.new(x, 0.1, STREET + 24), rgb(255, 196, 50))
+	-- A crossing between each pair of lanes that face each other.
+	for column = 0, Layout.COLUMNS - 1 do
+		for i = -3, 3 do
+			prop(Vector3.new(12, 0.08, 2.8), CFrame.new(left + (column + 0.5) * Config.LANE_SPACING, 0.03, middle + i * 5.4), Color3.new(1, 1, 1))
+		end
 	end
 	local pads = {}
 	for index = 1, Config.LANES do
@@ -152,7 +158,7 @@ function World.street(parent: Instance): { SpawnLocation }
 		pad.Anchored = true
 		pad.Neutral = true
 		pad.Size = Vector3.new(10, 0.4, 10)
-		pad.CFrame = CFrame.new((index - 1) * Config.LANE_SPACING + 8, 0.2, STREET + 12)
+		pad.CFrame = Layout.base(index) * CFrame.new(0, 0.4, STREET + 10)
 		pad.Color = rgb(255, 138, 51)
 		pad.Material = Smooth
 		pad.TopSurface = Enum.SurfaceType.Smooth
@@ -224,26 +230,14 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 	local finish = -level.length
 	local built = begin(base, parent)
 	local width = Config.ROAD_WIDTH
-	local near, far = if theme.works then STREET + 4 else STREET, finish - 130
+	local near, far = STREET, finish - 130
 	local wide, across = RIGHT - LEFT, (LEFT + RIGHT) / 2
 
 	-- Ground and road are laid in stretches, leaving a pit under each bridge.
 	local function stretch(from: number, to: number)
 		local long, middle = from - to, (from + to) / 2
-		if theme.works then
-			-- Nothing lies under the road, so its puddles have room for reflections.
-			for _, side in { { LEFT, -width / 2 - 1.4 }, { width / 2 + 1.4, RIGHT } } do
-				part("Ground", Vector3.new(side[2] - side[1], 1, long), CFrame.new((side[1] + side[2]) / 2, -0.7, middle), theme.ground, theme.groundMaterial)
-			end
-		else
-			part("Ground", Vector3.new(wide, 6, long), CFrame.new(across, -3.2, middle), theme.ground, theme.groundMaterial)
-		end
-		local road = part("Road", Vector3.new(width, 1, long), CFrame.new(0, -0.5, middle), theme.road, theme.roadMaterial)
-		if theme.works and ReplicatedStorage:FindFirstChild("Scenery") then
-			-- Seen only through the puddles, where nothing better is drawn: water. The grip stays.
-			road.CustomPhysicalProperties = PhysicalProperties.new(theme.roadMaterial)
-			road.Material, road.Color, road.Reflectance = Enum.Material.SmoothPlastic, rgb(30, 26, 32), 0.6
-		end
+		part("Ground", Vector3.new(wide, 6, long), CFrame.new(across, -3.2, middle), theme.ground, theme.groundMaterial)
+		part("Road", Vector3.new(width, 1, long), CFrame.new(0, -0.5, middle), theme.road, theme.roadMaterial)
 	end
 	local cursor = near
 	local pits: { { from: number, to: number } } = {}
@@ -254,14 +248,9 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			cursor = to
 			table.insert(pits, { from = o.z, to = to })
 			local long, middle, planks = o.z - to, (o.z + to) / 2, o.width or 20
-			part("Road", Vector3.new(planks, 1, long), CFrame.new(0, -0.5, middle), if theme.works then rgb(52, 50, 52) else rgb(170, 118, 74), if theme.works then Enum.Material.DiamondPlate else Wood)
-			if theme.works then
-				Works.bridge(o.z, to, planks)
-				Works.glow(o.z, to, LEFT, RIGHT)
-			else
-				for z = o.z - 4, to, -8 do
-					prop(Vector3.new(planks + 1, 0.12, 1), CFrame.new(0, 0.02, z), rgb(126, 84, 52), Wood)
-				end
+			part("Road", Vector3.new(planks, 1, long), CFrame.new(0, -0.5, middle), rgb(170, 118, 74), Wood)
+			for z = o.z - 4, to, -8 do
+				prop(Vector3.new(planks + 1, 0.12, 1), CFrame.new(0, 0.02, z), rgb(126, 84, 52), Wood)
 			end
 			prop(Vector3.new(wide, 2, long), CFrame.new(across, -26, middle), theme.pit, theme.pitMaterial)
 			for _, z in { o.z, to } do
@@ -294,7 +283,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 					prop(Vector3.new(4, 0.06, 0.5), CFrame.new(i * 11 + z % 7 - 3, SEA_LEVEL + 0.02, z + i * 5), Color3.new(1, 1, 1)).Transparency = 0.45
 				end
 			else
-				prop(Vector3.new(if theme.works then 0.5 else 0.9, 0.05, 10), CFrame.new(0, 0.02, z), if theme.works then rgb(190, 146, 56) else Color3.new(1, 1, 1), if theme.works then Enum.Material.Concrete else Smooth)
+				prop(Vector3.new(0.9, 0.05, 10), CFrame.new(0, 0.02, z), Color3.new(1, 1, 1))
 			end
 		end
 	end
@@ -313,22 +302,13 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 					prop(Vector3.new(3.4, 1.8, 1.8), CFrame.new(x, 0.9, z) * CFrame.Angles(0, math.pi / 2, 0), if (from - z) // 10 % 2 == 0 then theme.edge else Color3.new(1, 1, 1), Smooth, Enum.PartType.Cylinder)
 				end
 			else
-				local kerb = part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, Enum.Material.Concrete)
-				kerb.Transparency = if theme.works and ReplicatedStorage:FindFirstChild("Scenery") then 1 else 0 -- a model stands there
-			end
-			if theme.works and x < 0 then
-				Works.barrier(from, to)
-				Works.surface(from, to, Random.new(index * 31 + math.floor(from)))
+				part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, Enum.Material.Concrete)
 			end
 			local wall = part("RoadEdge", Vector3.new(1.6, 60, from - to), CFrame.new(x, 30, (from + to) / 2), theme.edge)
 			wall.Transparency = 1
 			wall.CanQuery = false
 			wall.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 1)
 		end
-	end
-	if theme.works then
-		Works.surface(near, Config.START_Z, Random.new(index))
-		Works.edging(near, Config.START_Z)
 	end
 	cursor = Config.START_Z
 	for _, pit in pits do
@@ -345,9 +325,6 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			w.Name = "Ramp"
 			w.CanCollide = true
 			w.CanTouch = true
-			if theme.works then
-				Works.ramp(o.z, height, width - 1.6)
-			end
 		elseif o.kind == "ice" then
 			local long = o.length or 50
 			local sheet = part("Ice", Vector3.new(width - 1.6, 0.2, long), CFrame.new(0, 0, o.z - long / 2), rgb(170, 226, 255), Enum.Material.Ice)
@@ -360,26 +337,13 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			local radius = 4
 			local across = if o.kind == "bump" then width - 1.6 else width / 2 - 0.8
 			local x = if o.kind == "leftBump" then -width / 4 elseif o.kind == "rightBump" then width / 4 else 0
-			part("Bump", Vector3.new(across, radius * 2, radius * 2), CFrame.new(x, height - radius, o.z), theme.hazard, if theme.sea then Wood elseif theme.works then Enum.Material.Concrete else Smooth, Enum.PartType.Cylinder)
-			if theme.works then
-				Works.hump(x, o.z, height, across, radius)
-			end
+			part("Bump", Vector3.new(across, radius * 2, radius * 2), CFrame.new(x, height - radius, o.z), theme.hazard, if theme.sea then Wood else Smooth, Enum.PartType.Cylinder)
 		end
 	end
 
 	-- Scenery, the same every time a level loads.
 	local random = Random.new(index * 97)
-	if theme.works then
-		Works.roadside(Config.START_Z, finish - 30, function(z, room)
-			for _, pit in pits do
-				if z < pit.from + room and z > pit.to - room then
-					return false
-				end
-			end
-			return true
-		end, random)
-	end
-	for _, side in if theme.works then {} else { -1, 1 } do
+	for _, side in { -1, 1 } do
 		local z = if side == 1 then -60 else -44 -- clear of the depot and the showroom
 		while z > far do
 			local kind = theme.props[random:NextInteger(1, #theme.props)]
@@ -399,7 +363,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 
 	-- The depot, with a warehouse behind it.
 	local depth, yard = DEPOT.long, (DEPOT.left + DEPOT.right) / 2
-	part("Depot", Vector3.new(DEPOT.right - DEPOT.left, 1, depth), CFrame.new(yard, -0.45, 0), if theme.works then rgb(128, 122, 116) else rgb(206, 198, 186), Enum.Material.Concrete)
+	part("Depot", Vector3.new(DEPOT.right - DEPOT.left, 1, depth), CFrame.new(yard, -0.45, 0), rgb(206, 198, 186), Enum.Material.Concrete)
 	for _, x in { DEPOT.left + 0.5, DEPOT.right - 0.5 } do
 		part("Rim", Vector3.new(1, 0.9, depth), CFrame.new(x, 0.45, 0), rgb(255, 196, 50))
 	end
@@ -407,15 +371,11 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 		part("Rim", Vector3.new(DEPOT.right - DEPOT.left - 2, 0.9, 1), CFrame.new(yard, 0.45, z), rgb(255, 196, 50))
 	end
 	local house = CFrame.new(DEPOT.right + 14, 0, 0)
-	if theme.works then
-		Works.depot(house, CFrame.new(yard, 0, 0), DEPOT.right - DEPOT.left, depth)
-	else
-		prop(Vector3.new(24, 20, 56), house * CFrame.new(0, 10, 0), rgb(66, 128, 220))
-		prop(Vector3.new(26, 2, 58), house * CFrame.new(0, 21, 0), rgb(44, 32, 66))
-		for _, z in { -17, 0, 17 } do
-			prop(Vector3.new(0.6, 13, 13), house * CFrame.new(-12.1, 6.5, z), rgb(230, 234, 244))
-			prop(Vector3.new(4, 0.8, 14), house * CFrame.new(-13.6, 14, z), rgb(255, 138, 51))
-		end
+prop(Vector3.new(24, 20, 56), house * CFrame.new(0, 10, 0), rgb(66, 128, 220))
+	prop(Vector3.new(26, 2, 58), house * CFrame.new(0, 21, 0), rgb(44, 32, 66))
+	for _, z in { -17, 0, 17 } do
+		prop(Vector3.new(0.6, 13, 13), house * CFrame.new(-12.1, 6.5, z), rgb(230, 234, 244))
+		prop(Vector3.new(4, 0.8, 14), house * CFrame.new(-13.6, 14, z), rgb(255, 138, 51))
 	end
 	sign(owner, level.name, level.color)
 	local bay = part("Bay", Vector3.new(16, 0.1, 30), CFrame.new(0, 0.01, 0), rgb(255, 196, 50))
@@ -425,8 +385,8 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 	inner.CanCollide = false
 	inner.CanQuery = false
 
-	arch(string.upper(level.name), Config.START_Z, level.color, theme.works)
-	arch("DELIVERY", finish, rgb(60, 186, 100), theme.works)
+	arch(string.upper(level.name), Config.START_Z, level.color)
+	arch("DELIVERY", finish, rgb(60, 186, 100))
 	for i = 0, 7 do
 		for row = 0, 1 do
 			prop(Vector3.new(5, 0.08, 3), CFrame.new(-17.5 + i * 5, 0.03, finish + row * 3), if (i + row) % 2 == 0 then Color3.new(1, 1, 1) else rgb(30, 30, 38))

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local Config = require(Shared:WaitForChild("Config"))
+local Layout = require(Shared:WaitForChild("Layout"))
 
 local Lane = {}
 Lane.moved = nil :: ((helping: string?) -> ())? -- told whose lane you've walked into, or nil for your own
@@ -57,8 +58,8 @@ end
 
 local function focus(): Instance?
 	local root = me.Character and me.Character.PrimaryPart
-	if root and root.Position.Z < Config.STREET_Z then
-		local index = (root.Position.X - Config.LANE_LEFT) // Config.LANE_SPACING + 1
+	local index = root and Layout.laneAt(root.Position)
+	if index then
 		local lane = folders[index]
 		if lane and (lane:GetAttribute("Owner") == me.UserId or lane:GetAttribute(`Friend{me.UserId}`)) then
 			return lane
@@ -69,12 +70,6 @@ end
 
 function Lane.folder(): Instance?
 	return current
-end
-
--- The middle of the road of the lane on screen.
-function Lane.middle(): number
-	local index = if current then table.find(folders, current) else nil
-	return ((index or 1) - 1) * Config.LANE_SPACING
 end
 
 function Lane.start()

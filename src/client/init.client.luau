@@ -8,7 +8,10 @@ local RunService = game:GetService("RunService")
 local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local StarterPlayer = game:GetService("StarterPlayer")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Backdrop = require(script:WaitForChild("Backdrop"))
 local Effects = require(script:WaitForChild("Effects"))
 local Guide = require(script:WaitForChild("Guide"))
@@ -16,7 +19,6 @@ local Hud = require(script:WaitForChild("Hud"))
 local Kit = require(script:WaitForChild("Kit"))
 local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
-local Reflect = require(script:WaitForChild("Reflect"))
 local Results = require(script:WaitForChild("Results"))
 local Showroom = require(script:WaitForChild("Showroom"))
 
@@ -87,7 +89,6 @@ local latest: Menus.Profile? = nil
 
 Lane.start()
 Backdrop.start()
-Reflect.start()
 Hud.start(gui, { rotate = rotate, restart = restart, invite = invite })
 Results.start(gui, {
 	again = restart,
@@ -217,13 +218,18 @@ RunService:BindToRenderStep("StayAboard", Enum.RenderPriority.Input.Value + 1, f
 	end
 end)
 
--- "Get in" is no use once you're in.
+-- "Get in" is no use once you're in, and the shared road is quicker to walk on.
 RunService.Heartbeat:Connect(function()
 	Lane.steady()
 	local humanoid = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 	ProximityPromptService.Enabled = humanoid == nil or humanoid.SeatPart == nil
 	if humanoid then
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, ride(humanoid) == nil)
+		local root = humanoid.RootPart
+		local speed = if root and Layout.onRoad(root.Position) then Config.ROAD_SPEED else StarterPlayer.CharacterWalkSpeed
+		if humanoid.WalkSpeed ~= speed then
+			humanoid.WalkSpeed = speed
+		end
 	end
 end)
 

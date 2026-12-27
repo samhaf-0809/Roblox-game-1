@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Events = require(script.Parent:WaitForChild("Events"))
 local Models = require(script.Parent:WaitForChild("Models"))
@@ -185,9 +186,8 @@ local function catch()
 			if humanoid.SeatPart then
 				humanoid.Sit = false -- moving them now would bring the vehicle too
 			else
-				local number = math.clamp((root.Position.X - Config.LANE_LEFT) // Config.LANE_SPACING + 1, 1, #lanes)
 				root.AssemblyLinearVelocity = Vector3.zero
-				character:PivotTo(lanes[number].base * CFrame.new(4 + index * 4, 4, Config.STREET_Z - 4))
+				character:PivotTo(Layout.base(Layout.laneAt(root.Position) or 1) * CFrame.new(4 + index * 4, 4, Config.STREET_Z - 4))
 			end
 		end
 	end
@@ -211,7 +211,7 @@ function Lanes.start(folder: Folder)
 		local laneFolder = Instance.new("Folder")
 		laneFolder.Name = `Lane{index}`
 		laneFolder.Parent = holder
-		local lane: Lane = { folder = laneFolder, base = CFrame.new((index - 1) * Config.LANE_SPACING, 0, 0), pad = pad, owner = nil, round = nil }
+		local lane: Lane = { folder = laneFolder, base = Layout.base(index), pad = pad, owner = nil, round = nil }
 		World.vacant(lane.base, laneFolder)
 		table.insert(lanes, lane)
 	end

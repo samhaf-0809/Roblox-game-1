@@ -17,36 +17,10 @@ export type Theme = {
 	pitMaterial: Enum.Material,
 	sea: Color3?, -- water lies over everything but the depot
 	soil: Color3?, -- the sides of the pits, if not like the ground
-	wall: Wall?, -- round the whole map, unless it has mountains (see Land.luau)
-	works: boolean?, -- an industrial road, from Works.luau
-	wild: { string }?, -- what stands on lanes nobody has yet
-	look: Look?,
+	wall: Wall, -- round the whole map
 }
 -- A tall wall in the colours of the level, with something along the top of it.
 export type Wall = { color: Color3, material: Enum.Material, top: Color3?, topMaterial: Enum.Material? }
-
--- The sky and light, where a level has its own. Anything left out stays as it is for the rest.
-export type Look = {
-	brightness: number?,
-	latitude: number?, -- moves the sun round
-	exposure: number?,
-	diffuse: number?,
-	shine: number?, -- how much shiny things mirror the sky
-	outdoor: Color3?,
-	decay: Color3?,
-	hazy: number?,
-	glare: number?,
-	offset: number?,
-	clearFor: number?, -- studs before the haze starts
-	bloom: number?,
-	rays: number?,
-	saturation: number?,
-	contrast: number?,
-	tint: Color3?,
-	stars: number?,
-	sun: number?, -- how big it is
-	clouds: { color: Color3, cover: number, density: number }?,
-}
 
 local rgb = Color3.fromRGB
 local Smooth = Enum.Material.SmoothPlastic
@@ -76,22 +50,11 @@ return {
 		edge = rgb(130, 74, 50), hazard = rgb(255, 214, 90), props = { "mesa", "cactus", "cactus", "rock", "rock" },
 		time = 17.3, ambient = rgb(184, 140, 120), haze = rgb(255, 196, 140), density = 0.34, pit = rgb(120, 60, 40), pitMaterial = Enum.Material.Rock,
 	},
-	-- Lava Lab. The older, realistic look is "lava" below.
 	magma = {
-		wall = { color = rgb(74, 42, 46), material = Enum.Material.Slate, top = rgb(168, 48, 40), topMaterial = Enum.Material.Slate },
-		ground = rgb(96, 62, 64), groundMaterial = Enum.Material.Slate, road = rgb(66, 60, 72), roadMaterial = Enum.Material.Asphalt,
-		edge = rgb(214, 84, 56), hazard = rgb(255, 176, 50), props = { "vent", "pool", "shard", "shard", "rock" }, soil = rgb(70, 40, 42),
-		time = 16.6, ambient = rgb(170, 134, 142), haze = rgb(255, 168, 132), density = 0.3, pit = rgb(255, 92, 20), pitMaterial = Enum.Material.Neon,
-	},
-	lava = {
-		works = true, ground = rgb(124, 110, 106), groundMaterial = Enum.Material.Basalt, road = rgb(58, 56, 60), roadMaterial = Enum.Material.Asphalt,
-		edge = rgb(134, 128, 122), hazard = rgb(72, 70, 74), props = {},
-		time = 16.9, ambient = rgb(104, 88, 90), haze = rgb(176, 92, 60), density = 0.3, pit = rgb(255, 112, 36), pitMaterial = Enum.Material.CrackedLava,
-		look = {
-			brightness = 3.4, latitude = -50, exposure = 0.25, diffuse = 1, shine = 1, outdoor = rgb(176, 148, 142), decay = rgb(70, 48, 50), hazy = 2.3, glare = 0.1,
-			offset = 0.35, clearFor = 260, bloom = 0.4, rays = 0.2, saturation = 0, contrast = 0.12, tint = rgb(255, 240, 228), stars = 4000, sun = 16,
-			clouds = { color = rgb(84, 68, 66), cover = 0.6, density = 0.5 },
-		},
+		wall = { color = rgb(132, 92, 104), material = Enum.Material.Rock, top = rgb(255, 126, 48), topMaterial = Smooth },
+		ground = rgb(178, 144, 150), groundMaterial = Enum.Material.Slate, road = rgb(92, 88, 104), roadMaterial = Enum.Material.Asphalt,
+		edge = rgb(255, 132, 60), hazard = rgb(255, 206, 60), props = { "volcano", "lab", "tank", "burnt", "burnt", "rock" }, soil = rgb(132, 92, 104),
+		time = 14.5, ambient = rgb(168, 156, 168), haze = rgb(255, 224, 206), density = 0.28, pit = rgb(255, 112, 36), pitMaterial = Smooth,
 	},
 	harbour = {
 		wall = { color = rgb(236, 208, 156), material = Enum.Material.Sandstone, top = rgb(112, 194, 92), topMaterial = Enum.Material.Grass },

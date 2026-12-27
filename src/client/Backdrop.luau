@@ -3,26 +3,24 @@
 -- of this player. Other players have their own, so nobody has to agree.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Props = require(Shared:WaitForChild("Props"))
 local Themes = require(Shared:WaitForChild("Themes"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
-local Land = require(script.Parent:WaitForChild("Land"))
 
 local Backdrop = {}
 
 local STREET, END = Config.STREET_Z, Config.END_Z
-local LEFT, RIGHT = Config.LANE_LEFT, Config.LANE_LEFT + Config.LANES * Config.LANE_SPACING
+local LEFT, RIGHT, MIDDLE = Layout.LEFT, Layout.RIGHT, Layout.MIDDLE
 
 local land: Folder? = nil
 local plots: { { ground: BasePart } } = {} -- the land of each lane, seen while it is free
-local embers: Part? = nil
-local shownTheme, shownMiddle = "", 0
+local shownTheme = ""
 local change = 0
 
 local function effect(class: string): any
@@ -36,40 +34,27 @@ local function effect(class: string): any
 end
 
 local function light(theme: Themes.Theme)
-	local look: Themes.Look = theme.look or {}
 	Lighting.ClockTime = theme.time
-	Lighting.GeographicLatitude = look.latitude or 0
-	Lighting.Brightness = look.brightness or 2.4
-	Lighting.ExposureCompensation = look.exposure or 0
+	Lighting.GeographicLatitude = 0
+	Lighting.Brightness = 2.4
+	Lighting.ExposureCompensation = 0
 	Lighting.Ambient = theme.ambient
-	Lighting.OutdoorAmbient = look.outdoor or theme.ambient
-	Lighting.EnvironmentDiffuseScale = look.diffuse or 0.5
-	Lighting.EnvironmentSpecularScale = look.shine or 0.4
+	Lighting.OutdoorAmbient = theme.ambient
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.4
 	Lighting.GlobalShadows = true
 	local bloom = effect("BloomEffect")
-	bloom.Intensity, bloom.Size, bloom.Threshold = look.bloom or 0.5, 24, 1.6
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 24, 1.6
 	local grade = effect("ColorCorrectionEffect")
-	grade.Saturation, grade.Contrast, grade.TintColor = look.saturation or 0.16, look.contrast or 0.06, look.tint or Color3.new(1, 1, 1)
-	effect("SunRaysEffect").Intensity = look.rays or 0.06
+	grade.Saturation, grade.Contrast, grade.TintColor = 0.16, 0.06, Color3.new(1, 1, 1)
+	effect("SunRaysEffect").Intensity = 0.06
 	local sky = effect("Sky")
-	sky.StarCount, sky.SunAngularSize = look.stars or 3000, look.sun or 11
-	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
-	if look.clouds then
-		local made = clouds or Instance.new("Clouds")
-		made.Color, made.Cover, made.Density = look.clouds.color, look.clouds.cover, look.clouds.density
-		made.Parent = workspace.Terrain
-	elseif clouds then
-		clouds:Destroy()
-	end
+	sky.StarCount, sky.SunAngularSize = 3000, 11
 end
 
 -- What the air looks like once the change is over.
 local function air(theme: Themes.Theme): { [string]: any }
-	local look: Themes.Look = theme.look or {}
-	return {
-		Density = theme.density, Color = theme.haze, Decay = look.decay or theme.haze, Haze = look.hazy or 1.4,
-		Glare = look.glare or 0.2, Offset = look.offset or 0.1, StartDistance = look.clearFor or 0,
-	}
+	return { Density = theme.density, Color = theme.haze, Decay = theme.haze, Haze = 1.4, Glare = 0.2, Offset = 0.1, StartDistance = 0 }
 end
 
 local function showPlots()
@@ -80,14 +65,12 @@ local function showPlots()
 	end
 end
 
--- A wall far too tall to jump, from one corner to another. It is made of uneven
--- blocks so it looks grown, and is solid so the camera stays on this side.
-local function rampart(x1: number, z1: number, x2: number, z2: number, wall: Themes.Wall, random: Random)
-	local from, to = Vector3.new(x1, 0, z1), Vector3.new(x2, 0, z2)
-	-- A little past each corner, so they close.
-	local past = (to - from).Unit * 15
-	from -= past
-	to += past
+local BLACK = Color3.new(0, 0, 0)
+
+-- A wall far too tall to jump, from one point to another, standing on the right of
+-- that line. It is made of uneven blocks so it looks grown, and is solid so the
+-- camera stays on this side.
+local function rampart(from: Vector3, to: Vector3, wall: Themes.Wall, random: Random)
 	local long = (to - from).Magnitude
 	local count = math.ceil(long / 26)
 	local start = CFrame.lookAt(from, to)
@@ -95,107 +78,76 @@ local function rampart(x1: number, z1: number, x2: number, z2: number, wall: The
 		local tall, back = 34 + random:NextNumber(-3, 4), random:NextNumber(0, 1.6)
 		local at = start * CFrame.new(7 + back, 0, -(i - 0.5) * long / count)
 		local shade = random:NextNumber(0, 0.12)
-		local black = Color3.new(0, 0, 0)
-		Props.part("Wall", Vector3.new(14, tall + 1, long / count + 0.2), at * CFrame.new(0, tall / 2 - 0.5, 0), wall.color:Lerp(black, shade), wall.material)
+		Props.part("Wall", Vector3.new(14, tall + 1, long / count + 0.2), at * CFrame.new(0, tall / 2 - 0.5, 0), wall.color:Lerp(BLACK, shade), wall.material)
 		if wall.top then
 			-- Wider than the wall, so it hangs over like snow or turf.
-			Props.prop(Vector3.new(15.6, 4, long / count + 0.8), at * CFrame.new(0, tall + 0.6, 0), wall.top:Lerp(black, shade / 2), wall.topMaterial)
+			Props.prop(Vector3.new(15.6, 4, long / count + 0.8), at * CFrame.new(0, tall + 0.6, 0), wall.top:Lerp(BLACK, shade / 2), wall.topMaterial)
 		end
 	end
 end
 
-local function build(theme: Themes.Theme, name: string)
+-- Where the shared road runs into the wall at x: a stone mouth with nothing but black in it.
+local TUNNEL = 22 -- how high the mouth is
+local function tunnel(x: number, theme: Themes.Theme)
+	local wide, wall = Config.STREET_ROAD, theme.wall
+	local over = 35 - TUNNEL
+	Props.part("Wall", Vector3.new(14, over, wide), CFrame.new(x - 7.6, TUNNEL + over / 2, MIDDLE), wall.color, wall.material)
+	if wall.top then
+		Props.prop(Vector3.new(15.6, 4, wide + 0.8), CFrame.new(x - 7.6, 35.6, MIDDLE), wall.top, wall.topMaterial)
+	end
+	local stone = Color3.fromRGB(206, 198, 186)
+	for _, side in { -1, 1 } do
+		Props.part("Wall", Vector3.new(4, TUNNEL, 4), CFrame.new(x - 1, TUNNEL / 2, MIDDLE + side * (wide / 2 + 1)), stone, Enum.Material.Concrete)
+	end
+	Props.part("Wall", Vector3.new(5, 5, wide + 10), CFrame.new(x - 1, TUNNEL + 1.5, MIDDLE), stone, Enum.Material.Concrete)
+	-- Neon ignores the light, so black neon stays black. The thin sheets make it fade in.
+	Props.part("Wall", Vector3.new(1, TUNNEL, wide), CFrame.new(x - 12, TUNNEL / 2, MIDDLE), BLACK, Enum.Material.Neon)
+	for _, side in { -1, 1 } do
+		Props.prop(Vector3.new(9, TUNNEL, 0.4), CFrame.new(x - 7.5, TUNNEL / 2, MIDDLE + side * (wide / 2 - 0.3)), BLACK, Enum.Material.Neon)
+	end
+	Props.prop(Vector3.new(9, 0.4, wide), CFrame.new(x - 7.5, TUNNEL - 0.3, MIDDLE), BLACK, Enum.Material.Neon)
+	Props.prop(Vector3.new(12, 1, wide), CFrame.new(x - 6, -0.5, MIDDLE), Color3.fromRGB(40, 42, 50), Enum.Material.Asphalt)
+	for i = 1, 3 do
+		Props.prop(Vector3.new(0.1, TUNNEL, wide), CFrame.new(x - 3 - i * 1.6, TUNNEL / 2, MIDDLE), BLACK, Enum.Material.SmoothPlastic).Transparency = 0.5
+	end
+end
+
+local function build(theme: Themes.Theme)
 	if land then
 		land:Destroy()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Backdrop"
 	land = folder
-	Props.into(CFrame.identity, folder)
 	local color, material = theme.sea or theme.ground, theme.groundMaterial
 	local function ground(x1: number, x2: number, z1: number, z2: number): Part
-		-- A part can only be 2048 studs long.
-		local across = math.ceil((x2 - x1) / 2000)
-		local size = (x2 - x1) / across
-		local made
-		for i = 1, across do
-			made = Props.prop(Vector3.new(size, 6, z1 - z2), CFrame.new(x1 + (i - 0.5) * size, -3.2, (z1 + z2) / 2), color, material)
-		end
-		return made
+		return Props.prop(Vector3.new(x2 - x1, 6, z1 - z2), CFrame.new((x1 + x2) / 2, -3.2, (z1 + z2) / 2), color, material)
 	end
-	-- Where there are mountains (see Land.luau) the floor only has to reach their feet.
-	local peaks = Land.has(name)
-	local far = if peaks then 90 else Config.HILLS + 20
-	ground(LEFT - far, RIGHT + far, STREET + (if peaks then 110 else 80), STREET)
-	ground(LEFT - far, LEFT, STREET, END)
-	ground(RIGHT, RIGHT + far, STREET, END)
-	ground(LEFT - far, RIGHT + far, END, END - (if peaks then 260 else 20))
-	table.clear(plots)
 	local random = Random.new(5)
-	for index = 1, Config.LANES do
-		local x = LEFT + (index - 1) * Config.LANE_SPACING
-		plots[index] = { ground = ground(x, x + Config.LANE_SPACING, STREET, END) }
+	local out, past = Config.HILLS, 15 -- the walls go a little past each corner, so they close
+	local x1, x2, front = LEFT - out, RIGHT + out, MIDDLE - Config.STREET_ROAD / 2
+	for _, side in Layout.sides do
+		Props.into(side, folder)
+		ground(x1 - 20, LEFT, STREET, END)
+		ground(RIGHT, x2 + 20, STREET, END)
+		rampart(Vector3.new(x1, 0, END - past), Vector3.new(x1, 0, front), theme.wall, random)
+		rampart(Vector3.new(x2, 0, front), Vector3.new(x2, 0, END - past), theme.wall, random)
+		rampart(Vector3.new(x2 + past, 0, END), Vector3.new(x1 - past, 0, END), theme.wall, random)
+		tunnel(x1, theme)
 	end
-	local wall = theme.wall
-	if wall and not peaks then
-		local x1, x2, z1, z2 = LEFT - Config.HILLS, RIGHT + Config.HILLS, STREET + Config.HILLS + 26, END
-		rampart(x1, z2, x1, z1, wall, random)
-		rampart(x1, z1, x2, z1, wall, random)
-		rampart(x2, z1, x2, z2, wall, random)
-		rampart(x2, z2, x1, z2, wall, random)
+	table.clear(plots)
+	for index = 1, Config.LANES do
+		Props.into(Layout.base(index), folder)
+		plots[index] = { ground = ground(Config.LANE_LEFT, Config.LANE_LEFT + Config.LANE_SPACING, STREET, END) }
 	end
 	showPlots()
 	folder.Parent = workspace
 end
 
--- Sparks drifting past the camera.
-local function drift(on: boolean)
-	if not on then
-		if embers then
-			embers:Destroy()
-			embers = nil
-		end
-		return
-	end
-	if embers then
-		return
-	end
-	local box = Instance.new("Part")
-	box.Name = "Embers"
-	box.Size = Vector3.new(150, 40, 150)
-	box.Transparency = 1
-	box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch = true, false, false, false
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/fire_sparks_main.dds"
-	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 80, 20))
-	emitter.LightEmission, emitter.LightInfluence = 1, 0
-	emitter.Size = NumberSequence.new(0.7, 0)
-	emitter.Lifetime = NumberRange.new(4, 7)
-	emitter.Speed = NumberRange.new(2, 6)
-	emitter.SpreadAngle = Vector2.new(40, 40)
-	emitter.Acceleration = Vector3.new(1.5, 1, 0)
-	emitter.Rate = 24
-	emitter.Parent = box
-	box.Parent = workspace
-	embers = box
-end
-
--- Brings the terrain in line with what every lane has on it.
-local function sculpt()
-	local levels = {}
-	for index = 1, Config.LANES do
-		local lane = workspace.Lanes:FindFirstChild(`Lane{index}`)
-		levels[index] = if lane and lane:GetAttribute("Owner") then lane:GetAttribute("Level") or 0 else 0
-	end
-	task.spawn(Land.show, shownTheme, levels, shownMiddle)
-end
-
 local function refresh()
 	local level = Levels.list[Lane.get("Level") or 1]
-	local name, middle = level.theme, Lane.middle()
-	shownMiddle = middle
+	local name = level.theme
 	if name == shownTheme then
-		sculpt()
 		return
 	end
 	local first = shownTheme == ""
@@ -213,10 +165,8 @@ local function refresh()
 		if change ~= mine then
 			return
 		end
-		build(theme, name)
-		sculpt()
+		build(theme)
 		light(theme)
-		drift(name == "lava")
 		local wanted = air(theme)
 		if first then
 			for key, value in wanted do
@@ -231,17 +181,8 @@ end
 function Backdrop.start()
 	Lane.changed:Connect(refresh)
 	for _, lane in workspace:WaitForChild("Lanes"):GetChildren() do
-		lane:GetAttributeChangedSignal("Owner"):Connect(function()
-			showPlots()
-			sculpt()
-		end)
-		lane:GetAttributeChangedSignal("Level"):Connect(sculpt)
+		lane:GetAttributeChangedSignal("Owner"):Connect(showPlots)
 	end
-	RunService.RenderStepped:Connect(function()
-		if embers then
-			embers.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + workspace.CurrentCamera.CFrame.LookVector * 40)
-		end
-	end)
 	refresh()
 end
 
