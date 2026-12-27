@@ -133,7 +133,7 @@ function World.street(parent: Instance): { SpawnLocation }
 	for _, x in { LEFT - SIDE / 2, last + SIDE / 2 } do
 		floor(Vector3.new(SIDE, 6, STREET - END), CFrame.new(x, -3.2, (STREET + END) / 2))
 	end
-	-- Nobody can wander off: cliffs or a garden wall show where these stand.
+	-- Nobody can wander off: cliffs or a tall wall show where these stand.
 	local out = Config.HILLS
 	for _, x in { LEFT - out, last + out } do
 		floor(Vector3.new(2, 120, STREET - END + 200), CFrame.new(x, 40, (STREET + END) / 2 + 100))
