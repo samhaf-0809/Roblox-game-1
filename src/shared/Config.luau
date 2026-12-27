@@ -38,6 +38,8 @@ local Config = {
 	SHOW_RATE = 0.02, -- what each one earns a minute, as a share of its value
 	SHOW_AWAY = 0.5, -- the share of that they earn while their owner is away
 	SHOW_HOURS = 8, -- earnings stop building up after this long without collecting
+	-- Finishing a page of the collection book raises all pay by this many percent, for good.
+	BOOK_BOOST = { normal = 2, golden = 4, giant = 6, rainbow = 8 },
 	STREAK_BONUS = 0.1, -- extra pay for each safe delivery in a row
 	STREAK_MAX = 10,
 	STREAK_ITEMS = 3, -- a safe delivery needs at least this many things aboard

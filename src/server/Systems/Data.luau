@@ -5,7 +5,9 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Rules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ShowroomRules"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Book = require(Shared:WaitForChild("Book"))
+local Rules = require(Shared:WaitForChild("ShowroomRules"))
 
 export type Profile = {
 	version: number,
@@ -22,6 +24,7 @@ export type Profile = {
 	best: { [string]: number }, -- most cash from one run, by level number
 	daily: { day: number, streak: number },
 	showroom: Rules.Showroom, -- rare finds they kept
+	book: Book.Found, -- every kind of cargo they have delivered
 }
 type Store = { UpdateAsync: (any, string, (any) -> any) -> any }
 
@@ -37,7 +40,7 @@ local real: { [Player]: Profile } = {} -- while testing, the save to keep instea
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, showroom = { items = {}, held = 0, since = 0 } }
+	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, showroom = { items = {}, held = 0, since = 0 }, book = {} }
 end
 
 -- Fills in anything a older save is missing.
@@ -47,6 +50,10 @@ local function complete(data: any): Profile
 		if typeof(data[key]) ~= typeof(value) then
 			data[key] = value
 		end
+	end
+	-- What was kept before there was a book belongs in it too.
+	for _, piece in data.showroom.items do
+		Book.add(data.book, piece.name, piece.rare)
 	end
 	data.version = VERSION
 	return data

@@ -114,6 +114,10 @@ local models: { [string]: { Piece } } = {
 		p("Block", 2.6, 1.5, 2.6, 0, -1.4, 0, WHITE), p("Block", 3, 0.4, 3, 0, -0.6, 0, GOLD), p("Block", 3, 0.4, 3, 0, -2.1, 0, PURPLE),
 		p("Ball", 2.1, 2.1, 2.1, 0, 0.7, 0, SKY), p("Ball", 0.8, 0.8, 0.8, -0.5, 1.2, 0.6, WHITE),
 	},
+	book = {
+		p("Block", 3.4, 4, 0.5, 0, 0, -0.55, PURPLE), p("Block", 3.1, 3.7, 0.9, 0.1, 0, 0, CREAM), p("Block", 3.4, 4, 0.5, 0, 0, 0.55, PURPLE), p("Block", 0.6, 4, 1.6, -1.6, 0, 0, RED),
+		p("Block", 1.3, 1.3, 0.4, 0.3, 0.4, 0.75, GOLD), p("Block", 1.3, 1.3, 0.4, 0.3, 0.4, 0.75, GOLD, 0, 0, 45),
+	},
 	trophy = {
 		p("Cylinder", 1.6, 2.4, 2.4, 0, 0.9, 0, GOLD, 0, 0, 90), p("Ball", 2.3, 2.3, 2.3, 0, 0.2, 0, GOLD), p("Cylinder", 0.3, 2.7, 2.7, 0, 1.7, 0, ORANGE, 0, 0, 90),
 		p("Block", 4, 0.4, 0.5, 0, 1.2, 0, ORANGE), p("Block", 0.4, 1.2, 0.5, -1.85, 0.7, 0, ORANGE), p("Block", 0.4, 1.2, 0.5, 1.85, 0.7, 0, ORANGE), p("Block", 3.4, 0.4, 0.5, 0, 0.15, 0, ORANGE),
@@ -157,7 +161,7 @@ local Icons = {}
 Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", magma = "volcano", harbour = "anchor", shark = "shark", storm = "storm" } :: { [string]: string }
 Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows", luck = "clover", swaps = "stopwatch" } :: { [string]: string }
 
--- A picture of a rare find from the showroom.
+-- A picture of some cargo, for the showroom and the collection book.
 function Icons.cargo(name: string, rare: string): string?
 	local def = Catalog[name]
 	if not def then
@@ -167,11 +171,12 @@ function Icons.cargo(name: string, rare: string): string?
 	if not models[key] then
 		local pieces: { Piece } = {}
 		local tint = if string.find(rare, "golden") then rgb(255, 205, 60) else nil
+		local turn = CFrame.Angles(0, math.rad(if def.side then -90 else 180), 0) -- its front to the camera
 		local function add(shape: Enum.PartType, size: Vector3, at: CFrame, color: Color3)
 			if string.find(rare, "rainbow") then
 				tint = Color3.fromHSV(#pieces * 0.17 % 1, 0.75, 1)
 			end
-			table.insert(pieces, { shape = shape.Name, size = size, at = CFrame.Angles(0, math.rad(180), 0) * at, color = if tint then color:Lerp(tint, 0.6) else color })
+			table.insert(pieces, { shape = shape.Name, size = size, at = turn * at, color = if tint then color:Lerp(tint, 0.6) else color })
 		end
 		if not def.hidden then
 			add(def.shape, def.size, CFrame.identity, def.color)

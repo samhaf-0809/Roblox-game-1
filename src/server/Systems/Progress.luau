@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Book = require(Shared:WaitForChild("Book"))
 local Config = require(Shared:WaitForChild("Config"))
 local Daily = require(Shared:WaitForChild("Daily"))
 local Levels = require(Shared:WaitForChild("Levels"))
@@ -72,6 +73,7 @@ function Progress.send(player: Player)
 		streak = if Daily.canClaim(profile.daily, today) then Daily.nextStreak(profile.daily, today) else profile.daily.streak,
 		saving = Data.saving,
 		showroom = profile.showroom,
+		book = profile.book,
 	})
 end
 
@@ -102,6 +104,36 @@ function Progress.vehicle(player: Player, water: boolean): (Vehicles.Vehicle, Ve
 	end
 	assert(vehicle)
 	return vehicle, Vehicles.stats(vehicle, if profile then profile.upgrades else {}), profile ~= nil and profile.gold
+end
+
+-- What the finished pages of their collection book do to their pay.
+function Progress.bookPay(player: Player): number
+	local profile = Data.get(player)
+	return if profile then Book.boost(profile.book) else 1
+end
+
+-- Writes what arrived safely in the collection book. Returns how many entries were
+-- new, what they paid, and which of the items had one. `recordRun` tells the client.
+function Progress.fillBook(player: Player, items: { { name: string, rare: string? } }): (number, number, { [any]: boolean })
+	local profile = Data.get(player)
+	local count, cash = 0, 0
+	local fresh: { [any]: boolean } = {}
+	if not profile then
+		return count, cash, fresh
+	end
+	for _, item in items do
+		for _, kind in Book.add(profile.book, item.name, item.rare) do
+			count += 1
+			cash += Book.reward(item.name, kind)
+			fresh[item] = true
+			local page = Book.page(item.name) :: number
+			if Book.isFull(profile.book, page, kind) then
+				Progress.notice(player, `{Levels.list[page].name} {kind.name} page finished! +{kind.boost}% pay forever`)
+			end
+		end
+	end
+	profile.cash += cash
+	return count, cash, fresh
 end
 
 export type Run = {

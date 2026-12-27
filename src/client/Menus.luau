@@ -1,5 +1,6 @@
 --!strict
--- The Levels, Vehicles, Garage, Daily reward and Showroom menus. One is open at a time.
+-- The Levels, Vehicles, Garage, Daily reward and Showroom menus. The book and the
+-- admin panel have files of their own. One is open at a time.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -10,6 +11,7 @@ local Rules = require(Shared:WaitForChild("ShowroomRules"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
+local Book = require(script.Parent:WaitForChild("Book"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
@@ -29,6 +31,7 @@ export type Profile = {
 	streak: number,
 	saving: boolean,
 	showroom: Rules.Showroom,
+	book: { [string]: number },
 }
 
 local C = Kit.color
@@ -388,6 +391,9 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	garage(holder, actions.buy)
 	daily(holder, actions.claim)
 	showroom(holder, actions.sell, actions.collect)
+	local bookPanel, bookRefresh = Book.build(holder, Menus.close)
+	panels.Book = bookPanel
+	table.insert(refreshers, bookRefresh)
 	local adminPanel, adminRefresh = Admin.build(holder, Menus.close, actions.admin)
 	panels.Admin = adminPanel
 	table.insert(refreshers, adminRefresh)

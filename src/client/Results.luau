@@ -16,7 +16,7 @@ local Menus = require(script.Parent:WaitForChild("Menus"))
 export type Result = {
 	level: number,
 	crashed: boolean,
-	items: { { name: string, value: number, rare: string?, fate: string, cost: number? } },
+	items: { { name: string, value: number, rare: string?, new: boolean?, fate: string, cost: number? } },
 	value: number,
 	times: number, -- what the distance multiplied the cargo by
 	speedy: number, -- for arriving early
@@ -26,6 +26,9 @@ export type Result = {
 	stars: number,
 	event: string?, -- the timed event that raised the pay
 	power: number?, -- what a power-up did to the pay
+	bookPay: number?, -- and what finished book pages did
+	bookCount: number, -- new entries in the collection book
+	bookCash: number, -- what those paid, on top of everything else
 	order: string,
 	reward: number, -- 0 if the order wasn't met
 	extra: number, -- streak bonus
@@ -95,7 +98,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		row.LayoutOrder = if item.cost and not result.helped then index * 2 else 1000 + index
 		Kit.round(row, 6)
 		Kit.outline(row, 3)
-		Kit.text(row, `{if safe then "✓" elseif item.fate == "broken" then "💥" else "×"}  {if item.rare then string.upper(item.rare) .. " " else ""}{item.name}`, 18, UDim2.new(1, -100, 1, -6), UDim2.fromOffset(10, 3), if item.rare then C.yellow else C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+		Kit.text(row, `{if safe then "✓" elseif item.fate == "broken" then "💥" else "×"}  {if item.new and not result.helped then "NEW! " else ""}{if item.rare then string.upper(item.rare) .. " " else ""}{item.name}`, 18, UDim2.new(1, -100, 1, -6), UDim2.fromOffset(10, 3), if item.rare then C.yellow else C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 		Kit.text(row, if safe then `${Kit.number(item.value)}` else item.fate, 18, UDim2.new(0, 76, 1, -6), UDim2.new(1, -86, 0, 3), C.white, { TextXAlignment = Enum.TextXAlignment.Right })
 		-- A rare find can go in the showroom instead of being sold.
 		if item.cost and not result.helped then
@@ -127,7 +130,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)) .. (if result.power then `, all x{result.power}` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
+	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)) .. (if result.power then `, all x{result.power}` else "") .. (if result.bookPay then `, book +{math.round((result.bookPay - 1) * 100)}%` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
 	local event = EventKinds.find(result.event)
 	if event then
 		Kit.text(content, `{event.icon} {event.name}: everything x{event.pay}`, 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 137), event.color:Lerp(C.white, 0.35))
@@ -135,7 +138,10 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	local met = result.reward > 0
 	Kit.text(content, if met then `✓ {result.order}  +${Kit.number(result.reward)}` else `× {result.order}`, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if event then 158 else 148), if met then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(190, 192, 206))
 	local streak = if result.most then `The most you can earn helping at your level` elseif result.helped then `Same pay as {result.helped}. Thanks for helping!` elseif result.extra > 0 then `🔥 Safe streak {result.streak}  +${Kit.number(result.extra)}` elseif result.streak > 0 then `🔥 Safe streak {result.streak}! Next run pays more` else "Lose nothing to start a safe streak"
-	Kit.text(content, streak, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if event then 179 else 173), if result.streak > 0 then C.orange else Color3.fromRGB(190, 192, 206))
+	if result.bookCount > 0 then
+		streak = `📖 {result.bookCount} new in your book  +${Kit.number(result.bookCash)}` .. (if result.extra > 0 then `   🔥 Streak +${Kit.number(result.extra)}` else "")
+	end
+	Kit.text(content, streak, 18, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if event then 179 else 173), if result.bookCount > 0 then C.yellow elseif result.streak > 0 then C.orange else Color3.fromRGB(190, 192, 206))
 	local targets = Levels.list[result.level].stars
 	local goal = if result.stars < 3 then `Next star at ${Kit.number(targets[result.stars + 1])}` else "All three stars!"
 	if result.best > 0 and total <= result.best then
@@ -204,8 +210,8 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		counter.Changed:Connect(function(value)
 			pay.Text = `${Kit.number(value)}`
 		end)
-		TweenService:Create(counter, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = total }):Play()
-		if total > 0 then
+		TweenService:Create(counter, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = total + result.bookCash }):Play()
+		if total + result.bookCash > 0 then
 			Kit.play("cash")
 		end
 		for index = 1, result.stars do

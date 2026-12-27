@@ -68,7 +68,7 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	row("Event", C.blue, events)
 	row("Power-up", C.green, powers)
 	row("Save", C.orange, {
-		{ text = "Start as a new player", ask = "fresh" }, { text = "Make daily reward ready", ask = "daily" },
+		{ text = "Start as a new player", ask = "fresh" }, { text = "Daily reward ready", ask = "daily" }, { text = "Fill this book page", ask = "book:all" },
 		{ text = "Put my real save back", ask = "restore", color = C.red },
 	})
 

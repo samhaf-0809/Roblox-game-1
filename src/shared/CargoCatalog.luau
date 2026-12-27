@@ -9,6 +9,7 @@ export type Def = {
 	color: Color3,
 	material: Enum.Material?,
 	hidden: boolean?, -- only the pieces are drawn
+	side: boolean?, -- its front is the +X side, not -Z
 	risk: ("glass" | "bomb" | "chicken")?, -- "chicken" hops about
 	noise: "squish"?, -- the sound it makes, if not the usual one for its risk
 	pieces: { Piece }?,
@@ -93,7 +94,7 @@ local Catalog: { [string]: Def } = {
 		pieces = { ball(0.35, v(-0.25, 0.85, -0.3), black), ball(0.35, v(0.25, 0.85, -0.3), black), ball(0.35, v(0, 0.9, 0.2), black) },
 	},
 	["Washing machine"] = {
-		value = 110, size = v(3.2, 3.6, 3), shape = Block, color = white,
+		value = 110, size = v(3.2, 3.6, 3), shape = Block, color = white, side = true,
 		pieces = { { size = v(0.2, 2.1, 2.1), at = v(1.6, -0.3, 0), color = rgb(150, 160, 170), shape = Cylinder, material = Metal }, { size = v(0.3, 1.6, 1.6), at = v(1.6, -0.3, 0), color = rgb(90, 180, 230), shape = Cylinder, material = Glass }, box(v(0.1, 0.5, 2.6), v(1.6, 1.4, 0), rgb(180, 190, 200)) },
 	},
 	["Rolled rug"] = {

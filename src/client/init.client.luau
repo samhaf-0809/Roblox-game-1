@@ -138,8 +138,8 @@ local greeted = false
 local owed = false -- the daily rewards wait until a new player has been shown how to play
 remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
 	latest = profile
+	Menus.refresh(profile) -- the book first, so the HUD knows if it has anything new
 	Hud.setProfile(profile)
-	Menus.refresh(profile)
 	Guide.setProfile(profile)
 	if not greeted then
 		greeted = true

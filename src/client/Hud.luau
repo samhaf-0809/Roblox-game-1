@@ -10,6 +10,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
+local Book = require(script.Parent:WaitForChild("Book"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
@@ -21,7 +22,7 @@ local Hud = {}
 
 local cash: TextLabel
 local cashRow: Frame
-local dailyDot: Frame
+local dots: { [string]: Frame } = {} -- on the menu buttons with something to see
 local goalName: TextLabel
 local goalPrice: TextLabel
 local goalFill: Frame
@@ -67,7 +68,8 @@ function Hud.setProfile(profile: Menus.Profile)
 	end
 	shownCash = profile.cash
 	cash.Text = `${Kit.number(profile.cash)}`
-	dailyDot.Visible = profile.canClaim
+	dots.Daily.Visible = profile.canClaim
+	dots.Book.Visible = Book.unseen()
 	streak.Text = if profile.safeRuns > 0 then `🔥 Safe streak {profile.safeRuns}: +{math.round(math.min(profile.safeRuns, Config.STREAK_MAX) * Config.STREAK_BONUS * 100)}%` else ""
 	-- Whichever is cheaper: the next level or the next vehicle.
 	local nextLevel = Levels.list[profile.level + 1]
@@ -206,17 +208,21 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	local side = Kit.box(gui, UDim2.fromOffset(290, 250), UDim2.new(0, 14, if touch then 0.46 else 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
 	Kit.fit(gui, side, 960, 600)
 	local first = if touch then 60 else 0
-	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Daily", "gift", C.blue }, { "Showroom", "stand", C.pink } } do
+	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Book", "book", C.red }, { "Daily", "gift", C.blue }, { "Showroom", "stand", C.pink } } do
 		local name = menu[1] :: string
 		local tile = Kit.tile(side, name, menu[2] :: string, 90, menu[3] :: Color3, function()
 			Menus.open(name)
-		end, { Position = UDim2.fromOffset((index - 1) % 3 * 100, first + (index - 1) // 3 * 100) })
-		if name == "Daily" then
-			dailyDot = Kit.box(tile, UDim2.fromOffset(30, 30), UDim2.new(1, -18, 0, -12), C.red, { ZIndex = 5 })
-			Kit.round(dailyDot, 15)
-			Kit.outline(dailyDot, 3)
-			Kit.text(dailyDot, "!", 24, UDim2.fromScale(1, 1), UDim2.new())
-			Kit.pulse(dailyDot, true)
+			if name == "Book" then
+				dots.Book.Visible = false
+			end
+		end, { Position = UDim2.fromOffset((index - 1) % 4 * 100, first + (index - 1) // 4 * 100) })
+		if name == "Daily" or name == "Book" then
+			local dot = Kit.box(tile, UDim2.fromOffset(30, 30), UDim2.new(1, -18, 0, -12), if name == "Book" then C.green else C.red, { ZIndex = 5, Visible = false })
+			Kit.round(dot, 15)
+			Kit.outline(dot, 3)
+			Kit.text(dot, "!", 24, UDim2.fromScale(1, 1), UDim2.new())
+			Kit.pulse(dot, true)
+			dots[name] = dot
 		end
 	end
 	local admin = Kit.tile(side, "Admin", "wrench", 90, C.red, function()

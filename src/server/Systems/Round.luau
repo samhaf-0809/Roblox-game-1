@@ -61,6 +61,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local certain: Powerups.Kind? = nil -- which one the next drive gets, when testing
 	local caught = 0 -- how long the vehicle has been hung up on something
 	local powerPay = 1 -- what one they drove through does to the pay
+	local bookPay = 1 -- and what their collection book does
 	local run = 0 -- counts resets, so a late timer can tell its run is over
 	local cargo = Cargo.new(base, lane, may, function(kind, position)
 		(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients(kind, position)
@@ -223,13 +224,14 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		-- Setting off before an event ends is enough to get its bonus.
 		local lucky = event or Events.current()
 		local boost = if lucky then lucky.pay else 1
-		local pay = math.floor((math.floor(value * times + 0.5) + speedy + trip) * boost * powerPay + 0.5)
+		local pay = math.floor((math.floor(value * times + 0.5) + speedy + trip) * boost * powerPay * bookPay + 0.5)
 		local stars = 0
 		for index, target in Levels.list[level].stars do
 			if pay >= target then
 				stars = index
 			end
 		end
+		local bookCount, bookCash, fresh = Progress.fillBook(owner, survivors)
 		local list = {}
 		local finds: { [number]: Showroom.Find } = {}
 		for index, item in cargo.loadedItems() do
@@ -242,6 +244,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				name = item.name,
 				value = item.value,
 				rare = item.rare,
+				new = fresh[item], -- first of its kind in the collection book
 				fate = if survived[item] then "safe" elseif item.broken then "broken" else "lost",
 				cost = cost,
 			})
@@ -259,6 +262,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			best = best, pay = pay, stars = stars, order = wanted.text, reward = reward, extra = extra, streak = streak,
 			event = if lucky and boost > 1 then lucky.id else nil,
 			power = if powerPay > 1 then powerPay else nil,
+			bookPay = if bookPay > 1 then bookPay else nil, -- what finished pages add
+			bookCount = bookCount, bookCash = bookCash, -- new entries, and what they paid
 			helped = nil :: string?,
 			most = nil :: number?,
 		}
@@ -270,6 +275,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			elseif friend.Parent then
 				local share = table.clone(result)
 				share.helped, share.extra, share.streak, share.best = owner.DisplayName, 0, 0, 0
+				share.bookCount, share.bookCash = 0, 0
 				local paid, most = Progress.payHelper(friend, pay + reward)
 				share.reward = math.min(reward, paid)
 				share.pay, share.most = paid - share.reward, most
@@ -317,6 +323,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			if position.Magnitude > Config.DRIVE_AFTER + 3 then
 				startedAt = os.clock()
 				event = Events.current()
+				bookPay = Progress.bookPay(owner)
 				current.setOff()
 				crew = current.riders()
 				cargo.depart(if current.seat.Occupant then owner else nil, loaded)
@@ -355,7 +362,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			furthest = progress
 			show("Banked", math.floor(banked))
 			local now = event or Events.current()
-			show("Multiplier", math.floor(times * powerPay * (if now then now.pay else 1) * 100) / 100)
+			show("Multiplier", math.floor(times * powerPay * bookPay * (if now then now.pay else 1) * 100) / 100)
 		end
 		unhook(current, position)
 		if position.Y < Config.FALLEN_Y then

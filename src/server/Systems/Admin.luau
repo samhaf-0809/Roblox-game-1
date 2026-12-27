@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Book = require(Shared:WaitForChild("Book"))
 local Daily = require(Shared:WaitForChild("Daily"))
 local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
@@ -110,6 +111,16 @@ local acts: { [string]: Act } = {
 	end,
 	daily = function(_, profile)
 		profile.daily.day = Daily.today(os.time()) - 1
+	end,
+	-- All but the last thing on this level's page, so finishing one can be tried.
+	book = function(player, profile, value)
+		local round = Lanes.roundOf(player)
+		local page = Book.pages[if round then round.level() else 1]
+		for index, name in page do
+			if index < #page or value == "all" then
+				Book.add(profile.book, name, "giant rainbow golden")
+			end
+		end
 	end,
 	fresh = function(player)
 		Data.reset(player)
