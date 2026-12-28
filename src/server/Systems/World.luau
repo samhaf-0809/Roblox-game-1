@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Dressing = require(Shared:WaitForChild("Dressing"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Props = require(Shared:WaitForChild("Props"))
@@ -339,6 +340,20 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			local x = if o.kind == "leftBump" then -width / 4 elseif o.kind == "rightBump" then width / 4 else 0
 			part("Bump", Vector3.new(across, radius * 2, radius * 2), CFrame.new(x, height - radius, o.z), theme.hazard, if theme.sea then Wood else Smooth, Enum.PartType.Cylinder)
 		end
+	end
+
+	if theme.dressing and not theme.sea then
+		-- Kept off the pits and the ice, which players have to see coming.
+		Dressing.lay(theme.dressing, Random.new(index * 17), width, near, far, function(z, reach)
+			for _, o in level.obstacles do
+				if o.kind == "bridge" or o.kind == "ice" then
+					if z - reach < o.z + 2 and z + reach > o.z - (o.length or 60) - 2 then
+						return false
+					end
+				end
+			end
+			return true
+		end)
 	end
 
 	-- Scenery, the same every time a level loads.

@@ -16,10 +16,8 @@ local Config = {
 	FALLEN_Y = -12, -- anything this low has gone over the edge
 	DRIVE_AFTER = 2, -- packing ends once the van has moved this far
 
-	SPEED_BONUS = 0.5, -- extra share of the delivery for arriving in no time at all
-	DISTANCE_BONUS = 0.1, -- pay goes up by this much for every 100 studs driven
 	RESULT_SECONDS = 25, -- then the next run starts by itself
-	TRIP_PAY = 0.5, -- cash banked along the way, as a share of the load; kept even after a crash
+	TRIP_PAY = 0.7, -- cash banked along the way, as a share of the load; kept even after a crash
 	CARGO_COUNT = 24, -- things waiting at the depot, far more than will fit
 	SWAP_SECONDS = 20, -- how often they are swapped for new ones, before upgrades
 	ASIDE_MAX = 8, -- things set down by the vehicle that a swap leaves alone

@@ -135,7 +135,10 @@ local function refresh()
 		label.Text = `📋 {Lane.get("Order") or ""}  +${Kit.number(Lane.get("OrderReward") or 0)}`
 	end
 	driveLoad.Text = `{count} {if count == 1 then "item" else "items"}  ${Kit.number(value)}`
-	times.Text = string.format("x%.1f pay", Lane.get("Multiplier") or 1)
+	-- Green for quick, red for slow: it is the speed that sets it.
+	local pace = Lane.get("Pace")
+	times.Text = string.format("x%.1f speed", Lane.get("Multiplier") or 1)
+	times.TextColor3 = if pace == "great" then MONEY elseif pace == "slow" then C.red:Lerp(C.white, 0.25) else C.yellow
 	local progress = Lane.get("Progress") or 0
 	TweenService:Create(fill, TweenInfo.new(0.15), { Size = UDim2.fromScale(progress, 1) }):Play()
 	TweenService:Create(vanIcon, TweenInfo.new(0.15), { Position = UDim2.fromScale(progress, 0.42) }):Play()

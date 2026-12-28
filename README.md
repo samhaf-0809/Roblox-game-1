@@ -10,6 +10,9 @@ builds up as you drive and is kept even after a crash, and the further you get t
 more it pays. Runs with nothing lost build a streak that pays extra, and there is a
 7-day daily reward that grows with your furthest level.
 
+How quickly you finish multiplies what the cargo pays, from x1 for dawdling to about x2.4 on
+the first level and x3.3 on the last. Each vehicle is judged against its own top speed.
+
 24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are
 swapped for new ones, except whatever is loaded, being carried or set down nearby. About
 1 swap in 4 has a rare find: golden, giant or rainbow, and very rarely two or three at
@@ -47,6 +50,9 @@ Where to change things, all in `src/shared`:
 - `Powerups.luau`: the power-ups on the road
 - `Themes.luau`: the colours and scenery of each kind of level
 - `shared/Layout.luau`: where the lanes, sidewalks and shared road stand (three lanes a side, the far side is the near side turned round)
+- `Pace.luau`: how much a quick finish pays
+- `Dressing.luau`: the snow, sand, straw, cracks and puddles lying on the roads
+- `client/Weather.luau`: falling snow and rain, blowing sand and embers
 - `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape

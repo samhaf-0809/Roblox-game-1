@@ -7,11 +7,13 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Dressing = require(Shared:WaitForChild("Dressing"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Props = require(Shared:WaitForChild("Props"))
 local Themes = require(Shared:WaitForChild("Themes"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
+local Weather = require(script.Parent:WaitForChild("Weather"))
 
 local Backdrop = {}
 
@@ -37,7 +39,7 @@ end
 local function light(theme: Themes.Theme)
 	Lighting.ClockTime = theme.time
 	Lighting.GeographicLatitude = 0
-	Lighting.Brightness = 2.4
+	Lighting.Brightness = theme.sunlight or 2.4
 	Lighting.ExposureCompensation = 0
 	Lighting.Ambient = theme.ambient
 	Lighting.OutdoorAmbient = theme.ambient
@@ -52,7 +54,8 @@ local function light(theme: Themes.Theme)
 	local sky = effect("Sky")
 	sky.StarCount, sky.SunAngularSize = 3000, 11
 	local clouds = effect("Clouds", workspace.Terrain)
-	clouds.Cover, clouds.Density, clouds.Enabled = theme.clouds, 0.35, theme.clouds > 0
+	clouds.Cover, clouds.Density, clouds.Enabled = theme.clouds, if theme.smoke then 0.8 else 0.35, theme.clouds > 0
+	clouds.Color = theme.smoke or Color3.new(1, 1, 1)
 end
 
 -- What the air looks like once the change is over.
@@ -166,6 +169,10 @@ local function build(theme: Themes.Theme)
 		rampart(Vector3.new(x2 + past, 0, END), Vector3.new(x1 - past, 0, END), theme.wall, random)
 		tunnel(x1, theme)
 	end
+	if theme.dressing then
+		Props.into(CFrame.new(0, 0.02, MIDDLE) * CFrame.Angles(0, -math.pi / 2, 0), folder)
+		Dressing.lay(theme.dressing, random, Config.STREET_ROAD, x2, x1)
+	end
 	table.clear(plots)
 	for index = 1, Config.LANES do
 		Props.into(Layout.base(index), folder)
@@ -198,6 +205,7 @@ local function refresh()
 		end
 		build(theme)
 		light(theme)
+		Weather.show(theme.weather)
 		local wanted = air(theme)
 		if first then
 			for key, value in wanted do

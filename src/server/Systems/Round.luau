@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Pace = require(Shared:WaitForChild("Pace"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Cargo = require(script.Parent:WaitForChild("Cargo"))
 local Data = require(script.Parent:WaitForChild("Data"))
@@ -198,9 +199,11 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 	end
 
-	-- Every 100 studs driven makes the whole load worth more.
-	local function multiplier(progress: number): number
-		return 1 + Config.DISTANCE_BONUS * progress * Levels.list[level].length / 100
+	-- How well this drive is going for speed so far, and what that multiplies the cargo by.
+	local function speedBonus(current: Van.Van, progress: number): (number, number)
+		local length = Levels.list[level].length
+		local share = Pace.share(progress * length, os.clock() - startedAt, current.vehicle.topSpeed, current.vehicle.acceleration)
+		return Pace.times(share, length), share
 	end
 
 	local function finish(current: Van.Van, crashed: boolean)
@@ -217,14 +220,12 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			rare = rare or item.rare ~= nil
 		end
 		local value = worth(survivors)
-		local times = multiplier(1)
-		local early = math.clamp(1 - seconds / Levels.list[level].bonusSeconds, 0, 1)
+		local times = if crashed then 1 else math.floor(speedBonus(current, 1) * 100 + 0.5) / 100
 		local trip = math.floor(banked + 0.5)
-		local speedy = math.floor(value * Config.SPEED_BONUS * early + 0.5)
 		-- Setting off before an event ends is enough to get its bonus.
 		local lucky = event or Events.current()
 		local boost = if lucky then lucky.pay else 1
-		local pay = math.floor((math.floor(value * times + 0.5) + speedy + trip) * boost * powerPay * bookPay + 0.5)
+		local pay = math.floor((math.floor(value * times + 0.5) + trip) * boost * powerPay * bookPay + 0.5)
 		local stars = 0
 		for index, target in Levels.list[level].stars do
 			if pay >= target then
@@ -258,7 +259,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			safe = not crashed and #survivors >= #list, counts = #list >= Config.STREAK_ITEMS,
 		})
 		local result = {
-			level = level, crashed = crashed, items = list, value = value, times = times, speedy = speedy, trip = trip,
+			level = level, crashed = crashed, items = list, value = value, times = times, seconds = seconds, trip = trip,
 			best = best, pay = pay, stars = stars, order = wanted.text, reward = reward, extra = extra, streak = streak,
 			event = if lucky and boost > 1 then lucky.id else nil,
 			power = if powerPay > 1 then powerPay else nil,
@@ -357,12 +358,15 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		show("Progress", math.floor(progress * 100) / 100)
 		-- Every stretch pays for whatever is still aboard.
 		if progress > furthest then
-			local times = multiplier(progress)
-			banked += (progress - furthest) * worth(loaded) * Config.TRIP_PAY * times
+			banked += (progress - furthest) * worth(loaded) * Config.TRIP_PAY
 			furthest = progress
 			show("Banked", math.floor(banked))
-			local now = event or Events.current()
-			show("Multiplier", math.floor(times * powerPay * bookPay * (if now then now.pay else 1) * 100) / 100)
+		end
+		-- What the cargo would pay if the rest goes like this. It drops for dawdling.
+		if progress > 0.02 then
+			local times, share = speedBonus(current, progress)
+			show("Multiplier", math.floor(times * 10 + 0.5) / 10)
+			show("Pace", if share >= Pace.GREAT then "great" elseif share >= Pace.GOOD then "good" else "slow")
 		end
 		unhook(current, position)
 		if position.Y < Config.FALLEN_Y then

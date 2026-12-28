@@ -18,8 +18,8 @@ export type Result = {
 	crashed: boolean,
 	items: { { name: string, value: number, rare: string?, new: boolean?, fate: string, cost: number? } },
 	value: number,
-	times: number, -- what the distance multiplied the cargo by
-	speedy: number, -- for arriving early
+	times: number, -- what the speed multiplied the cargo by
+	seconds: number,
 	trip: number, -- earned along the way
 	best: number, -- the best run before this one
 	pay: number,
@@ -130,7 +130,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f + $%s speed", Kit.number(result.trip), Kit.number(result.value), result.times, Kit.number(result.speedy)) .. (if result.power then `, all x{result.power}` else "") .. (if result.bookPay then `, book +{math.round((result.bookPay - 1) * 100)}%` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
+	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f speed (%.1fs)", Kit.number(result.trip), Kit.number(result.value), result.times, result.seconds) .. (if result.power then `, all x{result.power}` else "") .. (if result.bookPay then `, book +{math.round((result.bookPay - 1) * 100)}%` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
 	local event = EventKinds.find(result.event)
 	if event then
 		Kit.text(content, `{event.icon} {event.name}: everything x{event.pay}`, 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 137), event.color:Lerp(C.white, 0.35))
