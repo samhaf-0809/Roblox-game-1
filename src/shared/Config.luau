@@ -49,6 +49,7 @@ local Config = {
 	STREAK_ITEMS = 3, -- a safe delivery needs at least this many things aboard
 
 	GRAVITY = 150, -- Roblox's own is 196.2; less gives longer jumps
+	GRAVITY_LEAST = 0.6, -- the smallest share of it, when the event comes on a space level
 	BALANCE_ROAD = 6, -- how strongly a vehicle keeps itself level on the road,
 	BALANCE_AIR = 45, -- and with its front or back wheels off the ground
 	MOTOR_TORQUE = 60000,

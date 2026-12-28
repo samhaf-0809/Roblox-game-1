@@ -3,14 +3,17 @@
 -- front or back wheels have nothing under them. The driver's own computer runs
 -- this for the vehicle it simulates, so it acts at once; the server runs it too.
 local Config = require(script.Parent:WaitForChild("Config"))
+local Levels = require(script.Parent:WaitForChild("Levels"))
 
 local PUSH = 90 -- studs per second, every second
 
 local Balance = {}
 
-local function slip(wheel: BasePart, icy: boolean, iceGrip: number)
+-- `share` is how much of the usual gravity the level has: where a vehicle weighs less its
+-- tyres grip harder, so it floats over ramps but still steers.
+local function slip(wheel: BasePart, icy: boolean, iceGrip: number, share: number)
 	local now = wheel.CurrentPhysicalProperties
-	local grip = if icy then iceGrip else (wheel:GetAttribute("Grip") :: number?) or now.Friction
+	local grip = if icy then iceGrip else math.min(((wheel:GetAttribute("Grip") :: number?) or now.Friction) / share, 2)
 	if math.abs(now.Friction - grip) > 0.01 then
 		wheel.CustomPhysicalProperties = PhysicalProperties.new(now.Density, grip, now.Elasticity, now.FrictionWeight, now.ElasticityWeight)
 	end
@@ -48,8 +51,10 @@ function Balance.step(van: Instance, cargo: Instance?, dt: number)
 			end
 		end
 	end
+	local level = van.Parent and van.Parent:GetAttribute("Level")
+	local place = level and Levels.list[level]
 	for wheel, ahead in wheels do
-		slip(wheel, ice[ahead] == true, if ahead then Config.ICE_GRIP.front else Config.ICE_GRIP.back)
+		slip(wheel, ice[ahead] == true, if ahead then Config.ICE_GRIP.front else Config.ICE_GRIP.back, if place then place.gravity or 1 else 1)
 	end
 	-- Held firmly level at a crawl, a long one would rest on the top of a ramp with its
 	-- driving wheels in the air.

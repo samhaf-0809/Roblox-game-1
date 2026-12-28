@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared:WaitForChild("CargoCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
+local Gravity = require(Shared:WaitForChild("Gravity"))
 local Levels = require(Shared:WaitForChild("Levels"))
 
 export type Item = {
@@ -243,12 +244,38 @@ local function kick(part: BasePart, speed: Vector3)
 	force.Attachment0 = at
 	force.RelativeTo = Enum.ActuatorRelativeTo.World
 	force.ApplyAtCenterOfMass = true
-	force.Force = part.AssemblyMass * (speed / seconds + Vector3.yAxis * workspace.Gravity)
+	force.Force = part.AssemblyMass * (speed / seconds + Vector3.yAxis * Gravity.on(nil, workspace:GetAttribute("Event")))
 	force.Parent = part
 	task.delay(seconds, function()
 		force:Destroy()
 		at:Destroy()
 	end)
+end
+
+-- What is aboard weighs as much as it would on Earth, or every bump in space would empty
+-- the vehicle. Whatever falls out loses the extra weight and drifts away.
+local function ballast(item: Item, level: number?, aboard: boolean)
+	local event = workspace:GetAttribute("Event")
+	local missing = if aboard then Gravity.on(nil, event) - Gravity.on(level, event) else 0
+	local force = item.part:FindFirstChild("Ballast") :: VectorForce?
+	if not force then
+		if missing <= 0 then
+			return
+		end
+		local at = Instance.new("Attachment")
+		at.Parent = item.part
+		local new = Instance.new("VectorForce")
+		new.Name = "Ballast"
+		new.Attachment0 = at
+		new.RelativeTo = Enum.ActuatorRelativeTo.World
+		new.ApplyAtCenterOfMass = true
+		new.Parent = item.part
+		force = new
+	end
+	local push = Vector3.yAxis * -missing * item.part.AssemblyMass;
+	if not (force :: VectorForce).Force:FuzzyEq(push, 0.01) then
+		(force :: VectorForce).Force = push
+	end
 end
 
 -- Where a vehicle takes cargo, measured from the middle of its floor.
@@ -674,6 +701,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			end
 			for _, item in loaded do
 				item.loaded = true
+				ballast(item, parent:GetAttribute("Level"), true)
 				item.velocity = item.part.AssemblyLinearVelocity
 				item.nextHop = os.clock() + random:NextNumber(Config.CHICKEN_HOP_SECONDS[1], Config.CHICKEN_HOP_SECONDS[2])
 				if item.part:CanSetNetworkOwnership() then
@@ -685,7 +713,11 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		-- Runs every frame while driving.
 		risks = function(dt: number, contains: (Vector3) -> boolean)
 			local now = os.clock()
+			local level = parent:GetAttribute("Level")
 			for _, item in items do
+				if item.loaded and item.part.Parent then
+					ballast(item, level, contains(item.part.Position))
+				end
 				local risk = item.def.risk
 				if not risk or not item.loaded or item.broken then
 					continue

@@ -60,6 +60,7 @@ Where to change things, all in `src/shared`:
 - `Dressing.luau`: the snow, sand, straw, cracks and puddles lying on the roads
 - `client/Weather.luau`: falling snow and rain, blowing sand and embers
 - `client/Rollers.luau`: moves the things that cross the road, and how hard they hit
+- `Gravity.luau`: how strongly things fall. The space levels have less, but packed cargo keeps its usual weight
 - `client/Space.luau`: the black hole, planets, stars, comets and shooting stars
 - `Balance.luau`: keeps vehicles level, and helps them off a ledge they are stuck on
 - `client/Glow.luau`: the few real lights that move between whatever glows near the player

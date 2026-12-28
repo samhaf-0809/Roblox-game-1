@@ -20,6 +20,7 @@ export type Level = {
 	price: number, -- cash to open it
 	theme: string,
 	world: World?, -- on land unless given
+	gravity: number?, -- as a share of the usual
 	color: Color3,
 	length: number,
 	stars: { number },
@@ -204,6 +205,7 @@ local list: { Level } = {
 		price = 12000000,
 		theme = "moon",
 		world = "space",
+		gravity = 0.6,
 		color = Color3.fromRGB(120, 140, 190),
 		length = 1050,
 		stars = { 80000, 220000, 450000 },
@@ -222,6 +224,7 @@ local list: { Level } = {
 		price = 40000000,
 		theme = "mars",
 		world = "space",
+		gravity = 0.75,
 		color = Color3.fromRGB(232, 96, 60),
 		length = 1150,
 		stars = { 130000, 380000, 750000 },
@@ -240,14 +243,15 @@ local list: { Level } = {
 		price = 150000000,
 		theme = "void",
 		world = "space",
+		gravity = 0.75,
 		color = Color3.fromRGB(150, 70, 240),
 		length = 1250,
 		stars = { 240000, 700000, 1500000 },
 		always = { "Tiny black hole", "Unstable core" },
 		cargo = { "Fallen star", "Cosmic crown", "Time machine", "Pocket planet", "Martian egg", "Mars rover", "Plasma ball", "Red crystal" },
 		obstacles = {
-			bridge(-80, 80, 18), roller(-198, 3.8), shutRight(-250, 20), ramp(-305, 8), bridge(-390, 45, 17, 6), bridge(-480, 45, 17, -6), bridge(-570, 45, 17, 6),
-			left(-655, 3.4), right(-682, 3.4), roller(-725, 3.8), shutLeft(-778, 20), bridge(-820, 120, 16), bump(-975, 1.7), bump(-988, 1.7), bump(-1001, 1.7),
+			bridge(-80, 80, 18), roller(-198, 3.8), shutRight(-250, 20), ramp(-296, 5), bridge(-390, 45, 17, 6), bridge(-480, 45, 17, -6), bridge(-570, 45, 17, 6),
+			left(-655, 3.4), right(-682, 3.4), roller(-725, 3.8), shutLeft(-770, 18), bridge(-832, 108, 16), bump(-975, 1.7), bump(-988, 1.7), bump(-1001, 1.7),
 			roller(-1045, 3.6), ramp(-1090, 8), bridge(-1168, 55, 16),
 		},
 	},
