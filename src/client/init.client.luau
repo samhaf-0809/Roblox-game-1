@@ -14,6 +14,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Gravity = require(Shared:WaitForChild("Gravity"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Backdrop = require(script:WaitForChild("Backdrop"))
+local Carry = require(script:WaitForChild("Carry"))
 local Effects = require(script:WaitForChild("Effects"))
 local Guide = require(script:WaitForChild("Guide"))
 local Hud = require(script:WaitForChild("Hud"))
@@ -39,7 +40,7 @@ gui.DisplayOrder = 5 -- open menus cover the touch jump button
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local rotateCargo, restartRun, pickLevel = remote("RotateCargo"), remote("RestartRun"), remote("PickLevel")
+local restartRun, pickLevel = remote("RestartRun"), remote("PickLevel")
 local buyUpgrade, buyLevelRemote = remote("BuyUpgrade"), remote("BuyLevel")
 local buyVehicle, useVehicle = remote("BuyVehicle"), remote("UseVehicle")
 local keepFind, sellFind, collectShowroom = remote("KeepFind"), remote("SellFind"), remote("CollectShowroom")
@@ -62,9 +63,6 @@ end
 local function restart()
 	Results.hide()
 	restartRun:FireServer()
-end
-local function rotate()
-	rotateCargo:FireServer()
 end
 
 -- Opens Roblox's own list of friends to invite. Some accounts aren't allowed to.
@@ -93,8 +91,9 @@ end
 local latest: Menus.Profile? = nil
 
 Lane.start()
+Carry.start()
 Backdrop.start()
-Hud.start(gui, { rotate = rotate, restart = restart, invite = invite })
+Hud.start(gui, { rotate = Carry.rotate, restart = restart, invite = invite })
 Results.start(gui, {
 	again = restart,
 	buyLevel = buyLevel,
@@ -255,9 +254,10 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
-UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == Enum.KeyCode.R then
-		rotate()
+-- Dragging marks every key as used, so ask about typing instead.
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.R and not UserInputService:GetFocusedTextBox() then
+		Carry.rotate()
 	end
 end)
 

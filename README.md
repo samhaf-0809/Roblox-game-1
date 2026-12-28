@@ -71,6 +71,7 @@ Where to change things, all in `src/shared`:
 - `client/Glow.luau`: the few real lights that move between whatever glows near the player
 - `client/Offline.luau`: the banner about offline earnings over the Esc menu
 - `shared/Jobs.luau`: the hourly, daily and weekly jobs, what they pay and when they change; `client/Jobs.luau` is their menu
+- `client/Carry.luau`: carrying cargo on the player's own computer, so it keeps up with the cursor
 - `client/Phone.luau`: moves the buttons and text to the sides on phones and tablets
 - `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets. Saves keep levels by number, so putting one in the middle needs `moved` there and `relayout` in `server/Systems/Data.luau` brought up to date

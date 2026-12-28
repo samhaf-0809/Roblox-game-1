@@ -1,0 +1,184 @@
+--!strict
+-- Carrying cargo. The item follows the cursor on this player's own computer, so there is
+-- no wait for the server; that only says who may pick up what, and where it was put down.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local WALL = 0.9 -- how far in from the edge of a bed its walls reach
+local HOVER = 0.5 -- the gap under something being carried
+local QUICK = 40 -- how closely it follows; more is stiffer
+local PATIENCE = 2 -- seconds to wait for the server's answer
+
+type Load = {
+	part: BasePart,
+	lane: Instance,
+	home: CFrame, -- where it was
+	at: CFrame, -- where it is now
+	turn: CFrame,
+	ray: Ray,
+	drops: number, -- how often it will have been put down before this
+	askedAt: number, -- when the server was last told something
+	down: CFrame?, -- where it was let go of, until the server puts it there
+}
+
+local Carry = {}
+
+local me = Players.LocalPlayer
+local loads: { [BasePart]: Load } = {}
+local current: Load? = nil
+
+-- How far a thing this size reaches from its middle along X, Y and Z when turned like this.
+local function reach(size: Vector3, turn: CFrame): Vector3
+	local right, up, look = turn.RightVector, turn.UpVector, turn.LookVector
+	return (right:Abs() * size.X + up:Abs() * size.Y + look:Abs() * size.Z) / 2
+end
+
+-- It floats just above where it would land. Pointing anywhere at the vehicle keeps it
+-- inside the walls.
+local function follow(load: Load): CFrame
+	local origin, direction = load.ray.Origin, load.ray.Direction.Unit
+	local ignore: { Instance } = { load.part.Parent :: Instance }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	local cargo = load.lane:FindFirstChild("Cargo")
+	for _, model in if cargo then cargo:GetChildren() else {} do
+		local part = model:IsA("Model") and model.PrimaryPart
+		if part and part:GetAttribute("Holder") then
+			table.insert(ignore, model)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local result = workspace:Raycast(origin, direction * 150, params)
+	local point = if result then result.Position else origin + direction * 40 -- pointing at the sky
+	local size = load.part.Size
+	local half = reach(size, load.turn).Y
+	local van = load.lane:FindFirstChild("Van")
+	local frame = van and van:GetAttribute("BedFrame") :: CFrame?
+	local top = point.Y
+	local onVan = false
+	if van and frame then
+		local width, front, back = van:GetAttribute("BedWidth") :: number, van:GetAttribute("BedFront") :: number, van:GetAttribute("BedBack") :: number
+		top = math.max(top, van:GetAttribute("BedTop") :: number)
+		local inside = frame:PointToObjectSpace(point)
+		if (result and result.Instance:IsDescendantOf(van)) or (math.abs(inside.X) < width / 2 and inside.Z > front and inside.Z < back) then
+			onVan = true
+			local around = reach(size, frame.Rotation:Inverse() * load.turn)
+			-- Something too big for the bed goes in the middle of it.
+			local sideways = math.max(0, width / 2 - WALL - around.X)
+			local first, last = front + WALL + around.Z, back - WALL - around.Z
+			local z = if first > last then (front + back) / 2 else math.clamp(inside.Z, first, last)
+			point = frame:PointToWorldSpace(Vector3.new(math.clamp(inside.X, -sideways, sideways), inside.Y, z))
+		end
+	end
+	if not onVan and result and direction.Y < 0 then
+		-- Its middle, not its underside, goes on the cursor.
+		local lift = math.min(half, (origin.Y - point.Y) / 2)
+		point += direction * (lift / direction.Y)
+	end
+	params.RespectCanCollide = true
+	top += half + 6
+	local landing = workspace:Blockcast(CFrame.new(point.X, top, point.Z) * load.turn, size, Vector3.yAxis * -60, params)
+	local height = if landing then top - landing.Distance else point.Y + half
+	return CFrame.new(point.X, height + HOVER, point.Z) * load.turn
+end
+
+local function step(dt: number)
+	for part, load in loads do
+		if not part:IsDescendantOf(workspace) or (part:GetAttribute("Drops") or 0) > load.drops then
+			loads[part] = nil -- gone, or put down
+		elseif part:GetAttribute("Holder") ~= me.UserId and os.clock() - load.askedAt > PATIENCE then
+			part.CFrame = load.home -- the server said no
+			loads[part] = nil
+		else
+			local goal = load.down or follow(load)
+			load.at = load.at:Lerp(goal, 1 - math.exp(-dt * QUICK))
+			part.CFrame = load.at
+			if not part.Anchored then
+				part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+				local hold, steady = part:FindFirstChildOfClass("AlignPosition"), part:FindFirstChildOfClass("AlignOrientation")
+				if hold and steady then
+					hold.Position, steady.CFrame = load.at.Position, load.turn -- holds it up between frames
+				end
+			end
+		end
+		if loads[part] == nil and current == load then
+			current = nil
+		end
+	end
+end
+
+-- A quarter turn, tipping over as well so every side can face down.
+function Carry.rotate()
+	if current then
+		current.turn = CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 2, 0, 0) * current.turn
+	end
+end
+
+function Carry.start()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local grab, drop = remotes:WaitForChild("GrabCargo") :: RemoteEvent, remotes:WaitForChild("DropCargo") :: RemoteEvent
+
+	local function letGo()
+		local load = current
+		if load then
+			current = nil
+			load.down = follow(load)
+			load.askedAt = os.clock()
+			drop:FireServer(load.down)
+			load.part.CollisionGroup = "Loose" -- as the server will; until then it couldn't be picked up again
+		end
+	end
+
+	local function attach(detector: Instance)
+		local part = detector.Parent
+		local model = part and part.Parent
+		local lane = model and model:FindFirstAncestorOfClass("Folder") and (model.Parent :: Instance).Parent
+		if not detector:IsA("DragDetector") or not part or not part:IsA("BasePart") or not lane then
+			return
+		end
+		detector:SetPermissionPolicyFunction(function(player: Player?): boolean
+			return player == me and (lane:GetAttribute("Owner") == me.UserId or lane:GetAttribute(`Friend{me.UserId}`) == true)
+		end)
+		detector:SetDragStyleFunction(function(): CFrame?
+			return nil -- `step` moves it
+		end)
+		detector.DragStart:Connect(function(_, ray: Ray)
+			letGo()
+			local holder = part:GetAttribute("Holder")
+			if holder and holder ~= me.UserId then
+				return -- somebody else has it
+			end
+			-- Picked up again before the server has heard that it was put down.
+			local before = loads[part]
+			local drops = if before then before.drops + 1 else part:GetAttribute("Drops") or 0
+			local load: Load = { part = part, lane = lane, home = part.CFrame, at = part.CFrame, turn = part.CFrame.Rotation, ray = ray, drops = drops, askedAt = os.clock() }
+			loads[part], current = load, load
+			grab:FireServer(model)
+		end)
+		detector.DragContinue:Connect(function(_, ray: Ray)
+			if current and current.part == part then
+				current.ray = ray
+			end
+		end)
+		detector.DragEnd:Connect(function()
+			if current and current.part == part then
+				letGo()
+			end
+		end)
+	end
+
+	local lanes = workspace:WaitForChild("Lanes")
+	lanes.DescendantAdded:Connect(attach)
+	for _, instance in lanes:GetDescendants() do
+		attach(instance)
+	end
+	RunService:BindToRenderStep("Carry", Enum.RenderPriority.Camera.Value + 1, step)
+end
+
+return Carry

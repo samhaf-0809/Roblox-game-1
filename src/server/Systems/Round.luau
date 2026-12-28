@@ -29,7 +29,8 @@ export type Round = {
 	restock: (sure: Cargo.Find?) -> boolean, -- new things at the depot right away; false if it can't
 	level: () -> number,
 	power: (kind: Powerups.Kind) -> (), -- certain to be on the road next drive
-	rotate: (player: Player) -> (),
+	grab: (player: Player, model: unknown) -> (),
+	drop: (player: Player, at: unknown) -> (),
 	forget: (player: Player) -> (),
 	close: () -> (),
 }
@@ -453,7 +454,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		power = function(kind: Powerups.Kind)
 			certain = kind
 		end,
-		rotate = cargo.rotateHeld,
+		grab = cargo.grab,
+		drop = cargo.drop,
 		forget = cargo.forget,
 		close = function()
 			run += 1

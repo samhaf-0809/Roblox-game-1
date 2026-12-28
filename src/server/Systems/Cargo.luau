@@ -1,5 +1,5 @@
 --!strict
--- One lane's cargo: the things to pack, dragging them, and the risky ones.
+-- One lane's cargo: the things to pack, who is carrying them, and the risky ones.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,7 +20,6 @@ export type Item = {
 	detector: DragDetector,
 	hold: AlignPosition, -- carries it while somebody has hold of it
 	steady: AlignOrientation,
-	turn: CFrame,
 	loaded: boolean, -- was in the van when it set off
 	broken: boolean,
 	danger: number, -- 0 to 100: cracks in glass, heat in a bomb
@@ -171,13 +170,7 @@ local function unmark(item: Item)
 	end
 end
 
-local WALL = 0.9 -- how far in from the edge of a bed its walls reach
-local HOVER = 0.5 -- the gap under something being carried
-
--- How far the part reaches below its centre at this rotation.
-local function halfHeight(size: Vector3, rotation: CFrame): number
-	return (math.abs(rotation.RightVector.Y) * size.X + math.abs(rotation.UpVector.Y) * size.Y + math.abs(rotation.LookVector.Y) * size.Z) / 2
-end
+local REACH = 100 -- how far from themselves anyone can pick up or put down
 
 -- A different pick from the level's cargo each run.
 local function choose(random: Random, level: Levels.Level): { string }
@@ -295,7 +288,8 @@ export type Cargo = {
 	handTo: (driver: Player) -> (),
 	depart: (driver: Player?, loaded: { Item }) -> (),
 	risks: (dt: number, contains: (Vector3) -> boolean) -> (),
-	rotateHeld: (player: Player) -> (),
+	grab: (player: Player, model: unknown) -> (),
+	drop: (player: Player, at: unknown) -> (),
 	forget: (player: Player) -> (),
 }
 
@@ -307,7 +301,6 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 	local items: { Item } = {}
 	local held: { [Player]: Item } = {}
-	local bed: Bed? = nil
 	local random = Random.new()
 	local dry, lastSeed, certain = 0, 0, false -- runs since the last rare find
 	local dull = 0 -- swaps since the last one
@@ -316,14 +309,17 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		effect(item.def.noise or item.def.risk or "thud", item.part.Position)
 	end
 
-	-- Puts it down where it hangs, or just above whatever is already there.
-	local function letGo(item: Item)
+	-- Puts it down at `where`, or just above whatever is already there.
+	local function letGo(item: Item, where: CFrame?)
 		local part = item.part
 		if part.CollisionGroup ~= "Held" or not part.Parent then
 			return
 		end
 		item.moved = os.clock()
 		item.hold.Enabled, item.steady.Enabled = false, false
+		if part:CanSetNetworkOwnership() then
+			part:SetNetworkOwner(nil)
+		end
 		local params = OverlapParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		local ignore: { Instance } = { item.model }
@@ -337,7 +333,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end
 		params.FilterDescendantsInstances = ignore
 		params.RespectCanCollide = true
-		local at = part.CFrame
+		local at = where or part.CFrame
 		for _ = 1, 60 do
 			if #workspace:GetPartBoundsInBox(at, part.Size - Vector3.one * 0.1, params) == 0 then
 				break
@@ -347,83 +343,24 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		part.CFrame = at
 		part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 		part.CollisionGroup = "Loose"
+		part:SetAttribute("Holder", nil)
+		part:SetAttribute("Drops", (part:GetAttribute("Drops") or 0) + 1) -- tells whoever carried it to stop
 	end
 
+	local function near(player: Player, position: Vector3): boolean
+		local root = player.Character and player.Character.PrimaryPart
+		return root ~= nil and (root.Position - position).Magnitude < REACH -- false for a position that isn't a number
+	end
+
+	-- Players carry things on their own computers (client/Carry.luau) and ask here.
 	local function makeDraggable(item: Item)
 		local detector = item.detector
+		detector.RunLocally = true
 		detector.DragStyle = Enum.DragDetectorDragStyle.Scriptable
 		detector.ResponseStyle = Enum.DragDetectorResponseStyle.Custom -- its own pull drifts off the cursor
 		detector.MaxActivationDistance = 70
 		detector.PermissionPolicy = Enum.DragDetectorPermissionPolicy.Scriptable
-		detector:SetPermissionPolicyFunction(function(player: Player?): boolean
-			return player ~= nil and may(player)
-		end)
 		detector.Parent = item.part
-
-		-- A carried item floats just above where it would land. Pointing anywhere at
-		-- the vehicle keeps it inside the walls.
-		local function follow(cursorRay: Ray)
-			local origin, direction = cursorRay.Origin, cursorRay.Direction.Unit
-			local ignore: { Instance } = {}
-			for _, player in Players:GetPlayers() do
-				if player.Character then
-					table.insert(ignore, player.Character)
-				end
-			end
-			for _, other in held do
-				table.insert(ignore, other.model)
-			end
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.FilterDescendantsInstances = ignore
-			local result = workspace:Raycast(origin, direction * 150, params)
-			local point = if result then result.Position else origin + direction * 40 -- pointing at the sky
-			local size = item.part.Size
-			local half = halfHeight(size, item.turn)
-			local room = bed
-			local inside = room and room.frame:PointToObjectSpace(point)
-			if room and inside and ((result and result.Instance:IsDescendantOf(room.model)) or (math.abs(inside.X) < room.width / 2 and inside.Z > room.front and inside.Z < room.back)) then
-				local turn = room.frame.Rotation:Inverse() * item.turn
-				local across = (math.abs(turn.RightVector.X) * size.X + math.abs(turn.UpVector.X) * size.Y + math.abs(turn.LookVector.X) * size.Z) / 2
-				local along = (math.abs(turn.RightVector.Z) * size.X + math.abs(turn.UpVector.Z) * size.Y + math.abs(turn.LookVector.Z) * size.Z) / 2
-				-- Something too big for the bed goes in the middle of it.
-				local sideways = math.max(0, room.width / 2 - WALL - across)
-				local first, last = room.front + WALL + along, room.back - WALL - along
-				local z = if first > last then (room.front + room.back) / 2 else math.clamp(inside.Z, first, last)
-				point = room.frame:PointToWorldSpace(Vector3.new(math.clamp(inside.X, -sideways, sideways), inside.Y, z))
-			elseif result and direction.Y < 0 then
-				-- Its middle, not its underside, goes on the cursor.
-				local lift = math.min(half, (origin.Y - point.Y) / 2)
-				point += direction * (lift / direction.Y)
-			end
-			params.RespectCanCollide = true
-			local top = math.max(point.Y, if room then room.top else 0) + half + 6
-			local landing = workspace:Blockcast(CFrame.new(point.X, top, point.Z) * item.turn, size, Vector3.yAxis * -60, params)
-			local height = if landing then top - landing.Distance else point.Y + half
-			item.hold.Position = Vector3.new(point.X, height + HOVER, point.Z)
-		end
-		detector:SetDragStyleFunction(function(cursorRay: Ray): CFrame?
-			if item.hold.Enabled then
-				follow(cursorRay)
-			end
-			return nil
-		end)
-		detector.DragStart:Connect(function(player: Player, cursorRay: Ray)
-			held[player] = item
-			unmark(item)
-			item.turn = item.part.CFrame.Rotation
-			-- Waiting cargo is fixed to the spot, which costs nothing to simulate.
-			item.part.Anchored = false
-			item.part.CollisionGroup = "Held" -- touches nothing, so it can't snag on a wall
-			item.part:SetNetworkOwner(nil)
-			item.steady.CFrame = item.turn
-			follow(cursorRay)
-			item.hold.Enabled, item.steady.Enabled = true, true
-		end)
-		detector.DragEnd:Connect(function(player: Player)
-			held[player] = nil
-			letGo(item)
-		end)
 	end
 
 	local function slotAt(slot: number): Vector3
@@ -464,7 +401,6 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			detector = Instance.new("DragDetector"),
 			hold = hold,
 			steady = steady,
-			turn = part.CFrame.Rotation,
 			loaded = false,
 			broken = false,
 			danger = 0,
@@ -674,7 +610,9 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end,
 
 		setBed = function(new: Bed)
-			bed = new
+			for name, value in { BedFrame = new.frame, BedWidth = new.width, BedFront = new.front, BedBack = new.back, BedTop = new.top } :: { [string]: any } do
+				new.model:SetAttribute(name, value) -- for whoever is carrying something
+			end
 		end,
 
 		-- The driver's computer moves the van, so it has to move the cargo as well,
@@ -756,12 +694,33 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			end
 		end,
 
-		rotateHeld = function(player: Player)
+		grab = function(player: Player, model: unknown)
+			for _, item in items do
+				local part = item.part
+				if item.model == model and item.detector.Enabled and not part:GetAttribute("Holder") and may(player) and near(player, part.Position) then
+					local before = held[player]
+					if before then
+						letGo(before)
+					end
+					held[player] = item
+					unmark(item)
+					-- Waiting cargo is fixed to the spot, which costs nothing to simulate.
+					part.Anchored = false
+					part.CollisionGroup = "Held" -- touches nothing, so it can't snag on a wall
+					item.hold.Position, item.steady.CFrame = part.Position, part.CFrame.Rotation
+					item.hold.Enabled, item.steady.Enabled = true, true
+					part:SetNetworkOwner(player)
+					part:SetAttribute("Holder", player.UserId)
+					return
+				end
+			end
+		end,
+
+		drop = function(player: Player, at: unknown)
 			local item = held[player]
 			if item then
-				-- Turn a quarter around, tipping over as well so every side can face down.
-				item.turn = CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 2, 0, 0) * item.turn
-				item.steady.CFrame = item.turn
+				held[player] = nil
+				letGo(item, if typeof(at) == "CFrame" and near(player, at.Position) and at.Rotation == at.Rotation then at:Orthonormalize() else nil)
 			end
 		end,
 

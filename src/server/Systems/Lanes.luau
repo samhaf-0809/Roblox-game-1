@@ -252,10 +252,18 @@ function Lanes.start(folder: Folder)
 			lane.round.pick(bought)
 		end
 	end
-	Progress.listen("RotateCargo", 0.1, function(player)
+	-- No wait between these: a drop that was ignored would leave the thing in the air.
+	Progress.listen("GrabCargo", 0, function(player, model)
 		for _, lane in lanes do
 			if lane.round then
-				lane.round.rotate(player)
+				lane.round.grab(player, model)
+			end
+		end
+	end)
+	Progress.listen("DropCargo", 0, function(player, at)
+		for _, lane in lanes do
+			if lane.round then
+				lane.round.drop(player, at)
 			end
 		end
 	end)
