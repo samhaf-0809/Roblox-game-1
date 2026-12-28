@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Luck = require(Shared:WaitForChild("Luck"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Book = require(script.Parent:WaitForChild("Book"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -46,6 +47,11 @@ local rotate: TextButton
 local startOver: TextButton
 local toast: TextLabel
 local shownCash: number? = nil
+local profileNow: Menus.Profile? = nil
+local luckPill: Frame
+local luckTotal: TextLabel
+local luckParts: TextLabel
+local shownLuck: number? = nil
 local toastId = 0
 
 local MONEY = Color3.fromRGB(150, 255, 70)
@@ -61,7 +67,30 @@ local function floatGain(amount: number)
 	end)
 end
 
+-- How much likelier rare finds are right now, and what it is made of.
+local function showLuck()
+	if not profileNow or not luckTotal then
+		return
+	end
+	local total, parts = Luck.of(profileNow.upgrades, profileNow.book, workspace:GetAttribute("Event"))
+	luckTotal.Text = `{Luck.text(total)} luck`
+	local from = {}
+	for _, part in { { "Charm", parts.charm }, { "Book", parts.book }, { "Event", parts.event } } do
+		if part[2] :: number > 1 then
+			table.insert(from, `{part[1]} {Luck.text(part[2] :: number)}`)
+		end
+	end
+	luckParts.Text = if #from > 0 then table.concat(from, "  ") else "Upgrade to raise it"
+	luckPill.BackgroundColor3 = if parts.event > 1 then C.yellow else C.green
+	if shownLuck and math.abs(total - shownLuck) > 0.001 then
+		Kit.pop(luckPill, 0.6)
+	end
+	shownLuck = total
+end
+
 function Hud.setProfile(profile: Menus.Profile)
+	profileNow = profile
+	showLuck()
 	if shownCash and profile.cash > shownCash then
 		Kit.pop(cash, 1.3)
 		floatGain(profile.cash - shownCash)
@@ -157,7 +186,12 @@ local function events(gui: ScreenGui)
 
 	local swap = Kit.text(holder, "", 20, UDim2.fromOffset(236, 26), UDim2.new(0, 0, 1, 6), C.yellow, { TextXAlignment = Enum.TextXAlignment.Right })
 
-	local rare = Kit.text(holder, "", 22, UDim2.fromOffset(236, 58), UDim2.new(0, 0, 1, 34), Color3.fromRGB(255, 120, 230), { TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top })
+	luckPill = Kit.card(holder, 290, 70, UDim2.new(0, -54, 1, 38), C.green)
+	Kit.icon(luckPill, "clover", 40, UDim2.fromOffset(30, 23), "🍀")
+	luckTotal = Kit.text(luckPill, "x1 luck", 29, UDim2.fromOffset(220, 34), UDim2.fromOffset(56, 5), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+	luckParts = Kit.text(luckPill, "", 18, UDim2.fromOffset(274, 24), UDim2.fromOffset(8, 41), C.white)
+
+	local rare = Kit.text(holder, "", 22, UDim2.fromOffset(236, 58), UDim2.new(0, 0, 1, 114), Color3.fromRGB(255, 120, 230), { TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top })
 
 	local splash = Kit.box(gui, UDim2.fromOffset(700, 130), UDim2.fromScale(0.5, 0.4), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 9 })
 	Kit.fit(gui, splash, 1000, 600)
@@ -183,9 +217,11 @@ local function events(gui: ScreenGui)
 		end
 	end
 	workspace:GetAttributeChangedSignal("Event"):Connect(show)
+	workspace:GetAttributeChangedSignal("Event"):Connect(showLuck)
 	show()
 	Lane.changed:Connect(function()
 		holder.Visible = Lane.get("Phase") ~= "Results"
+		luckPill.Visible = Lane.get("Phase") == "Packing"
 		rare.Text = if Lane.get("Phase") == "Packing" and Lane.get("Rare") then `At the depot: {Lane.get("Rare")}` else ""
 	end)
 	task.spawn(function()
@@ -291,6 +327,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	Kit.text(dial, "SPEED", 22, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 64), C.yellow)
 
 	events(gui)
+	showLuck()
 	helping = Kit.text(gui, "", 26, UDim2.fromOffset(420, 34), UDim2.new(0.5, 0, 1, -84), C.yellow, { AnchorPoint = Vector2.new(0.5, 1) })
 
 	toast = Kit.text(gui, "", 22, UDim2.fromOffset(0, 46), UDim2.new(0.5, 0, 1, -140), C.white, {

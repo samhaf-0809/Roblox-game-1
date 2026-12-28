@@ -21,7 +21,8 @@ and later levels expect a better engine. The last upgrade levels are priced for 
 swapped for new ones, except whatever is loaded, being carried or set down nearby. About
 1 swap in 4 has a rare find: golden, giant or rainbow, and very rarely two or three at
 once, which multiplies the price. Two garage upgrades make swaps quicker (down to 12
-seconds) and rare finds likelier (up to twice as likely).
+seconds) and rare finds likelier (up to 2.5 times). So does the collection book, by 1% for every 5 entries, and
+the lucky event. The counter on the right of the screen shows all of it multiplied together.
 
 A timed event starts every eight minutes and lasts three: low gravity (1.5x cash), lucky
 finds (3x more rare finds) or cash rush (2x cash).
@@ -54,6 +55,7 @@ Where to change things, all in `src/shared`:
 - `Powerups.luau`: the power-ups on the road
 - `Themes.luau`: the colours and scenery of each kind of level
 - `shared/Layout.luau`: where the lanes, sidewalks and shared road stand (three lanes a side, the far side is the near side turned round)
+- `Luck.luau`: what makes rare finds likelier
 - `Pace.luau`: how much driving fast pays
 - `Dressing.luau`: the snow, sand, straw, cracks and puddles lying on the roads
 - `client/Weather.luau`: falling snow and rain, blowing sand and embers

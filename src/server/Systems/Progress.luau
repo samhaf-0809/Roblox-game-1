@@ -8,6 +8,7 @@ local Book = require(Shared:WaitForChild("Book"))
 local Config = require(Shared:WaitForChild("Config"))
 local Daily = require(Shared:WaitForChild("Daily"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Luck = require(Shared:WaitForChild("Luck"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Data = require(script.Parent:WaitForChild("Data"))
@@ -89,10 +90,16 @@ function Progress.level(player: Player): number
 	return if profile then math.min(profile.level, #Levels.list) else 1
 end
 
--- Seconds between swaps at their depot, and their luck.
-function Progress.depot(player: Player): (number, number)
+-- Seconds between swaps at their depot.
+function Progress.swapSeconds(player: Player): number
 	local profile = Data.get(player)
-	return Upgrades.depot(if profile then profile.upgrades else {})
+	return (Upgrades.depot(if profile then profile.upgrades else {}))
+end
+
+-- How many times likelier rare finds are for them during `event`.
+function Progress.luck(player: Player, event: string?): number
+	local profile = Data.get(player)
+	return (Luck.of(if profile then profile.upgrades else {}, if profile then profile.book else {}, event))
 end
 
 -- What this player drives, with their upgrades.

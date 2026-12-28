@@ -118,15 +118,13 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 	end
 
-	-- Their luck upgrade and a lucky event multiply.
 	local function luck(): number
-		local _, times = Progress.depot(owner)
 		local now = Events.current()
-		return times * (if now then now.lucky else 1)
+		return Progress.luck(owner, if now then now.id else nil)
 	end
 
 	local function countdown()
-		local seconds = Progress.depot(owner)
+		local seconds = Progress.swapSeconds(owner)
 		swapAt = os.clock() + seconds
 		show("SwapAt", workspace:GetServerTimeNow() + seconds)
 	end

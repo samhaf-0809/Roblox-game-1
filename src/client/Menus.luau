@@ -8,6 +8,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Daily = require(Shared:WaitForChild("Daily"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Rules = require(Shared:WaitForChild("ShowroomRules"))
+local Luck = require(Shared:WaitForChild("Luck"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
@@ -224,7 +225,7 @@ local function effect(id: string, owned: number): string
 	end
 	local seconds, luck = Upgrades.depot({ [id] = owned })
 	if id == "luck" then
-		return `Luck {math.floor(luck * 100 + 0.5)}%`
+		return `Luck {Luck.text(luck)}`
 	elseif id == "swaps" then
 		return `Seconds {seconds}`
 	end

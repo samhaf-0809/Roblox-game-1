@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Book"))
 local Levels = require(Shared:WaitForChild("Levels"))
+local Luck = require(Shared:WaitForChild("Luck"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
@@ -19,19 +20,9 @@ local ACROSS, WIDE, TALL = 5, 146, 164
 local latest: Rules.Found = {}
 local seen: number? = nil -- how much was in it when last looked at
 
-local function filled(found: Rules.Found): number
-	local count = 0
-	for page in Rules.pages do
-		for _, kind in Rules.kinds do
-			count += Rules.count(found, page, kind)
-		end
-	end
-	return count
-end
-
 -- Whether something has gone in since the book was last open.
 function Book.unseen(): boolean
-	return seen ~= nil and filled(latest) > seen
+	return seen ~= nil and Rules.filled(latest) > seen
 end
 
 -- Returns the panel and what to do whenever the profile changes.
@@ -39,7 +30,7 @@ function Book.build(holder: Instance, close: () -> ()): (Frame, (any) -> ())
 	local panel, content = Kit.panel(holder, "Collection Book", "book", C.red, 1010, 572, close)
 	local page, kind = 1, Rules.kinds[1]
 	local header = panel:FindFirstChild("Header") :: Frame
-	local boost = Kit.text(header, "", 25, UDim2.fromOffset(390, 44), UDim2.new(1, -470, 0, 10), C.yellow, { TextXAlignment = Enum.TextXAlignment.Right })
+	local boost = Kit.text(header, "", 20, UDim2.fromOffset(420, 44), UDim2.new(1, -500, 0, 10), C.yellow, { TextXAlignment = Enum.TextXAlignment.Right })
 	local cards = Kit.box(content, UDim2.fromOffset(770, 344), UDim2.fromOffset(204, 82), C.ink, { BackgroundTransparency = 1 })
 	local line = Kit.text(content, "", 21, UDim2.fromOffset(770, 34), UDim2.fromOffset(204, 436), C.white)
 	local drawn = ""
@@ -66,7 +57,7 @@ function Book.build(holder: Instance, close: () -> ()): (Frame, (any) -> ())
 			tab.count.TextColor3 = if count == size then C.yellow else C.white
 			tab.button.BackgroundColor3 = if each == kind then C.orange else C.grey
 		end
-		boost.Text = `{filled(latest)}/{Rules.total} found   +{math.round((Rules.boost(latest) - 1) * 100)}% pay`
+		boost.Text = `{Rules.filled(latest)}/{Rules.total} found   +{math.round((Rules.boost(latest) - 1) * 100)}% pay   +{math.round((Luck.book(latest) - 1) * 100)}% luck`
 		line.Text = if Rules.isFull(latest, page, kind)
 			then `Page finished! All your runs pay {kind.boost}% more, forever`
 			else `Deliver {if kind.id == "normal" then "everything" else `every {kind.name} one`} on this page for +{kind.boost}% pay forever`
@@ -97,7 +88,7 @@ function Book.build(holder: Instance, close: () -> ()): (Frame, (any) -> ())
 
 	local function look()
 		if panel.Visible then
-			seen = filled(latest)
+			seen = Rules.filled(latest)
 			draw()
 		end
 	end
@@ -138,7 +129,7 @@ function Book.build(holder: Instance, close: () -> ()): (Frame, (any) -> ())
 
 	return panel, function(profile)
 		latest = profile.book
-		seen = seen or filled(latest)
+		seen = seen or Rules.filled(latest)
 		look()
 	end
 end

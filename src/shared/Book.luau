@@ -54,6 +54,17 @@ function Book.count(found: Found, page: number, kind: Kind): number
 	return count
 end
 
+-- How many entries are found in the whole book.
+function Book.filled(found: Found): number
+	local count = 0
+	for page in Book.pages do
+		for _, kind in Book.kinds do
+			count += Book.count(found, page, kind)
+		end
+	end
+	return count
+end
+
 function Book.isFull(found: Found, page: number, kind: Kind): boolean
 	return Book.count(found, page, kind) == #Book.pages[page]
 end
