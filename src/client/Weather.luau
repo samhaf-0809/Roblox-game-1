@@ -9,7 +9,7 @@ local rgb = Color3.fromRGB
 local SOFT = "rbxasset://textures/particles/smoke_main.dds"
 
 -- Some come with a second thing in the air.
-local ALSO: { [string]: string } = { embers = "ash" }
+local ALSO: { [string]: string } = { embers = "ash", bubbles = "slime" }
 
 type Look = {
 	size: Vector3, -- of the space it starts in,
@@ -43,6 +43,10 @@ local LOOKS: { [string]: Look } = {
 	bubbles = {
 		size = Vector3.new(90, 1, 90), above = 0, ground = true, face = Enum.NormalId.Top,
 		set = { Rate = 16, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(16, 16), Size = NumberSequence.new(0.35, 0.9), Color = ColorSequence.new(rgb(176, 255, 110)), Transparency = fade(0.25), LightEmission = 0.4, LightInfluence = 0 },
+	},
+	slime = { -- a drizzle, thicker and slower than rain
+		size = Vector3.new(90, 1, 90), above = 30, face = Enum.NormalId.Bottom,
+		set = { Rate = 90, Lifetime = NumberRange.new(1.2, 1.5), Speed = NumberRange.new(32, 42), SpreadAngle = Vector2.new(2, 2), Size = NumberSequence.new(0.9), Color = ColorSequence.new(rgb(130, 255, 80)), Transparency = NumberSequence.new(0.1), Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(-1.5), LightEmission = 0.25, LightInfluence = 0 },
 	},
 	stardust = {
 		size = Vector3.new(110, 40, 110), above = 14, face = Enum.NormalId.Top,
