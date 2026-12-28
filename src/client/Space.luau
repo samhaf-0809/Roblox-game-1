@@ -19,6 +19,7 @@ local AHEAD, SCALE = -2000, 1500 -- how far off the planets seem, and what their
 local DOME = 2300 -- the stars are this far away, all round
 local SHRINK = 0.23 -- how much of that size and distance everything really has
 local STARS, COMETS, SPARKS = 220, 3, 10
+local WEDGES = 48 -- in each ring of light
 
 local Space = {}
 
@@ -66,24 +67,52 @@ local function planet(p: Themes.Planet)
 	end
 end
 
+-- A flat ring of light round `at`, facing along its Z axis, that fades smoothly from its
+-- inner edge to its outer one. It is made of thin wedges: only a beam can fade along itself.
+local function disc(at: CFrame, inner: number, outer: number, color: ColorSequence, fade: NumberSequence)
+	local middle = thing(Vector3.one, at, WHITE, Smooth, Ball)
+	middle.Transparency = 1
+	local wide = 2 * math.tan(math.pi / WEDGES) * SHRINK
+	for i = 1, WEDGES do
+		local turn = CFrame.Angles(0, 0, i / WEDGES * math.pi * 2)
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		-- A beam runs along X here, and is as wide as Y.
+		from.CFrame = turn * CFrame.new(inner * SHRINK, 0, 0)
+		to.CFrame = turn * CFrame.new(outer * SHRINK, 0, 0)
+		from.Parent, to.Parent = middle, middle
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = from, to
+		beam.Width0, beam.Width1 = inner * wide, outer * wide
+		beam.Color, beam.Transparency = color, fade
+		beam.LightEmission, beam.LightInfluence, beam.Segments = 1, 0, 16
+		beam.Brightness = 2.2
+		beam.Parent = middle
+	end
+end
+
+local function fades(points: { { number } }): NumberSequence
+	local keys = {}
+	for _, point in points do
+		table.insert(keys, NumberSequenceKeypoint.new(point[1], point[2]))
+	end
+	return NumberSequence.new(keys)
+end
+
 -- A black ball with light bent all the way round it, and a flat ring of burning gas that
 -- passes in front. Lumps in the gas go round.
 local function blackHole(p: Themes.Planet)
 	local place = Vector3.new(p.x * SCALE, p.y * SCALE, AHEAD)
 	local at = CFrame.lookAt(place, Vector3.new(0, 20, -200))
 	local ring = p.ring or WHITE
+	local burning = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 246, 214)), ColorSequenceKeypoint.new(0.35, rgb(255, 200, 84)), ColorSequenceKeypoint.new(1, ring) })
 	thing(Vector3.one * p.size, at, p.color, Neon, Ball)
-	for i, layer in { { 2.1, 0.88 }, { 1.65, 0.6 }, { 1.4, 0.25 }, { 1.2, 0 } } do
-		local halo = Vector3.new(2, p.size * layer[1], p.size * layer[1])
-		thing(halo, at * CFrame.new(0, 0, 14 - i * 3) * CFrame.Angles(0, math.pi / 2, 0), ring:Lerp(WHITE, (i - 1) * 0.22), Neon, Cylinder).Transparency = layer[2]
-	end
+	-- In front of the ball and starting inside its edge, so that is soft too.
+	disc(at * CFrame.new(0, 0, -p.size * 0.3), p.size * 0.4, p.size * 1.4, burning, fades({ { 0, 1 }, { 0.09, 0 }, { 0.2, 0.1 }, { 0.34, 0.6 }, { 0.6, 0.88 }, { 1, 1 } }))
 	local flat = at * CFrame.Angles(0.11, 0, 0.12)
-	for i, across in { 3.6, 2.9, 2.2 } do
-		thing(Vector3.new(2 + i * 2, p.size * across, p.size * across), flat * CFrame.Angles(0, 0, math.pi / 2), ring:Lerp(WHITE, (i - 1) * 0.3), Neon, Cylinder).Transparency = 0.6 - i * 0.2
-	end
+	disc(flat * CFrame.Angles(math.pi / 2, 0, 0), p.size * 0.62, p.size * 1.95, burning, fades({ { 0, 1 }, { 0.12, 0 }, { 0.45, 0.05 }, { 0.75, 0.6 }, { 1, 1 } }))
 	for i = 1, SPARKS do
 		local out = p.size * (1.2 + i / SPARKS * 0.65)
-		thing(Vector3.one * p.size * (0.03 + i % 3 * 0.015), flat, WHITE, Neon, Ball)
+		thing(Vector3.one * p.size * (0.015 + i % 3 * 0.008), flat, WHITE, Neon, Ball)
 		local lump = #parts
 		local start, speed = i * 2.4, 0.5 * (p.size * 1.2 / out) ^ 1.5 -- the nearer ones go faster
 		table.insert(movers, function(seconds)
