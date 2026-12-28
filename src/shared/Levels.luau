@@ -51,6 +51,7 @@ local function wave(z: number, height: number): Obstacle
 	return { kind = "wave", z = z, height = height }
 end
 -- A slanted wall closing one side of the road, so there is only a gap on the other.
+-- About 54 past a ramp, a fast vehicle can fly over it instead.
 local function shutLeft(z: number, reach: number): Obstacle
 	return { kind = "leftBarrier", z = z, width = reach }
 end
@@ -94,7 +95,7 @@ local list: { Level } = {
 		obstacles = {
 			left(-80, 1.6), right(-100, 1.6), left(-120, 1.6), right(-140, 1.6), bump(-185, 1.8), ramp(-240, 5.5),
 			shutLeft(-310, 15), bump(-360, 1.2), bump(-370, 1.2), bump(-380, 1.2), bump(-390, 1.2), bump(-400, 1.2), roller(-445, 6),
-			left(-485, 2.6), right(-512, 2.6), ramp(-565, 5.5), shutRight(-635, 15), bump(-682, 2), left(-705, 2.2), right(-722, 2.2),
+			left(-485, 2.6), right(-512, 2.6), ramp(-565, 5.5), shutRight(-618, 15), bump(-682, 2), left(-705, 2.2), right(-722, 2.2),
 		},
 	},
 	{
@@ -110,7 +111,7 @@ local list: { Level } = {
 		cargo = { "Red present", "Blue present", "Ice swan", "Christmas tree", "Penguin", "Sled", "Barrel", "Giant snowball", "Fridge" },
 		obstacles = {
 			ice(-90, 60), bump(-180, 1.7), shutRight(-228, 16), ice(-270, 70), ramp(-370, 6), roller(-430, 5.5), bump(-465, 1.9), bump(-480, 1.9),
-			ice(-505, 80), right(-615, 2.7), left(-638, 2.7), ramp(-685, 6.5), shutLeft(-752, 16), ice(-778, 30), bump(-822, 2.2), bump(-836, 2.2),
+			ice(-505, 80), right(-615, 2.7), left(-638, 2.7), ramp(-685, 6.5), shutLeft(-738, 16), ice(-778, 30), bump(-822, 2.2), bump(-836, 2.2),
 		},
 	},
 	{
@@ -161,7 +162,7 @@ local list: { Level } = {
 		cargo = { "Treasure chest", "Anchor", "Fish crate", "Ship's wheel", "Shark tank", "Pearl", "Deckchair", "Cannon", "Barrel" },
 		obstacles = {
 			wave(-85, 1.8), wave(-125, 2), wave(-165, 2.2), shutLeft(-222, 16), right(-268, 2.4), ramp(-325, 5.5), wave(-405, 2.4), wave(-440, 2.4),
-			wave(-475, 2.4), roller(-525, 5), wave(-575, 2.8), ramp(-645, 6.5), shutRight(-725, 16), wave(-775, 2.4), wave(-805, 2.7), wave(-835, 3), left(-870, 2.2),
+			wave(-475, 2.4), roller(-525, 5), wave(-575, 2.8), ramp(-645, 6.5), shutRight(-698, 16), wave(-775, 2.4), wave(-805, 2.7), wave(-835, 3), left(-870, 2.2),
 		},
 	},
 	{
@@ -177,7 +178,7 @@ local list: { Level } = {
 		always = { "Shark tank", "Octopus" },
 		cargo = { "Treasure chest", "Mermaid statue", "Diving helmet", "Giant clam", "Pearl", "Cannon", "Anchor", "Ship's wheel", "Rubber duck" },
 		obstacles = {
-			wave(-80, 1.9), left(-120, 2.7), right(-145, 2.7), roller(-185, 4.5), wave(-230, 2.6), wave(-268, 2.6), ramp(-335, 6.5), shutRight(-410, 18), wave(-460, 2.7),
+			wave(-80, 1.9), left(-120, 2.7), right(-145, 2.7), roller(-185, 4.5), wave(-230, 2.6), wave(-268, 2.6), ramp(-335, 6.5), shutRight(-389, 18), wave(-460, 2.7),
 			wave(-495, 2.7), wave(-530, 2.7), roller(-575, 4.3), ramp(-625, 6.5), right(-695, 2.9), left(-722, 2.9), shutLeft(-775, 18), wave(-825, 3), wave(-863, 3), ramp(-920, 7), roller(-985, 4.1), wave(-1025, 2.7),
 		},
 	},
@@ -231,7 +232,7 @@ local list: { Level } = {
 		always = { "Martian egg", "Ray gun" },
 		cargo = { "Mars rover", "Red crystal", "Plasma ball", "Alien plant", "Satellite", "Robot", "Little alien", "Oxygen tank" },
 		obstacles = {
-			ramp(-85, 6), shutLeft(-155, 18), bridge(-195, 60, 18, 6), bridge(-302, 60, 18, -6), roller(-400, 4), bump(-440, 1.5), bump(-452, 1.5), bump(-464, 1.5),
+			ramp(-85, 6), shutLeft(-139, 18), bridge(-195, 60, 18, 6), bridge(-302, 60, 18, -6), roller(-400, 4), bump(-440, 1.5), bump(-452, 1.5), bump(-464, 1.5),
 			ramp(-520, 7.5), shutRight(-600, 19), left(-650, 3.2), right(-676, 3.2), bridge(-715, 105, 17), roller(-858, 3.9),
 			ramp(-905, 7.5), bridge(-975, 50, 17, -5), bridge(-1068, 45, 17, 5),
 		},

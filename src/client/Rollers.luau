@@ -16,7 +16,7 @@ local KEEPS = 0.55 -- the share of its speed a vehicle has left,
 local ASIDE, UP = 17, 26 -- and how fast it is thrown sideways and up
 local TURNING = 0.5 -- how near the ends it starts turning round; higher is earlier and slower
 local SAFE_SECONDS = 1.5 -- before the same vehicle can be hit again
-local CLEARS = 3.2 -- how high the wheels must be to go over a barrier
+local CLEARS = 2.5 -- how high the wheels must be to go over a barrier
 local NEAR = 2.5 -- studs from a barrier that still count as going over it
 
 local Rollers = {}
