@@ -23,13 +23,14 @@ local plots: { { ground: BasePart } } = {} -- the land of each lane, seen while 
 local shownTheme = ""
 local change = 0
 
-local function effect(class: string): any
-	local old = Lighting:FindFirstChildOfClass(class)
+local function effect(class: string, parent: Instance?): any
+	local home = parent or Lighting
+	local old = home:FindFirstChildOfClass(class)
 	if old then
 		return old
 	end
 	local new = Instance.new(class :: any)
-	new.Parent = Lighting
+	new.Parent = home
 	return new
 end
 
@@ -50,11 +51,13 @@ local function light(theme: Themes.Theme)
 	effect("SunRaysEffect").Intensity = 0.06
 	local sky = effect("Sky")
 	sky.StarCount, sky.SunAngularSize = 3000, 11
+	local clouds = effect("Clouds", workspace.Terrain)
+	clouds.Cover, clouds.Density, clouds.Enabled = theme.clouds, 0.35, theme.clouds > 0
 end
 
 -- What the air looks like once the change is over.
 local function air(theme: Themes.Theme): { [string]: any }
-	return { Density = theme.density, Color = theme.haze, Decay = theme.haze, Haze = 1.4, Glare = 0.2, Offset = 0.1, StartDistance = 0 }
+	return { Density = theme.density, Color = theme.haze, Decay = theme.glow, Haze = theme.misty, Glare = theme.glare, Offset = 0.1, StartDistance = 0 }
 end
 
 local function showPlots()
