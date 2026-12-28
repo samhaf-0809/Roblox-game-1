@@ -20,6 +20,7 @@ local Kit = require(script:WaitForChild("Kit"))
 local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
 local Offline = require(script:WaitForChild("Offline"))
+local NewTags = require(script:WaitForChild("NewTags"))
 local Results = require(script:WaitForChild("Results"))
 local Glow = require(script:WaitForChild("Glow"))
 local Rollers = require(script:WaitForChild("Rollers"))
@@ -137,6 +138,7 @@ Menus.start(gui, {
 Effects.start(Hud.setSpeed)
 Showroom.start()
 Rollers.start()
+NewTags.start()
 Glow.start()
 Guide.start(gui)
 Offline.start(function()
@@ -149,6 +151,7 @@ remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
 	latest = profile
 	Menus.refresh(profile) -- the book first, so the HUD knows if it has anything new
 	Hud.setProfile(profile)
+	NewTags.setBook(profile.book)
 	Guide.setProfile(profile)
 	if not greeted then
 		greeted = true

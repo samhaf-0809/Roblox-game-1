@@ -82,6 +82,23 @@ function Book.boost(found: Found): number
 	return 1 + percent / 100
 end
 
+local function counts(kind: Kind, rare: string?): boolean
+	return kind.id == "normal" or (rare ~= nil and string.find(rare, kind.id, 1, true) ~= nil)
+end
+
+-- Whether delivering this would write anything new in.
+function Book.isNew(found: Found, name: string, rare: string?): boolean
+	if not pageOf[name] then
+		return false
+	end
+	for _, kind in Book.kinds do
+		if counts(kind, rare) and not Book.has(found, name, kind) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Writes one thing in, and returns the kinds that were new. Something that is two
 -- kinds of rare at once counts for both, and anything rare counts as normal too.
 function Book.add(found: Found, name: string, rare: string?): { Kind }
@@ -90,8 +107,7 @@ function Book.add(found: Found, name: string, rare: string?): { Kind }
 		return new
 	end
 	for _, kind in Book.kinds do
-		local is = kind.id == "normal" or (rare ~= nil and string.find(rare, kind.id, 1, true) ~= nil)
-		if is and not Book.has(found, name, kind) then
+		if counts(kind, rare) and not Book.has(found, name, kind) then
 			found[name] = (found[name] or 0) + kind.bit
 			table.insert(new, kind)
 		end

@@ -450,6 +450,8 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		if rare then
 			spotlight(item, rare)
 		end
+		model:SetAttribute("Rare", item.rare)
+		model:AddTag("Cargo") -- each player's screen marks the ones missing from their book
 		model.Parent = folder
 		table.insert(items, item)
 		return item
