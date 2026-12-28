@@ -48,9 +48,10 @@ local startOver: TextButton
 local toast: TextLabel
 local shownCash: number? = nil
 local profileNow: Menus.Profile? = nil
-local luckPill: Frame
+local luckRow: Frame
 local luckTotal: TextLabel
-local luckParts: TextLabel
+local luckParts: { charm: TextLabel, book: TextLabel, event: TextLabel }
+local luckSum: TextLabel
 local shownLuck: number? = nil
 local toastId = 0
 
@@ -74,16 +75,15 @@ local function showLuck()
 	end
 	local total, parts = Luck.of(profileNow.upgrades, profileNow.book, workspace:GetAttribute("Event"))
 	luckTotal.Text = `{Luck.text(total)} luck`
-	local from = {}
-	for _, part in { { "Charm", parts.charm }, { "Book", parts.book }, { "Event", parts.event } } do
-		if part[2] :: number > 1 then
-			table.insert(from, `{part[1]} {Luck.text(part[2] :: number)}`)
-		end
+	luckTotal.TextColor3 = if parts.event > 1 then C.yellow else MONEY
+	for name, label in luckParts :: any do
+		local times = (parts :: any)[name]
+		label.Text = Luck.text(times)
+		label.TextColor3 = if times > 1 then MONEY else C.grey
 	end
-	luckParts.Text = if #from > 0 then table.concat(from, "  ") else "Upgrade to raise it"
-	luckPill.BackgroundColor3 = if parts.event > 1 then C.yellow else C.green
+	luckSum.Text = `All multiplied together: {Luck.text(total)} chance of golden, giant and rainbow cargo`
 	if shownLuck and math.abs(total - shownLuck) > 0.001 then
-		Kit.pop(luckPill, 0.6)
+		Kit.pop(luckRow, 0.6)
 	end
 	shownLuck = total
 end
@@ -174,6 +174,47 @@ local function refresh()
 	TweenService:Create(vanIcon, TweenInfo.new(0.15), { Position = UDim2.fromScale(progress, 0.42) }):Play()
 end
 
+-- The luck counter, plain like the cash. Pointing at it, or tapping it on a touch
+-- screen, says where the luck comes from.
+local function luckCounter(holder: Frame)
+	luckRow = Kit.box(holder, UDim2.fromOffset(236, 44), UDim2.new(0, 0, 1, 36), C.ink, { BackgroundTransparency = 1 })
+	local line = Kit.box(luckRow, UDim2.fromScale(1, 1), UDim2.new(), C.ink, { BackgroundTransparency = 1 })
+	Kit.make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, line)
+	Kit.icon(line, "clover", 42, UDim2.new(), "🍀")
+	luckTotal = Kit.text(line, "x1 luck", 30, UDim2.fromScale(0, 1), UDim2.new(), MONEY, { AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextWrapped = false, LayoutOrder = 2 })
+
+	local tip = Kit.box(luckRow, UDim2.fromOffset(330, 176), UDim2.new(0, -4, 0.5, 0), C.panel, { AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 0.08, Visible = false, ZIndex = 8 })
+	Kit.round(tip, 8)
+	Kit.outline(tip, 4)
+	Kit.text(tip, "Where your luck comes from", 21, UDim2.new(1, -24, 0, 28), UDim2.fromOffset(12, 8), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
+	local function part(row: number, name: string): TextLabel
+		local y = 14 + row * 29
+		Kit.text(tip, name, 19, UDim2.fromOffset(230, 26), UDim2.fromOffset(12, y), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+		return Kit.text(tip, "", 21, UDim2.fromOffset(80, 26), UDim2.new(1, -92, 0, y), C.white, { TextXAlignment = Enum.TextXAlignment.Right })
+	end
+	luckParts = { charm = part(1, "Lucky charm (Garage)"), book = part(2, "Collection book"), event = part(3, "Lucky Finds event") }
+	luckSum = Kit.text(tip, "", 16, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 130), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+
+	local spot = Kit.make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 }, luckRow) :: TextButton
+	local function touching(): boolean
+		return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	end
+	spot.MouseEnter:Connect(function()
+		tip.Visible = tip.Visible or not touching()
+	end)
+	spot.MouseLeave:Connect(function()
+		tip.Visible = tip.Visible and touching()
+	end)
+	spot.Activated:Connect(function()
+		if touching() then
+			tip.Visible = not tip.Visible
+		end
+	end)
+	luckRow:GetPropertyChangedSignal("Visible"):Connect(function()
+		tip.Visible = false
+	end)
+end
+
 -- The timed event going on now, or how long until the next one.
 local function events(gui: ScreenGui)
 	local holder = Kit.box(gui, UDim2.fromOffset(236, 70), UDim2.new(1, -14, 0.38, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) })
@@ -186,12 +227,9 @@ local function events(gui: ScreenGui)
 
 	local swap = Kit.text(holder, "", 20, UDim2.fromOffset(236, 26), UDim2.new(0, 0, 1, 6), C.yellow, { TextXAlignment = Enum.TextXAlignment.Right })
 
-	luckPill = Kit.card(holder, 290, 70, UDim2.new(0, -54, 1, 38), C.green)
-	Kit.icon(luckPill, "clover", 40, UDim2.fromOffset(30, 23), "🍀")
-	luckTotal = Kit.text(luckPill, "x1 luck", 29, UDim2.fromOffset(220, 34), UDim2.fromOffset(56, 5), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
-	luckParts = Kit.text(luckPill, "", 18, UDim2.fromOffset(274, 24), UDim2.fromOffset(8, 41), C.white)
+	luckCounter(holder)
 
-	local rare = Kit.text(holder, "", 22, UDim2.fromOffset(236, 58), UDim2.new(0, 0, 1, 114), Color3.fromRGB(255, 120, 230), { TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top })
+	local rare = Kit.text(holder, "", 22, UDim2.fromOffset(236, 58), UDim2.new(0, 0, 1, 86), Color3.fromRGB(255, 120, 230), { TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top })
 
 	local splash = Kit.box(gui, UDim2.fromOffset(700, 130), UDim2.fromScale(0.5, 0.4), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 9 })
 	Kit.fit(gui, splash, 1000, 600)
@@ -221,7 +259,7 @@ local function events(gui: ScreenGui)
 	show()
 	Lane.changed:Connect(function()
 		holder.Visible = Lane.get("Phase") ~= "Results"
-		luckPill.Visible = Lane.get("Phase") == "Packing"
+		luckRow.Visible = Lane.get("Phase") == "Packing"
 		rare.Text = if Lane.get("Phase") == "Packing" and Lane.get("Rare") then `At the depot: {Lane.get("Rare")}` else ""
 	end)
 	task.spawn(function()

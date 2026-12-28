@@ -22,7 +22,7 @@ swapped for new ones, except whatever is loaded, being carried or set down nearb
 1 swap in 4 has a rare find: golden, giant or rainbow, and very rarely two or three at
 once, which multiplies the price. Two garage upgrades make swaps quicker (down to 12
 seconds) and rare finds likelier (up to 2.5 times). So does the collection book, by 1% for every 5 entries, and
-the lucky event. The counter on the right of the screen shows all of it multiplied together.
+the lucky event. The counter on the right of the screen shows all of it multiplied together, and pointing at it (or tapping it) shows each part.
 
 A timed event starts every eight minutes and lasts three: low gravity (1.5x cash), lucky
 finds (3x more rare finds) or cash rush (2x cash).
