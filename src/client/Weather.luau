@@ -8,6 +8,9 @@ export type Kind = "snow" | "sand" | "embers" | "rain" | "stardust"
 local rgb = Color3.fromRGB
 local SOFT = "rbxasset://textures/particles/smoke_main.dds"
 
+-- Some come with a second thing in the air.
+local ALSO: { [string]: string } = { embers = "ash" }
+
 type Look = {
 	size: Vector3, -- of the space it starts in,
 	above: number, -- which is this far over the camera, or over the ground
@@ -20,7 +23,11 @@ local function fade(least: number): NumberSequence
 	return NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, least), NumberSequenceKeypoint.new(0.75, least), NumberSequenceKeypoint.new(1, 1) })
 end
 
-local LOOKS: { [Kind]: Look } = {
+local LOOKS: { [string]: Look } = {
+	ash = {
+		size = Vector3.new(100, 1, 100), above = 24, face = Enum.NormalId.Bottom,
+		set = { Rate = 60, Lifetime = NumberRange.new(7, 9), Speed = NumberRange.new(3, 5), SpreadAngle = Vector2.new(35, 35), Acceleration = Vector3.new(0.8, 0, 0.3), Size = NumberSequence.new(0.28), Color = ColorSequence.new(rgb(150, 138, 146)), Transparency = fade(0.15), LightInfluence = 0.4 },
+	},
 	snow = {
 		size = Vector3.new(90, 1, 90), above = 26, face = Enum.NormalId.Bottom,
 		set = { Rate = 110, Lifetime = NumberRange.new(5, 6), Speed = NumberRange.new(6, 10), SpreadAngle = Vector2.new(25, 25), Acceleration = Vector3.new(1.2, 0, 0.6), Size = NumberSequence.new(0.42), Color = ColorSequence.new(Color3.new(1, 1, 1)), Transparency = fade(0.1), LightInfluence = 0.3 },
@@ -45,18 +52,9 @@ local LOOKS: { [Kind]: Look } = {
 
 local Weather = {}
 
-local cloud: Part? = nil
-local look: Look? = nil
+local clouds: { { part: Part, look: Look } } = {}
 
-function Weather.show(kind: Kind?)
-	if cloud then
-		cloud:Destroy()
-		cloud = nil
-	end
-	look = if kind then LOOKS[kind] else nil
-	if not look then
-		return
-	end
+local function add(look: Look)
 	local p = Instance.new("Part")
 	p.Name = "Weather"
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
@@ -70,17 +68,31 @@ function Weather.show(kind: Kind?)
 	end
 	emitter.Parent = p
 	p.Parent = workspace
-	cloud = p
+	table.insert(clouds, { part = p, look = look })
+end
+
+function Weather.show(kind: Kind?)
+	for _, cloud in clouds do
+		cloud.part:Destroy()
+	end
+	table.clear(clouds)
+	if kind then
+		add(LOOKS[kind])
+		if ALSO[kind] then
+			add(LOOKS[ALSO[kind]])
+		end
+	end
 end
 
 RunService.Heartbeat:Connect(function()
-	if cloud and look then
-		local camera = workspace.CurrentCamera.CFrame
-		local ahead = camera.LookVector * Vector3.new(60, 0, 60)
+	local camera = workspace.CurrentCamera.CFrame
+	local ahead = camera.LookVector * Vector3.new(60, 0, 60)
+	for _, cloud in clouds do
 		-- Kept in front, as anything right by the camera looks huge. Sand crosses
 		-- the view, so it starts off to one side.
+		local look = cloud.look
 		local at = camera.Position + ahead - (if look.face == Enum.NormalId.Right then Vector3.xAxis * 60 else Vector3.zero)
-		cloud.CFrame = CFrame.new(at.X, if look.ground then look.above else at.Y + look.above, at.Z)
+		cloud.part.CFrame = CFrame.new(at.X, if look.ground then look.above else at.Y + look.above, at.Z)
 	end
 end)
 

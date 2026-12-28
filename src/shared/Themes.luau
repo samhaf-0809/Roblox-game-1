@@ -30,6 +30,8 @@ export type Theme = {
 	lit: boolean?, -- the kerbs glow
 	roller: Props.Roller?, -- what crosses the road, on levels with rollers
 	shine: Color3?, -- the colour of the light there
+	lamps: number?, -- how much glowing things light up, if not the usual 0.4 of daytime
+	tint: Color3?, -- over everything, if not the usual slightly yellow one
 	planets: { Planet }?, -- in the sky, which is black and full of stars then
 	dressing: Dressing.Kind?, -- lies on the roads; at sea, only on the shared one
 	weather: ("snow" | "sand" | "embers" | "rain" | "stardust")?, -- blows about in the air
@@ -83,9 +85,9 @@ return {
 		wall = { color = rgb(132, 92, 104), material = Enum.Material.Rock, top = rgb(255, 126, 48), topMaterial = Smooth },
 		ground = rgb(178, 144, 150), groundMaterial = Enum.Material.Slate, road = rgb(92, 88, 104), roadMaterial = Enum.Material.Asphalt,
 		edge = rgb(255, 132, 60), hazard = rgb(255, 206, 60), props = { "volcano", "lab", "tank", "burnt", "burnt", "rock" }, soil = rgb(132, 92, 104),
-		time = 9.4, ambient = rgb(132, 104, 116), haze = rgb(120, 76, 74), glow = rgb(255, 104, 48), misty = 2.2, glare = 0.4, density = 0.36, clouds = 0.86,
-		smoke = rgb(74, 58, 66), sunlight = 1.3,
-		pit = rgb(255, 112, 36), pitMaterial = Smooth,
+		time = 9.4, ambient = rgb(72, 50, 64), haze = rgb(120, 76, 74), glow = rgb(255, 104, 48), misty = 2.2, glare = 0.4, density = 0.36, clouds = 0.86,
+		smoke = rgb(112, 54, 52), sunlight = 0.85, lamps = 1.5, tint = rgb(255, 255, 255),
+		pit = rgb(255, 104, 30), pitMaterial = Enum.Material.Neon,
 	},
 	harbour = {
 		dressing = "beach", roller = "beachball",
@@ -100,7 +102,7 @@ return {
 		wall = { color = rgb(232, 128, 112), material = Enum.Material.Rock, top = rgb(255, 214, 150), topMaterial = Enum.Material.Sand },
 		ground = rgb(22, 92, 168), groundMaterial = Smooth, road = rgb(34, 118, 196), roadMaterial = Smooth, sea = rgb(80, 176, 236),
 		edge = rgb(255, 204, 50), hazard = rgb(120, 130, 150), props = { "shark", "shark", "searock", "wreck", "island", "buoy" },
-		time = 7, ambient = rgb(176, 140, 140), haze = rgb(255, 180, 130), glow = rgb(255, 120, 80), misty = 2.2, glare = 0.6, density = 0.33, clouds = 0.5,
+		lamps = 0.8, time = 7, ambient = rgb(176, 140, 140), haze = rgb(255, 180, 130), glow = rgb(255, 120, 80), misty = 2.2, glare = 0.6, density = 0.33, clouds = 0.5,
 		pit = rgb(20, 60, 120), pitMaterial = Smooth,
 	},
 	storm = {
@@ -108,7 +110,7 @@ return {
 		wall = { color = rgb(74, 72, 112), material = Enum.Material.Slate, top = rgb(120, 112, 176), topMaterial = Enum.Material.Slate },
 		ground = rgb(36, 54, 98), groundMaterial = Smooth, road = rgb(48, 74, 126), roadMaterial = Smooth, sea = rgb(92, 126, 184),
 		edge = rgb(190, 90, 255), hazard = rgb(150, 110, 80), props = { "searock", "searock", "wreck", "iceberg", "shark", "lighthouse" },
-		time = 6.4, ambient = rgb(120, 124, 160), haze = rgb(120, 130, 170), glow = rgb(120, 130, 170), misty = 1.4, glare = 0.2, density = 0.46, clouds = 0,
+		lamps = 1.4, time = 6.4, ambient = rgb(120, 124, 160), haze = rgb(120, 130, 170), glow = rgb(120, 130, 170), misty = 1.4, glare = 0.2, density = 0.46, clouds = 0,
 		pit = rgb(20, 30, 60), pitMaterial = Smooth,
 	},
 	moon = {
@@ -117,7 +119,7 @@ return {
 		wall = { color = rgb(150, 154, 172), material = Enum.Material.Slate, top = rgb(196, 200, 216), topMaterial = Enum.Material.Sand },
 		ground = rgb(186, 190, 206), groundMaterial = Enum.Material.Sand, road = rgb(104, 112, 136), roadMaterial = Enum.Material.Concrete,
 		edge = rgb(70, 214, 255), hazard = rgb(255, 176, 46), props = { "dome", "rocket", "crater", "crater", "moonrock", "moonrock", "dish" },
-		time = 0, ambient = rgb(168, 174, 200), haze = rgb(60, 70, 110), glow = rgb(60, 70, 110), misty = 0, glare = 0, density = 0.12, clouds = 0, sunlight = 8, shine = rgb(130, 160, 210),
+		lamps = 1.2, time = 0, ambient = rgb(168, 174, 200), haze = rgb(60, 70, 110), glow = rgb(60, 70, 110), misty = 0, glare = 0, density = 0.12, clouds = 0, sunlight = 8, shine = rgb(130, 160, 210),
 		pit = rgb(70, 74, 98), pitMaterial = Enum.Material.Slate, soil = rgb(140, 144, 162),
 	},
 	mars = {
@@ -126,7 +128,7 @@ return {
 		wall = { color = rgb(186, 78, 52), material = Enum.Material.Sandstone, top = rgb(226, 118, 76), topMaterial = Enum.Material.Sand },
 		ground = rgb(212, 100, 62), groundMaterial = Enum.Material.Sand, road = rgb(126, 74, 72), roadMaterial = Enum.Material.Concrete,
 		edge = rgb(120, 255, 150), hazard = rgb(255, 214, 90), props = { "spire", "spire", "redrock", "dome", "alienplant", "alienplant", "rocket" },
-		time = 0, ambient = rgb(190, 150, 146), haze = rgb(170, 70, 56), glow = rgb(170, 70, 56), misty = 1.3, glare = 0, density = 0.24, clouds = 0, sunlight = 8, shine = rgb(220, 150, 110),
+		lamps = 1.2, time = 0, ambient = rgb(190, 150, 146), haze = rgb(170, 70, 56), glow = rgb(170, 70, 56), misty = 1.3, glare = 0, density = 0.24, clouds = 0, sunlight = 8, shine = rgb(220, 150, 110),
 		pit = rgb(120, 255, 150), pitMaterial = Smooth, soil = rgb(150, 62, 44),
 	},
 	void = {
@@ -135,7 +137,7 @@ return {
 		wall = { color = rgb(72, 48, 132), material = Enum.Material.Slate, top = rgb(176, 96, 255), topMaterial = Enum.Material.Neon },
 		ground = rgb(96, 74, 168), groundMaterial = Enum.Material.Slate, road = rgb(56, 48, 98), roadMaterial = Enum.Material.Concrete,
 		edge = rgb(255, 84, 214), hazard = rgb(80, 226, 255), props = { "crystals", "crystals", "asteroid", "asteroid", "crystals", "ringed" },
-		time = 0, ambient = rgb(170, 146, 214), haze = rgb(86, 40, 150), glow = rgb(86, 40, 150), misty = 1.2, glare = 0, density = 0.2, clouds = 0, sunlight = 10, shine = rgb(255, 170, 90),
+		lamps = 1.2, time = 0, ambient = rgb(170, 146, 214), haze = rgb(86, 40, 150), glow = rgb(86, 40, 150), misty = 1.2, glare = 0, density = 0.2, clouds = 0, sunlight = 10, shine = rgb(255, 170, 90),
 		pit = rgb(24, 10, 52), pitMaterial = Smooth, soil = rgb(66, 48, 128),
 	},
 } :: { [string]: Theme }

@@ -13,6 +13,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local Props = require(Shared:WaitForChild("Props"))
 local Themes = require(Shared:WaitForChild("Themes"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
+local Glow = require(script.Parent:WaitForChild("Glow"))
 local Space = require(script.Parent:WaitForChild("Space"))
 local Weather = require(script.Parent:WaitForChild("Weather"))
 
@@ -22,7 +23,9 @@ local STREET, END = Config.STREET_Z, Config.END_Z
 local LEFT, RIGHT, MIDDLE = Layout.LEFT, Layout.RIGHT, Layout.MIDDLE
 
 local land: Folder? = nil
+local SUN = Color3.fromRGB(112, 80, 14) -- the slight yellow of sunlight
 local plots: { { ground: BasePart } } = {} -- the land of each lane, seen while it is free
+local WARM = Color3.fromRGB(255, 249, 232)
 local shownTheme = ""
 local change = 0
 
@@ -42,7 +45,7 @@ local function light(theme: Themes.Theme, far: boolean)
 	Lighting.ClockTime = theme.time
 	-- In space the light comes from whatever hangs over the end of the road.
 	Lighting.GeographicLatitude = if not theme.planets then 0 elseif far then 90 else -43
-	Lighting.ColorShift_Top = theme.shine or Color3.new(0, 0, 0)
+	Lighting.ColorShift_Top = theme.shine or SUN
 	Lighting.Brightness = theme.sunlight or 2.4
 	Lighting.ExposureCompensation = if theme.planets then 0.35 else 0
 	Lighting.Ambient = theme.ambient
@@ -53,7 +56,7 @@ local function light(theme: Themes.Theme, far: boolean)
 	local bloom = effect("BloomEffect")
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 24, 1.6
 	local grade = effect("ColorCorrectionEffect")
-	grade.Saturation, grade.Contrast, grade.TintColor = 0.16, 0.06, Color3.new(1, 1, 1)
+	grade.Saturation, grade.Contrast, grade.TintColor = 0.16, 0.06, if theme.planets then Color3.new(1, 1, 1) else theme.tint or WARM
 	effect("SunRaysEffect").Intensity = 0.06
 	local sky = effect("Sky")
 	sky.StarCount, sky.SunAngularSize, sky.MoonAngularSize = if theme.planets then 5000 else 3000, 11, if theme.planets then 0 else 11
@@ -213,6 +216,7 @@ local function refresh()
 		light(theme, far)
 		Space.show(theme.planets, far)
 		Weather.show(theme.weather)
+		Glow.strength = theme.lamps or 0.4
 		local wanted = air(theme)
 		if first then
 			for key, value in wanted do

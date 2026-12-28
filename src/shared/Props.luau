@@ -165,15 +165,28 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 		for i = 0, 3 do
 			post((32 - i * 7) * s, 7 * s, base, i * 6.5 * s - 1, if i % 2 == 0 then rgb(134, 88, 92) else rgb(156, 104, 104), Enum.Material.Slate)
 		end
-		post(8 * s, 0.8, base, 24.8 * s, rgb(255, 120, 36))
+		post(8 * s, 0.8, base, 24.8 * s, rgb(255, 112, 30), Enum.Material.Neon)
+		-- Smoke, lit from below, that turns the sky over it red and then purple.
+		local mouth = prop(Vector3.new(7, 1, 7) * s, base * CFrame.new(0, 25.6 * s, 0), rgb(255, 112, 30))
+		mouth.Transparency = 1
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		smoke.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 120, 60)), ColorSequenceKeypoint.new(0.2, rgb(170, 66, 70)), ColorSequenceKeypoint.new(0.55, rgb(96, 58, 104)), ColorSequenceKeypoint.new(1, rgb(58, 46, 62)) })
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.12, 0.35), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		smoke.Size = NumberSequence.new(7 * s, 34 * s)
+		smoke.Rate, smoke.Lifetime, smoke.Speed = 2.2, NumberRange.new(9, 12), NumberRange.new(9, 12)
+		smoke.SpreadAngle, smoke.Acceleration = Vector2.new(9, 9), Vector3.new(1.4, 0, 0)
+		smoke.Rotation, smoke.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-12, 12)
+		smoke.LightInfluence = 0
+		smoke.Parent = mouth
 		-- Lava running down over the steps.
 		for i = 0, 2 do
 			local turn = base * CFrame.Angles(0, i * 2.1 + 0.5, 0)
 			for step = 0, 3 do
 				local out = (16 - step * 3.5) * s
-				prop(Vector3.new(3.4 * s, 7 * s, 0.8), turn * CFrame.new(0, (step * 6.5 + 2.5) * s, -out), rgb(255, 120, 36))
+				prop(Vector3.new(3.4 * s, 7 * s, 0.8), turn * CFrame.new(0, (step * 6.5 + 2.5) * s, -out), rgb(255, 112, 30), Enum.Material.Neon)
 				if step > 0 then
-					prop(Vector3.new(3.4 * s, 0.6, 4 * s), turn * CFrame.new(0, (step * 6.5) * s - 0.7, -out - 1.6 * s), rgb(255, 156, 50))
+					prop(Vector3.new(3.4 * s, 0.6, 4 * s), turn * CFrame.new(0, (step * 6.5) * s - 0.7, -out - 1.6 * s), rgb(255, 140, 40), Enum.Material.Neon)
 				end
 			end
 		end
@@ -345,7 +358,7 @@ local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa 
 
 Props.build, Props.setback = BUILD, SETBACK
 
--- Things that cross the road, each built round its own middle. Movers.luau moves them.
+-- Things that cross the road, each built round its own middle. The player's Rollers.luau moves them.
 export type Roller = "hay" | "snowball" | "boulder" | "lavaball" | "beachball" | "shark" | "mine" | "asteroid" | "redrock" | "ufo"
 Props.ROLLER = 4.4 -- how far they reach from their middle
 

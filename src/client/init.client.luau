@@ -21,6 +21,7 @@ local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
 local Offline = require(script:WaitForChild("Offline"))
 local Results = require(script:WaitForChild("Results"))
+local Glow = require(script:WaitForChild("Glow"))
 local Rollers = require(script:WaitForChild("Rollers"))
 local Showroom = require(script:WaitForChild("Showroom"))
 
@@ -136,6 +137,7 @@ Menus.start(gui, {
 Effects.start(Hud.setSpeed)
 Showroom.start()
 Rollers.start()
+Glow.start()
 Guide.start(gui)
 Offline.start(function()
 	return if latest then latest.showroom else nil

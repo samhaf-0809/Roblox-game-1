@@ -59,6 +59,7 @@ Where to change things, all in `src/shared`:
 - `client/Rollers.luau`: moves the things that cross the road, and how hard they hit
 - `client/Space.luau`: the black hole, planets, stars, comets and shooting stars
 - `Balance.luau`: keeps vehicles level, and helps them off a ledge they are stuck on
+- `client/Glow.luau`: the few real lights that move between whatever glows near the player
 - `client/Offline.luau`: the banner about offline earnings over the Esc menu
 - `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets
