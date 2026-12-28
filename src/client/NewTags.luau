@@ -9,6 +9,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Book = require(Shared:WaitForChild("Book"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 
+local PAGE, INK = Color3.fromRGB(235, 235, 235), Color3.fromRGB(25, 25, 25)
+
 local NewTags = {}
 
 local found: Book.Found? = nil
@@ -17,10 +19,15 @@ local badges: { [Instance]: Frame } = {}
 local function badge(label: TextLabel): Frame
 	local price = string.match(label.Text, "\n(.*)") or ""
 	local x = 0.4 - 0.028 * #price -- clear of the price, however long it is
-	local spot = Kit.box(label, UDim2.fromScale(0.46, 0.46), UDim2.fromScale(x, 0.74), Kit.color.red, { Name = "New", AnchorPoint = Vector2.new(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY })
-	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, spot)
-	Kit.make("UIStroke", { Color = Kit.color.ink, Thickness = 0.09, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, spot)
-	Kit.make("TextLabel", { Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Text = "📖", TextScaled = true }, spot)
+	local spot = Kit.box(label, UDim2.fromScale(0.36, 0.36), UDim2.fromScale(x, 0.74), PAGE, { Name = "New", AnchorPoint = Vector2.new(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 1 })
+	-- An open book: two pages leaning on the spine, with a couple of lines of writing.
+	for _, side in { -1, 1 } do
+		local page = Kit.box(spot, UDim2.fromScale(0.46, 0.68), UDim2.fromScale(0.5 + side * 0.24, 0.5), PAGE, { AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * -9 })
+		Kit.make("UIStroke", { Color = INK, Thickness = 0.16, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, page)
+		for _, y in { 0.32, 0.62 } do
+			Kit.box(page, UDim2.fromScale(0.6, 0.11), UDim2.fromScale(0.5, y), INK, { AnchorPoint = Vector2.new(0.5, 0.5) })
+		end
+	end
 	return spot
 end
 
