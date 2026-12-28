@@ -13,7 +13,8 @@ more it pays. Runs with nothing lost build a streak that pays extra, and there i
 7-day daily reward that grows with your furthest level.
 
 Driving fast multiplies what the cargo pays. It starts at x1, climbs with your speed on every
-stretch of road and drops while you crawl. Each vehicle is judged against its own top speed,
+stretch of road and drops while you crawl. Each vehicle is judged against its own top speed, the
+bike, saloon and pickup only get part of the bonus (`bonus` in `Vehicles.luau`),
 and later levels expect a better engine. The last upgrade levels are priced for the late game.
 
 24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are

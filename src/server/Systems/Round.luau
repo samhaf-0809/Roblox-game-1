@@ -201,8 +201,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	end
 
 	-- What the speed so far multiplies the cargo by.
-	local function speedBonus(): number
-		return math.floor(Pace.times(earned, Levels.list[level].length) * 100 + 0.5) / 100
+	local function speedBonus(current: Van.Van): number
+		return math.floor(Pace.times(earned, Levels.list[level].length, current.vehicle.bonus) * 100 + 0.5) / 100
 	end
 
 	local function finish(current: Van.Van, crashed: boolean)
@@ -219,7 +219,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			rare = rare or item.rare ~= nil
 		end
 		local value = worth(survivors)
-		local times = if crashed then 1 else speedBonus()
+		local times = if crashed then 1 else speedBonus(current)
 		local trip = math.floor(banked + 0.5)
 		-- Setting off before an event ends is enough to get its bonus.
 		local lucky = event or Events.current()
@@ -364,7 +364,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		speed += (stretch * length / seconds - speed) * math.min(1, seconds * 3) -- evened out over a third of a second
 		local effort = Pace.effort(level, speed, current.vehicle.topSpeed)
 		earned = Pace.add(earned, effort, stretch, seconds)
-		show("Multiplier", speedBonus())
+		show("Multiplier", speedBonus(current))
 		show("Pace", if effort >= Pace.GREAT then "great" elseif effort >= Pace.GOOD then "good" else "slow")
 		-- Every stretch pays for whatever is still aboard.
 		if progress > furthest then

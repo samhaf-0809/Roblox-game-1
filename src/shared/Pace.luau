@@ -1,8 +1,8 @@
 --!strict
 -- How much driving fast multiplies the cargo's value. It starts at x1, and every
 -- stretch of road adds to it by the speed it was driven at. Crawling takes some off.
--- Speed is judged against the vehicle's own top speed without upgrades, so a bicycle
--- can do as well as a truck. Later levels expect a better engine, so upgrades keep it
+-- Speed is judged against the vehicle's own top speed without upgrades, so any of
+-- them can be driven well, but the first few vehicles only get a share of the bonus. Later levels expect a better engine, so upgrades keep it
 -- within reach instead of making it easy; the last ones and a speed power-up beat it.
 local Pace = {}
 
@@ -28,9 +28,10 @@ function Pace.add(earned: number, effort: number, stretch: number, seconds: numb
 	return earned + math.clamp(worth, 0, MOST) * stretch
 end
 
--- What that bonus does to the cargo on a road this long. Longer roads are worth more.
-function Pace.times(earned: number, length: number): number
-	return 1 + earned * (0.25 + length / 1000)
+-- What that bonus does to the cargo on a road this long. Longer roads are worth more, and
+-- `share` is the part of it the vehicle gets.
+function Pace.times(earned: number, length: number, share: number?): number
+	return 1 + earned * (share or 1) * (0.25 + length / 1000)
 end
 
 return Pace

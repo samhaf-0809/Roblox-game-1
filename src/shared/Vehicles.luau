@@ -21,6 +21,7 @@ export type Vehicle = {
 	bedFrom: number, -- where the space for cargo starts
 	rack: { from: number, to: number, height: number }?, -- a second place for cargo
 	topSpeed: number,
+	bonus: number?, -- how much of the speed bonus it gets; all of it unless given
 	acceleration: number,
 	soft: number, -- how much the springs give; more is a calmer ride
 	walls: number,
@@ -40,18 +41,18 @@ local Vehicles = {}
 
 Vehicles.list = {
 	{
-		id = "bicycle", name = "Rusty Bike", icon = "🚲", blurb = "A crate on two wheels. Good luck.", price = 0, color = rgb(30, 206, 140),
-		width = 6.3, length = 18.85, bedFrom = 9.45, topSpeed = 32, acceleration = 11, soft = 1.1, walls = 1.9, stretch = 0.5, wheel = 1.4,
+		id = "bicycle", name = "Rusty Bike", icon = "🚲", blurb = "A crate on two wheels. Small speed bonus.", price = 0, color = rgb(30, 206, 140),
+		width = 6.3, length = 18.85, bedFrom = 9.45, topSpeed = 32, bonus = 0.4, acceleration = 11, soft = 1.1, walls = 1.9, stretch = 0.5, wheel = 1.4,
 		axles = { { front = 2.05, x = 1.4, radius = 2.05, steers = true, single = true }, { back = 4.6, x = 3.2 } }, seat = Vector3.new(0, 1.7, 5.9), items = 4, bare = true,
 	},
 	{
 		id = "saloon", name = "Old Saloon", icon = "🚗", blurb = "Boot open, more on the roof.", price = 250, color = rgb(255, 204, 34),
-		width = 8.2, length = 20.9, bedFrom = 14.3, rack = { from = 7.5, to = 13.2, height = 5.1 }, topSpeed = 42, acceleration = 12, soft = 1.15, walls = 2, stretch = 0.6, wheel = 1.55,
+		width = 8.2, length = 20.9, bedFrom = 14.3, rack = { from = 7.5, to = 13.2, height = 5.1 }, topSpeed = 42, bonus = 0.65, acceleration = 12, soft = 1.15, walls = 2, stretch = 0.6, wheel = 1.55,
 		axles = { { front = 3.6, x = 4.1, steers = true }, { back = 3.4, x = 4.1 } }, seat = Vector3.new(-1.7, 0, 9.7), items = 7,
 	},
 	{
 		id = "pickup", name = "Pickup", icon = "🛻", blurb = "A proper bed and bouncy springs.", price = 1800, color = rgb(255, 146, 22),
-		width = 8.8, length = 23.4, bedFrom = 9.9, topSpeed = 46, acceleration = 14, soft = 1, walls = 2.6, stretch = 0.8, wheel = 2.05,
+		width = 8.8, length = 23.4, bedFrom = 9.9, topSpeed = 46, acceleration = 14, soft = 1, walls = 2.6, stretch = 0.8, bonus = 0.85, wheel = 2.05,
 		axles = { { front = 4.1, x = 4.75, steers = true }, { back = 4.2, x = 4.75 } }, seat = Vector3.new(-1.8, 0.5, 7.8), items = 8,
 	},
 	{
