@@ -12,7 +12,7 @@ export type Kind = {
 local Powerups = {}
 
 Powerups.list = {
-	{ id = "cash", name = "1.1x CASH", color = Color3.fromRGB(90, 235, 80), pay = 1.1, speed = 1 },
+	{ id = "cash", name = "1.5x CASH", color = Color3.fromRGB(90, 235, 80), pay = 1.5, speed = 1 },
 	{ id = "speed", name = "1.5x SPEED", color = Color3.fromRGB(60, 190, 255), pay = 1, speed = 1.5 },
 } :: { Kind }
 

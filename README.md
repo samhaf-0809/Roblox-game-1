@@ -27,7 +27,7 @@ the lucky event. The counter on the right of the screen shows all of it multipli
 A timed event starts every eight minutes and lasts three: low gravity (1.5x cash), lucky
 finds (3x more rare finds) or cash rush (2x cash).
 
-About one drive in four has a power-up on the road, marked by a tall beam: 1.1x cash or
+About one drive in four has a power-up on the road, marked by a tall beam: 1.5x cash or
 1.5x speed until the end of that run.
 
 A rare find you deliver can be kept instead of sold. It goes in the showroom beside your
