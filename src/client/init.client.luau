@@ -19,6 +19,7 @@ local Hud = require(script:WaitForChild("Hud"))
 local Kit = require(script:WaitForChild("Kit"))
 local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
+local Offline = require(script:WaitForChild("Offline"))
 local Results = require(script:WaitForChild("Results"))
 local Showroom = require(script:WaitForChild("Showroom"))
 
@@ -134,6 +135,9 @@ Menus.start(gui, {
 Effects.start(Hud.setSpeed)
 Showroom.start()
 Guide.start(gui)
+Offline.start(function()
+	return if latest then latest.showroom else nil
+end)
 
 local greeted = false
 local owed = false -- the daily rewards wait until a new player has been shown how to play

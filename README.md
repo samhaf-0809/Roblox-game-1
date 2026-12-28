@@ -54,6 +54,7 @@ Where to change things, all in `src/shared`:
 - `Pace.luau`: how much a quick finish pays
 - `Dressing.luau`: the snow, sand, straw, cracks and puddles lying on the roads
 - `client/Weather.luau`: falling snow and rain, blowing sand and embers
+- `client/Offline.luau`: the banner about offline earnings over the Esc menu
 - `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets
 - `CargoCatalog.luau`: every item, its value and its shape
