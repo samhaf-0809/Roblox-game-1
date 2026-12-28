@@ -333,7 +333,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			if os.clock() >= swapAt then
 				swap(current)
 			end
-			if position.Magnitude > Config.DRIVE_AFTER + 3 then
+			-- Along the ground only, as a tall one starts high up.
+			if Vector3.new(position.X, 0, position.Z).Magnitude > Config.DRIVE_AFTER + 3 then
 				startedAt = os.clock()
 				earned, speed, steppedAt = 0, 0, startedAt
 				furthest = math.clamp(-position.Z / Levels.list[level].length, 0, 1)

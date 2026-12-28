@@ -211,17 +211,18 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	local function addWheel(axle: Vehicles.Axle, side: number)
 		local x, radius = Body.wheelAt(vehicle, axle)
 		local hub = Vector3.new(side * x, Body.hubHeight(vehicle, axle), if axle.front then front + axle.front else back - (axle.back or 0))
-		local hidden = vehicle.floats or axle.single or detailed
+		local hidden = vehicle.floats or axle.single or detailed or vehicle.fat ~= nil
+		local wide = vehicle.fat or 1.3
 		local wheel = Instance.new("Part")
 		wheel.Name = "Wheel"
 		wheel.Shape = Enum.PartType.Cylinder
-		wheel.Size = Vector3.new(1.3, radius * 2, radius * 2)
+		wheel.Size = Vector3.new(wide, radius * 2, radius * 2)
 		wheel.CFrame = origin * CFrame.new(hub)
 		wheel.Color = tyre
 		wheel.Material = Enum.Material.Rubber
 		wheel.Transparency = if hidden then 1 else 0
 		local grip = if vehicle.floats then 1.1 else 1.6
-		wheel.CustomPhysicalProperties = PhysicalProperties.new(1, grip, 0, 100, 1)
+		wheel.CustomPhysicalProperties = PhysicalProperties.new(if vehicle.fat then 0.35 else 1, grip, 0, 100, 1) -- a fat one is mostly air
 		wheel:SetAttribute("Grip", grip) -- what it goes back to after ice
 		wheel.CollisionGroup = "Wheels" -- they reach up past the floor of some vehicles
 		wheel.Parent = model
@@ -236,24 +237,28 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 			end
 		end
 
-		-- The part you see: a hub cap, or a bike's thin front wheel between the hidden pair.
-		local function face(size: Vector3, at: number, color: Color3, material: Enum.Material)
+		-- The part you see: a hub cap, a big knobbly tyre, or a bike's thin front wheel between the hidden pair.
+		local function face(size: Vector3, at: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?)
 			local p = Instance.new("Part")
 			p.Name = "Wheel"
-			p.Shape = Enum.PartType.Cylinder
+			p.Shape = shape or Enum.PartType.Cylinder
 			p.Size = size
-			p.CFrame = wheel.CFrame * CFrame.new(at, 0, 0)
+			p.CFrame = wheel.CFrame * at
 			p.Color = color
 			p.Material = material
 			cosmetic(p)
 			weld(wheel, p)
 			p.Parent = model
 		end
-		if not hidden then
-			face(Vector3.new(1.36, radius * 1.1, radius * 1.1), 0, hubcap, Enum.Material.Metal)
+		if vehicle.fat then
+			for _, piece in Body.tyre(vehicle, axle, gold) do
+				face(piece.size, piece.at, piece.color, piece.material, piece.shape)
+			end
+		elseif not hidden then
+			face(Vector3.new(1.36, radius * 1.1, radius * 1.1), CFrame.identity, hubcap, Enum.Material.Metal)
 		elseif axle.single and not detailed and side < 0 then
-			face(Vector3.new(0.35, radius * 2, radius * 2), x, tyre, Enum.Material.Rubber)
-			face(Vector3.new(0.4, radius * 1.6, radius * 1.6), x, hubcap, Enum.Material.Metal)
+			face(Vector3.new(0.35, radius * 2, radius * 2), CFrame.new(x, 0, 0), tyre, Enum.Material.Rubber)
+			face(Vector3.new(0.4, radius * 1.6, radius * 1.6), CFrame.new(x, 0, 0), hubcap, Enum.Material.Metal)
 		end
 
 		local axlePoint = Instance.new("Attachment")
@@ -368,8 +373,9 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	balance.Attachment0 = level
 	balance.PrimaryAxis = Vector3.yAxis
 	balance.Name = "Balance"
-	balance:SetAttribute("Weight", mass * length)
-	balance.MaxTorque = mass * length * Config.BALANCE_ROAD
+	local weight = mass * length * (vehicle.steady or 1)
+	balance:SetAttribute("Weight", weight)
+	balance.MaxTorque = weight * Config.BALANCE_ROAD
 	balance.Responsiveness = 14
 	balance.Parent = chassis
 

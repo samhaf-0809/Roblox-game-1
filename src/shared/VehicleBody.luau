@@ -25,7 +25,7 @@ type Build = {
 
 local rgb, v = Color3.fromRGB, Vector3.new
 local Smooth, Metal, Wood, Planks, Glass, Neon, Rust, Fabric = Enum.Material.SmoothPlastic, Enum.Material.Metal, Enum.Material.Wood, Enum.Material.WoodPlanks, Enum.Material.Glass, Enum.Material.Neon, Enum.Material.CorrodedMetal, Enum.Material.Fabric
-local Block, Ball, Cylinder = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
+local Block, Ball, Cylinder, Wedge = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
 local cream, ink, chrome, tyre = rgb(255, 244, 222), rgb(44, 36, 58), rgb(206, 214, 226), rgb(30, 30, 34)
 local lamp, tail, glassy, plank, plank2, rust = rgb(255, 250, 214), rgb(255, 60, 50), rgb(170, 226, 250), rgb(176, 124, 78), rgb(158, 108, 66), rgb(150, 82, 48)
 local GOLD, DARK_GOLD = rgb(255, 196, 46), rgb(206, 142, 20)
@@ -264,27 +264,85 @@ local LOOK: { [string]: (Build) -> () } = {
 
 	monster = function(b)
 		local W, front = b.W, b.front
+		local yellow, orange, red = rgb(255, 214, 50), rgb(255, 120, 30), rgb(236, 50, 60)
 		walls(b, b.paint, b.dark)
 		planks(b)
-		cab(b, { hood = 2.4, nose = 5.2, roof = 4.8, roofAt = 6.8 })
-		-- Flames along the sides, lamps on the roof and an engine out of the bonnet.
+		cab(b, { hood = 2.4, nose = 5.8, roof = 4.6, roofAt = 7 })
+		local hub = -1 - b.drop
+		local axles = { front + 4.6, b.back - 5 }
+
+		-- A lick of flame pointing back: two wedges that meet in a point.
+		local function flame(x: number, y: number, z: number, long: number, tall: number, color: Color3)
+			for _, up in { 1, -1 } do
+				b.trim(v(0.12, tall / 2, long), CFrame.new(x, y + up * tall / 4, z + long / 2) * CFrame.Angles(0, math.pi, if up > 0 then 0 else math.pi), color, Smooth, Wedge)
+			end
+		end
 		for _, x in { -1, 1 } do
-			for i = 0, 4 do
-				b.trim(v(0.12, 1.5 - i * 0.22, 2.2), CFrame.new(x * (W / 2 + 0.04), TOP + 0.9 + i % 2 * 0.3, front + 1.6 + i * 1.8) * CFrame.Angles(0.35, 0, 0), if i % 2 == 0 then rgb(255, 214, 50) else rgb(255, 120, 30))
+			-- Dark arches behind the tyres, with the flames blowing back over them.
+			for _, z in axles do
+				b.trim(v(0.12, 2.3, 5.2), v(x * (W / 2 + 0.01), 0.65, z), ink)
+				for _, way in { -1, 1 } do
+					b.trim(v(0.12, 2.3, 1.9), CFrame.new(x * (W / 2 + 0.01), 0.65, z + way * 3.55) * CFrame.Angles(0, if way > 0 then math.pi else 0, 0), ink, Smooth, Wedge)
+				end
 			end
-			b.bar(v(x * (W / 2 - 0.5), TOP + b.wall, b.bed + 0.4), v(x * (W / 2 - 0.5), TOP + 6.4, b.bed + 0.4), 0.5, chrome, Metal)
-			b.bar(v(x * (W / 2 - 0.5), TOP + 6.4, b.bed + 0.4), v(x * (W / 2 - 0.5), TOP + b.wall, b.bed + 5), 0.5, chrome, Metal)
-			-- Springs reaching down to the axles.
-			for _, z in { front + 4.4, b.back - 5 } do
-				b.bar(v(x * 2.6, 0, z), v(x * 4.4, -1.1, z), 0.7, rgb(255, 214, 50), Metal)
+			local side = x * (W / 2 + 0.07)
+			b.trim(v(0.12, 1.3, 1.6), v(side, TOP + 1.65, front + 0.85), orange)
+			flame(side, TOP + 1.95, front + 1.65, 7.2, 0.7, orange)
+			flame(side, TOP + 1.3, front + 1.65, 4.6, 0.6, orange)
+			flame(side + x * 0.05, TOP + 1.65, front + 0.3, 4.8, 0.7, yellow)
+			flame(side, TOP + b.wall * 0.66, b.bed + 0.6, b.bedLong * 0.7, 1.3, orange)
+			flame(side + x * 0.05, TOP + b.wall * 0.66, b.bed + 0.6, b.bedLong * 0.42, 0.7, yellow)
+
+			-- The roll bar behind the cab, and a fat exhaust standing up each side of it.
+			local post = x * (W / 2 - 0.5)
+			b.bar(v(post, TOP + b.wall, b.bed + 0.4), v(post, TOP + 6.6, b.bed + 0.4), 0.5, chrome, Metal)
+			b.bar(v(post, TOP + 6.6, b.bed + 0.4), v(post, TOP + b.wall, b.bed + 5), 0.5, chrome, Metal)
+			local pipe = CFrame.new(x * (W / 2 + 0.6), TOP + 3.9, b.bed + 0.3) * CFrame.Angles(0, 0, math.pi / 2)
+			b.trim(v(6.4, 0.9, 0.9), pipe, chrome, Metal, Cylinder)
+			b.trim(v(6.5, 0.6, 0.6), pipe, ink, Smooth, Cylinder)
+
+			-- The frame it stands on, with two springs and a pair of arms to each wheel.
+			b.bar(v(x * 2.1, -1.5, front + 1.6), v(x * 2.1, -1.5, b.back - 1.6), 0.55, yellow)
+			for _, z in axles do
+				for _, away in { -1.3, 1.3 } do
+					b.bar(v(x * 2.4, -0.6, z + away), v(x * 4.3, hub, z + away * 0.3), 0.75, red)
+					b.bar(v(x * 2.8, -1.1, z + away * 1.05), v(x * 3.9, hub + 0.5, z + away * 0.5), 0.35, chrome, Metal)
+				end
+				local inward = if z < 0 then 4.6 else -4.6
+				b.bar(v(x * 4, hub, z), v(x * 2.1, -1.6, z + inward), 0.4, yellow)
 			end
-			b.trim(v(1.1, 2.4, 1.1), v(x * 1.1, TOP + 3.2, front + 2.6), chrome, Metal)
+			b.trim(v(0.9, 2, 1.1), v(x * 1.3, TOP + 3.2, front + 3), chrome, Metal)
 		end
-		b.bar(v(-W / 2 + 0.5, TOP + 6.4, b.bed + 0.4), v(W / 2 - 0.5, TOP + 6.4, b.bed + 0.4), 0.5, chrome, Metal)
+		for _, z in axles do
+			b.trim(v(9.6, 0.8, 0.8), v(0, hub, z), chrome, Metal, Cylinder)
+			b.trim(Vector3.one * 2, v(0, hub, z), ink, Smooth, Ball)
+			b.trim(v(4.6, 0.5, 0.5), v(0, -1.5, z), yellow)
+		end
+		b.bar(v(0, hub + 0.2, axles[1]), v(0, hub + 0.2, axles[2]), 0.45, chrome, Metal)
+
+		b.bar(v(-W / 2 + 0.5, TOP + 6.6, b.bed + 0.4), v(W / 2 - 0.5, TOP + 6.6, b.bed + 0.4), 0.5, chrome, Metal)
 		for i = -1.5, 1.5 do
-			b.trim(Vector3.one * 1.1, v(i * 2, TOP + 7, b.bed + 0.3), lamp, Neon, Ball)
+			local at = v(i * 2, TOP + 7.3, b.bed + 0.3)
+			b.trim(v(0.9, 1.4, 1.4), CFrame.new(at) * CFrame.Angles(0, math.pi / 2, 0), ink, Smooth, Cylinder)
+			b.trim(v(0.2, 1.1, 1.1), CFrame.new(at - v(0, 0, 0.5)) * CFrame.Angles(0, math.pi / 2, 0), lamp, Neon, Cylinder)
 		end
-		b.trim(v(3.4, 1.4, 2.6), v(0, TOP + 2.9, front + 2.6), ink, Metal)
+		-- An engine too big for its bonnet.
+		b.trim(v(3.4, 1.2, 2.8), v(0, TOP + 2.8, front + 3), ink, Metal)
+		b.trim(v(2.2, 1, 2), v(0, TOP + 4.2, front + 3), red)
+		b.trim(v(1.8, 0.6, 0.12), v(0, TOP + 4.25, front + 1.96), ink)
+
+		-- Its face: a mouthful of teeth, and frowning over the headlamps.
+		b.trim(v(W * 0.62, 1.5, 0.16), v(0, TOP + 1.05, front - 0.12), ink)
+		for i = -2.5, 2.5 do
+			for _, up in { 1, -1 } do
+				for _, half in { 1, -1 } do
+					b.trim(v(0.16, 0.6, 0.42), CFrame.new(i * 0.95 + half * 0.21, TOP + 1.05 + up * 0.44, front - 0.2) * CFrame.Angles(0, half * math.pi / 2, 0) * CFrame.Angles(if up > 0 then math.pi else 0, 0, 0), cream, Smooth, Wedge)
+				end
+			end
+		end
+		for _, x in { -1, 1 } do
+			b.trim(v(2.6, 0.5, 0.5), CFrame.new(x * (W / 2 - 1.2), TOP + 2.25, front - 0.45) * CFrame.Angles(0, 0, x * 0.35), b.dark)
+		end
 	end,
 
 	hovercraft = function(b)
@@ -431,6 +489,31 @@ end
 
 function Body.wheelColors(vehicle: Vehicles.Vehicle, gold: boolean): (Color3, Color3)
 	return tyre, if gold then rgb(255, 224, 120) elseif vehicle.id == "saloon" then rgb(150, 110, 84) else rgb(226, 230, 238)
+end
+
+-- A big knobbly tyre, around the middle of its wheel: X is the axle.
+function Body.tyre(vehicle: Vehicles.Vehicle, axle: Vehicles.Axle, gold: boolean): { Piece }
+	local _, radius = Body.wheelAt(vehicle, axle)
+	local wide = vehicle.fat or 1.3
+	local list: { Piece } = {}
+	local function add(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?)
+		table.insert(list, { name = "Wheel", size = size, at = at, color = color, material = material or Smooth, shape = shape or Block, solid = false, clear = 0 })
+	end
+	local rim = if gold then GOLD else rgb(255, 214, 50)
+	add(v(wide * 0.92, radius * 1.86, radius * 1.86), CFrame.identity, tyre, Enum.Material.Rubber, Cylinder)
+	add(v(wide * 0.94, radius * 1.2, radius * 1.2), CFrame.identity, rim, Smooth, Cylinder)
+	add(v(wide * 0.96, radius * 0.94, radius * 0.94), CFrame.identity, ink, Smooth, Cylinder)
+	for i = 0, 2 do
+		add(v(wide * 0.98, radius * 1.1, radius * 0.17), CFrame.Angles(i * math.pi / 3, 0, 0), rim)
+	end
+	add(v(wide * 1.08, radius * 0.36, radius * 0.36), CFrame.identity, chrome, Metal, Cylinder)
+	-- Two rows of knobs, one half a step behind the other.
+	local knobs = 11
+	for i = 0, knobs * 2 - 1 do
+		local side = if i % 2 == 0 then 1 else -1
+		add(v(wide * 0.52, radius * 0.16, radius * 0.27), CFrame.Angles(i * math.pi / knobs, 0, 0) * CFrame.new(side * wide * 0.24, radius * 0.92, 0) * CFrame.Angles(0, side * 0.3, 0), rgb(44, 44, 50), Enum.Material.Rubber)
+	end
+	return list
 end
 
 function Body.pieces(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: boolean): { Piece }

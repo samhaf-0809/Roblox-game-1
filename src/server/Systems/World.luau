@@ -43,15 +43,16 @@ local function textBoard(board: BasePart, text: string)
 	label.Parent = gui
 end
 
+-- High enough for a monster truck piled up with cargo.
 local function arch(text: string, z: number, color: Color3)
 	local half = Config.ROAD_WIDTH / 2 + 2.5
 	for _, x in { -half, half } do
-		part("Post", Vector3.new(2, 18, 2), CFrame.new(x, 9, z), color)
+		part("Post", Vector3.new(2, 23, 2), CFrame.new(x, 11.5, z), color)
 		part("Post", Vector3.new(3, 1.4, 3), CFrame.new(x, 0.7, z), rgb(44, 32, 66))
-		prop(Vector3.one * 3, CFrame.new(x, 19.6, z), rgb(255, 214, 80), Enum.Material.Neon, Enum.PartType.Ball)
+		prop(Vector3.one * 3, CFrame.new(x, 24.6, z), rgb(255, 214, 80), Enum.Material.Neon, Enum.PartType.Ball)
 	end
-	part("Board", Vector3.new(half * 2, 6.6, 1.2), CFrame.new(0, 17, z), rgb(44, 32, 66))
-	textBoard(part("Board", Vector3.new(half * 2 - 1, 5.6, 1.4), CFrame.new(0, 17, z), color), text)
+	part("Board", Vector3.new(half * 2, 6.6, 1.2), CFrame.new(0, 22, z), rgb(44, 32, 66))
+	textBoard(part("Board", Vector3.new(half * 2 - 1, 5.6, 1.4), CFrame.new(0, 22, z), color), text)
 end
 
 -- The yard where cargo waits, to the right of the road.

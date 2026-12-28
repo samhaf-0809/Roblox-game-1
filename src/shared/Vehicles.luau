@@ -29,6 +29,8 @@ export type Vehicle = {
 	stretch: number, -- how much each "longer bed" upgrade adds, compared to the van
 	wheel: number, -- radius
 	drop: number?, -- how much lower the wheels sit, for a floor above them
+	fat: number?, -- how wide its tyres are, if they are big knobbly ones
+	steady: number?, -- how much more firmly it is held level; a tall one throws its cargo about
 	axles: { Axle },
 	seat: Vector3, -- X, height above the floor, and distance from the front
 	items: number, -- roughly how many things fit
@@ -67,8 +69,8 @@ Vehicles.list = {
 	},
 	{
 		id = "monster", name = "Monster Truck", icon = "👹", blurb = "Huge wheels. Bumps? What bumps?", price = 130000, color = rgb(140, 220, 30),
-		width = 9.4, length = 26.4, bedFrom = 10.2, topSpeed = 62, acceleration = 17, soft = 1.45, walls = 4.4, stretch = 1, wheel = 3.1,
-		axles = { { front = 4.4, x = 5.4, steers = true }, { back = 5, x = 5.4 } }, seat = Vector3.new(-1.9, 0.6, 7.9), items = 11,
+		width = 9.4, length = 26.4, bedFrom = 10.2, topSpeed = 62, acceleration = 17, soft = 1.45, walls = 4.4, stretch = 1, wheel = 4, drop = 1.7, fat = 2.6, steady = 2,
+		axles = { { front = 4.6, x = 6.2, steers = true }, { back = 5, x = 6.2 } }, seat = Vector3.new(-1.9, 0.6, 7.9), items = 11,
 	},
 	{
 		id = "raft", name = "Log Raft", icon = "🪵", blurb = "Tiny. Big upgrades barely fit.", price = 0, world = "water", floats = true, color = rgb(196, 132, 76),
