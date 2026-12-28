@@ -111,7 +111,7 @@ function Cargo.exhibit(name: string, rare: string): Model?
 	return model
 end
 
-local RISK_ICON = { glass = "🔍", bomb = "💣", chicken = "🐔", squish = "🐙" }
+local RISK_ICON = { glass = "🔍", bomb = "💣", chicken = "🐔", squish = "🐾" }
 
 local function describe(item: Item)
 	local icon = if item.def.risk then RISK_ICON[item.def.noise or item.def.risk] .. " " else ""

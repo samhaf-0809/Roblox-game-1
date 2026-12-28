@@ -289,7 +289,115 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 		prop(Vector3.new(12, 0.8, 0.8), tilt * CFrame.new(0, 18, 0), rgb(84, 54, 40), Wood)
 		prop(Vector3.new(9, 7, 0.3), tilt * CFrame.new(0, 13.6, 0.6), rgb(214, 206, 190), Enum.Material.Fabric)
 	end,
+	-- A galleon lying across the view, with its flag up.
+	pirateship = function(base, random)
+		local ship = base * CFrame.Angles(0, math.pi / 2 + random:NextNumber(-0.25, 0.25), 0)
+		local dark, trim = rgb(104, 66, 48), rgb(226, 176, 72)
+		prop(Vector3.new(10, 8, 30), ship * CFrame.new(0, 3, 0), dark, Enum.Material.WoodPlanks)
+		prop(Vector3.new(7.1, 8, 7.1), ship * CFrame.new(0, 3, -15) * CFrame.Angles(0, math.pi / 4, 0), dark, Enum.Material.WoodPlanks)
+		prop(Vector3.new(11, 6, 9), ship * CFrame.new(0, 9, 11), rgb(126, 82, 58), Enum.Material.WoodPlanks)
+		prop(Vector3.new(11.6, 1, 9.6), ship * CFrame.new(0, 12.2, 11), trim)
+		prop(Vector3.new(10.6, 0.9, 30.4), ship * CFrame.new(0, 6.6, 0), trim)
+		prop(Vector3.new(0.9, 0.9, 11), ship * CFrame.new(0, 9, -22) * CFrame.Angles(0.35, 0, 0), dark, Wood)
+		for _, side in { -1, 1 } do
+			for i = -1, 1 do
+				prop(Vector3.new(3, 1.6, 1.6), ship * CFrame.new(side * 5.6, 4, i * 7), rgb(44, 44, 56), Enum.Material.Metal, Enum.PartType.Cylinder)
+			end
+			prop(Vector3.new(2, 2.4, 0.3), ship * CFrame.new(side * 2.6, 9, 15.6), rgb(255, 214, 120), Enum.Material.Neon)
+		end
+		for i, z in { -7, 5 } do
+			local tall = 24 + i * 3
+			post(1.1, tall, ship * CFrame.new(0, 0, z), 6, rgb(84, 54, 40), Wood)
+			for row = 0, 1 do
+				local wide, y = 15 - row * 4, 16 + row * 9
+				prop(Vector3.new(wide + 1.4, 0.7, 0.7), ship * CFrame.new(0, y + 3.8, z - 0.9), rgb(84, 54, 40), Wood)
+				prop(Vector3.new(wide, 7, 0.4), ship * CFrame.new(0, y, z - 1.1), rgb(54, 46, 62), Enum.Material.Fabric)
+			end
+		end
+		-- The skull on the biggest sail.
+		local face = ship * CFrame.new(0, 16.4, -8.5)
+		prop(Vector3.new(0.3, 4.2, 4.2), face * CFrame.Angles(0, math.pi / 2, 0), Color3.new(1, 1, 1), Smooth, Enum.PartType.Cylinder)
+		prop(Vector3.new(2.4, 1.6, 0.3), face * CFrame.new(0, -2.1, 0), Color3.new(1, 1, 1))
+		for _, x in { -0.9, 0.9 } do
+			prop(Vector3.new(0.4, 1.1, 1.1), face * CFrame.new(x, 0.1, -0.05) * CFrame.Angles(0, math.pi / 2, 0), rgb(30, 26, 36), Smooth, Enum.PartType.Cylinder)
+		end
+	end,
+	-- A rock like a giant skull, with lights in its eyes.
+	skullrock = function(base, random)
+		local s = random:NextNumber(0.85, 1.25)
+		local stone, dark = rgb(196, 182, 176), rgb(44, 34, 46)
+		egg(Vector3.new(24, 22, 22) * s, base * CFrame.new(0, 13 * s, 0), stone)
+		prop(Vector3.new(13, 8, 11) * s, base * CFrame.new(0, 3.4 * s, -4.5 * s), stone, Enum.Material.Slate)
+		for _, side in { -1, 1 } do
+			prop(Vector3.one * 7 * s, base * CFrame.new(side * 5 * s, 13 * s, -7.8 * s), dark, Smooth, Enum.PartType.Ball)
+			prop(Vector3.one * 2.6 * s, base * CFrame.new(side * 5 * s, 13 * s, -10.6 * s), rgb(255, 150, 60), Enum.Material.Neon, Enum.PartType.Ball)
+		end
+		wedge(Vector3.new(2.6, 3.4, 2) * s, base * CFrame.new(0, 9 * s, -10.6 * s), dark, Smooth)
+		for i = -2, 2 do
+			prop(Vector3.new(1.9, 3, 1) * s, base * CFrame.new(i * 2.4 * s, 4.6 * s, -10.2 * s), Color3.new(1, 1, 1))
+		end
+		post(30 * s, 2.4, base, -0.8, rgb(120, 110, 116), Enum.Material.Slate)
+	end,
+	-- A bit of sand with somebody's treasure on it.
+	loot = function(base, random)
+		local gold = rgb(255, 204, 60)
+		post(15, 2.4, base, -0.6, rgb(244, 212, 150), Enum.Material.Sand)
+		local chest = base * CFrame.new(0, 1.8, 0) * CFrame.Angles(0, random:NextNumber(-0.6, 0.6), 0)
+		prop(Vector3.new(6, 3, 4), chest * CFrame.new(0, 1.5, 0), rgb(134, 84, 48), Enum.Material.WoodPlanks)
+		prop(Vector3.new(6, 3.4, 0.8), chest * CFrame.new(0, 4.4, 2.2) * CFrame.Angles(0.3, 0, 0), rgb(134, 84, 48), Enum.Material.WoodPlanks)
+		egg(Vector3.new(5.4, 2.6, 3.4), chest * CFrame.new(0, 3, 0), gold).Material = Enum.Material.Neon
+		for _, x in { -2.2, 2.2 } do
+			prop(Vector3.new(0.7, 3.1, 4.2), chest * CFrame.new(x, 1.5, 0), rgb(232, 180, 60), Enum.Material.Metal)
+		end
+		post(0.6, 9, base * CFrame.new(-5, 0, 1), 1, rgb(110, 70, 46), Wood)
+		prop(Vector3.new(4.4, 3, 0.2), base * CFrame.new(-2.6, 8.2, 1), rgb(44, 40, 54), Enum.Material.Fabric)
+		prop(Vector3.new(0.3, 1.5, 1.5), base * CFrame.new(-2.6, 8.3, 0.95) * CFrame.Angles(0, math.pi / 2, 0), Color3.new(1, 1, 1), Smooth, Enum.PartType.Cylinder)
+	end,
 	-- In space.
+	toadstool = function(base, random)
+		local caps = { rgb(196, 104, 255), rgb(255, 108, 190), rgb(94, 214, 255) }
+		local cap = caps[random:NextInteger(1, 3)]
+		for i = 0, random:NextInteger(1, 2) do
+			local s = if i == 0 then random:NextNumber(0.9, 1.6) else random:NextNumber(0.35, 0.6)
+			local at = base * CFrame.Angles(0, i * 2.3, 0) * CFrame.new(i * 5, 0, 0)
+			post(3 * s, 13 * s, at, 0, rgb(226, 240, 206))
+			egg(Vector3.new(15, 8, 15) * s, at * CFrame.new(0, 14 * s, 0), cap)
+			post(13 * s, 0.7 * s, at, 11.6 * s, cap:Lerp(Color3.new(1, 1, 1), 0.55), Enum.Material.Neon)
+			for spot = 0, 4 do
+				local turn = at * CFrame.new(0, 14 * s, 0) * CFrame.Angles(0, spot * 1.26, 0)
+				prop(Vector3.one * 2.4 * s, turn * CFrame.new(5 * s, 2.3 * s, 0), rgb(255, 250, 220), Smooth, Enum.PartType.Ball)
+			end
+		end
+	end,
+	-- Somebody big and soft that lives there.
+	blob = function(base, random)
+		local s = random:NextNumber(0.7, 1.5)
+		local color = if random:NextNumber() < 0.7 then rgb(120, 232, 80) else rgb(206, 130, 255)
+		local body = egg(Vector3.new(12, 11, 12) * s, base * CFrame.new(0, 3.6 * s, 0), color)
+		body.Reflectance = 0.06
+		egg(Vector3.new(15, 2.4, 15) * s, base, color)
+		for _, x in { -2.2, 2.2 } do
+			prop(Vector3.one * 3 * s, base * CFrame.new(x * s, 5.4 * s, -4.4 * s), Color3.new(1, 1, 1), Smooth, Enum.PartType.Ball)
+			prop(Vector3.one * 1.6 * s, base * CFrame.new(x * s, 5.4 * s, -5.6 * s), rgb(24, 30, 36), Smooth, Enum.PartType.Ball)
+		end
+		egg(Vector3.new(4, 1.3, 1) * s, base * CFrame.new(0, 2.8 * s, -5.7 * s), rgb(36, 84, 44))
+	end,
+	-- A vent with slime coming out of the top and down the sides.
+	geyser = function(base, random)
+		local s = random:NextNumber(0.8, 1.3)
+		local slime = rgb(150, 255, 70)
+		for i = 0, 3 do
+			post((18 - i * 3.6) * s, 5 * s, base, (i * 4.4 - 1) * s, if i % 2 == 0 then rgb(72, 108, 88) else rgb(90, 132, 104), Enum.Material.Slate)
+		end
+		post(6 * s, 1 * s, base, 16.8 * s, slime, Enum.Material.Neon)
+		for i = 0, 2 do
+			prop(Vector3.one * (4 - i) * s, base * CFrame.new((i - 1) * 1.4 * s, (19 + i * 3.4) * s, 0), slime, Smooth, Enum.PartType.Ball)
+			local turn = base * CFrame.Angles(0, i * 2.1 + 0.4, 0)
+			for step = 0, 3 do
+				prop(Vector3.new(2.6, 5, 0.7) * s, turn * CFrame.new(0, (step * 4.4 + 1.6) * s, -(9 - step * 1.8) * s), slime)
+			end
+		end
+	end,
 	moonrock = function(base, random)
 		local s = random:NextNumber(3, 8)
 		prop(Vector3.new(s * 1.3, s, s), base * CFrame.new(0, s * 0.3, 0) * CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), 0.3), rgb(158, 164, 184), Enum.Material.Slate)
@@ -381,12 +489,12 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 	end,
 }
 -- Big things stand further back.
-local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 50, volcano = 46, lab = 26, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, iceberg = 24, sailboat = 24, crater = 20, dome = 30, rocket = 22, dish = 22, spire = 24, crystals = 16, asteroid = 20, ringed = 36, alienplant = 14, searock = 14, shark = 16 }
+local SETBACK: { [string]: number } = { house = 26, barn = 32, cabin = 24, mesa = 50, volcano = 46, lab = 26, windmill = 26, tank = 20, island = 34, lighthouse = 36, wreck = 34, pirateship = 38, skullrock = 34, loot = 18, toadstool = 20, blob = 18, geyser = 24, iceberg = 24, sailboat = 24, crater = 20, dome = 30, rocket = 22, dish = 22, spire = 24, crystals = 16, asteroid = 20, ringed = 36, alienplant = 14, searock = 14, shark = 16 }
 
 Props.build, Props.setback = BUILD, SETBACK
 
 -- Things that cross the road, each built round its own middle. The player's Rollers.luau moves them.
-export type Roller = "hay" | "snowball" | "boulder" | "lavaball" | "beachball" | "shark" | "mine" | "asteroid" | "redrock" | "ufo"
+export type Roller = "hay" | "snowball" | "boulder" | "lavaball" | "beachball" | "shark" | "mine" | "asteroid" | "redrock" | "ufo" | "barrel" | "slimeball"
 Props.ROLLER = 4.4 -- how far they reach from their middle
 
 local function lump(color: Color3, spot: Color3, spots: number, material: Enum.Material?, glow: boolean?)
@@ -423,6 +531,17 @@ local ROLLERS: { [Roller]: { rolls: boolean, build: () -> () } } = {
 	beachball = { rolls = true, build = function()
 		lump(rgb(255, 255, 255), rgb(255, 86, 90), 8)
 	end },
+	barrel = { rolls = true, build = function()
+		local across = Props.ROLLER * 2
+		local turn = CFrame.Angles(0, math.pi / 2, 0)
+		prop(Vector3.new(10, across - 0.8, across - 0.8), turn, rgb(164, 104, 58), Enum.Material.WoodPlanks, Enum.PartType.Cylinder)
+		prop(Vector3.new(5, across, across), turn, rgb(182, 118, 66), Enum.Material.WoodPlanks, Enum.PartType.Cylinder)
+		for _, x in { -3.6, 3.6 } do
+			prop(Vector3.new(0.9, across - 0.2, across - 0.2), turn * CFrame.new(x, 0, 0), rgb(84, 88, 104), Enum.Material.Metal, Enum.PartType.Cylinder)
+		end
+		prop(Vector3.new(10.3, 5, 1.4), turn, rgb(255, 90, 70)) -- a cross on each end, which shows that it turns
+		prop(Vector3.new(10.3, 1.4, 5), turn, rgb(255, 90, 70))
+	end },
 	mine = { rolls = true, build = function()
 		local across = Props.ROLLER * 2
 		prop(Vector3.one * (across - 1.4), CFrame.identity, rgb(52, 58, 76), Enum.Material.Metal, Enum.PartType.Ball)
@@ -436,7 +555,18 @@ local ROLLERS: { [Roller]: { rolls: boolean, build: () -> () } } = {
 	redrock = { rolls = true, build = function()
 		lump(rgb(196, 86, 56), rgb(142, 56, 42), 11, Enum.Material.Slate)
 	end },
-	-- These two face the way they go, which is -Z here.
+	-- These face the way they go, which is -Z here.
+	slimeball = { rolls = false, build = function()
+		local slime = rgb(130, 244, 76)
+		egg(Vector3.new(9.4, 8.4, 9.4), CFrame.new(0, -0.3, 0), slime).Reflectance = 0.06
+		egg(Vector3.new(11.6, 2, 11.6), CFrame.new(0, -3.9, 0.6), slime)
+		for _, x in { -1.8, 1.8 } do
+			prop(Vector3.one * 2.6, CFrame.new(x, 1.2, -3.4), Color3.new(1, 1, 1), Smooth, Enum.PartType.Ball)
+			prop(Vector3.one * 1.4, CFrame.new(x, 1.2, -4.4), rgb(24, 30, 36), Smooth, Enum.PartType.Ball)
+		end
+		egg(Vector3.new(3.8, 1.8, 1), CFrame.new(0, -1.2, -4.4), rgb(40, 96, 46))
+		egg(Vector3.new(2.6, 2.2, 2.6), CFrame.new(1, 4, 0.6), rgb(186, 255, 130))
+	end },
 	shark = { rolls = false, build = function()
 		swimmer(CFrame.identity)
 	end },

@@ -3,7 +3,7 @@
 -- camera, so it costs the same however big the map is.
 local RunService = game:GetService("RunService")
 
-export type Kind = "snow" | "sand" | "embers" | "rain" | "stardust"
+export type Kind = "snow" | "sand" | "embers" | "rain" | "stardust" | "bubbles"
 
 local rgb = Color3.fromRGB
 local SOFT = "rbxasset://textures/particles/smoke_main.dds"
@@ -39,6 +39,10 @@ local LOOKS: { [string]: Look } = {
 	embers = {
 		size = Vector3.new(90, 1, 90), above = 0, ground = true, face = Enum.NormalId.Top,
 		set = { Rate = 22, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(3, 7), SpreadAngle = Vector2.new(30, 30), Size = NumberSequence.new(0.45, 0.1), Color = ColorSequence.new(rgb(255, 150, 50)), Transparency = fade(0), LightEmission = 0.8, LightInfluence = 0 },
+	},
+	bubbles = {
+		size = Vector3.new(90, 1, 90), above = 0, ground = true, face = Enum.NormalId.Top,
+		set = { Rate = 16, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(16, 16), Size = NumberSequence.new(0.35, 0.9), Color = ColorSequence.new(rgb(176, 255, 110)), Transparency = fade(0.25), LightEmission = 0.4, LightInfluence = 0 },
 	},
 	stardust = {
 		size = Vector3.new(110, 40, 110), above = 14, face = Enum.NormalId.Top,

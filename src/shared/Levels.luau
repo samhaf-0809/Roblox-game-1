@@ -21,6 +21,7 @@ export type Level = {
 	theme: string,
 	world: World?, -- on land unless given
 	gravity: number?, -- as a share of the usual
+	pace: number?, -- how good an engine the speed bonus expects, if not the same as its number
 	color: Color3,
 	length: number,
 	stars: { number },
@@ -183,12 +184,32 @@ local list: { Level } = {
 		},
 	},
 	{
+		name = "Pirate Cove",
+		icon = "🏴‍☠️",
+		blurb = "Finders keepers. Mind the barrels.",
+		price = 2000000,
+		theme = "pirate",
+		world = "water",
+		pace = 7.5,
+		color = Color3.fromRGB(196, 78, 110),
+		length = 1120,
+		stars = { 24000, 72000, 145000 },
+		always = { "Parrot", "Powder keg" },
+		cargo = { "Pirate hat", "Treasure map", "Crystal skull", "Ship in a bottle", "Pile of gold", "Pirate flag", "Cannon", "Treasure chest", "Mermaid statue" },
+		obstacles = {
+			wave(-80, 2.2), wave(-116, 2.5), wave(-152, 2.7), shutRight(-210, 19), roller(-258, 4.3), ramp(-308, 6.5), shutLeft(-362, 19), left(-425, 3), right(-452, 3),
+			wave(-500, 3), wave(-540, 3), wave(-580, 3.3), roller(-625, 4.1), ramp(-680, 7), shutRight(-734, 19), wave(-800, 3.3), wave(-842, 3.4), right(-888, 3.1), left(-915, 3.1),
+			roller(-958, 3.9), shutLeft(-1010, 19), wave(-1060, 3.2), wave(-1094, 3.2),
+		},
+	},
+	{
 		name = "Storm Sea",
 		icon = "🌩️",
 		blurb = "Waves as big as your boat.",
 		price = 4000000,
 		theme = "storm",
 		world = "water",
+		pace = 8,
 		color = Color3.fromRGB(112, 92, 200),
 		length = 1200,
 		stars = { 30000, 95000, 190000 },
@@ -206,6 +227,7 @@ local list: { Level } = {
 		price = 12000000,
 		theme = "moon",
 		world = "space",
+		pace = 9,
 		gravity = 0.6,
 		color = Color3.fromRGB(120, 140, 190),
 		length = 1050,
@@ -225,6 +247,7 @@ local list: { Level } = {
 		price = 40000000,
 		theme = "mars",
 		world = "space",
+		pace = 10,
 		gravity = 0.75,
 		color = Color3.fromRGB(232, 96, 60),
 		length = 1150,
@@ -238,12 +261,33 @@ local list: { Level } = {
 		},
 	},
 	{
+		name = "Slime Planet",
+		icon = "🟢",
+		blurb = "Slippery, sticky and very green.",
+		price = 80000000,
+		theme = "slime",
+		world = "space",
+		gravity = 0.7,
+		pace = 10.5,
+		color = Color3.fromRGB(96, 214, 84),
+		length = 1200,
+		stars = { 180000, 530000, 1080000 },
+		always = { "Baby slime", "Slime bomb" },
+		cargo = { "Slime jar", "Goo blaster", "Glowshroom", "Slime crown", "Alien frog", "Goo beaker", "Jelly fossil", "Alien plant", "Plasma ball" },
+		obstacles = {
+			ramp(-85, 6.5), shutRight(-139, 19), ice(-180, 60), left(-275, 3.3), right(-301, 3.3), bridge(-340, 60, 17, -6), roller(-440, 3.9), ice(-470, 70),
+			shutLeft(-592, 19), bump(-638, 1.8), bump(-651, 1.8), bump(-664, 1.8), bridge(-700, 100, 16.5), ramp(-850, 7.5), shutRight(-904, 20), roller(-952, 3.8),
+			ice(-975, 50), bridge(-1085, 50, 16.5, 4), bump(-1162, 2.1), bump(-1176, 2.1),
+		},
+	},
+	{
 		name = "Galaxy's Edge",
 		icon = "🌌",
 		blurb = "Nothing past here. Drive carefully.",
 		price = 150000000,
 		theme = "void",
 		world = "space",
+		pace = 11,
 		gravity = 0.75,
 		color = Color3.fromRGB(150, 70, 240),
 		length = 1250,
@@ -270,4 +314,10 @@ for index in list do
 	first[world] = first[world] or index
 end
 
-return { list = list, worlds = worlds, first = first, worldOf = worldOf }
+-- Saves keep levels by number. This is where each one went when two were put in the
+-- middle, from when there were eleven.
+local function moved(old: number): number
+	return if old >= 11 then old + 2 elseif old >= 8 then old + 1 else old
+end
+
+return { list = list, worlds = worlds, first = first, worldOf = worldOf, moved = moved }

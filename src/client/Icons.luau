@@ -155,6 +155,16 @@ local models: { [string]: { Piece } } = {
 		p("Ball", 3.2, 3.2, 3.2, 0, 0, 0, rgb(236, 96, 58)), p("Cylinder", 0.25, 5.6, 5.6, 0, 0, 0, GOLD, 24, 0, 74), p("Ball", 0.8, 0.8, 0.8, -0.6, 0.8, 1.2, rgb(180, 60, 40)),
 		p("Ball", 0.9, 0.9, 0.9, 2, 1.9, 0, WHITE),
 	},
+	skull = {
+		p("Ball", 3.6, 3.3, 3, 0, -0.1, 0, WHITE), p("Block", 1.9, 1.3, 1.8, 0, -1.8, 0.4, WHITE), p("Ball", 1, 1.1, 0.8, -0.8, -0.4, 1.25, DARK), p("Ball", 1, 1.1, 0.8, 0.8, -0.4, 1.25, DARK),
+		p("Block", 0.2, 0.7, 0.3, -0.35, -2.1, 1.3, DARK), p("Block", 0.2, 0.7, 0.3, 0.35, -2.1, 1.3, DARK), p("Block", 0.4, 0.4, 0.4, 0, -1.1, 1.4, DARK, 0, 0, 45),
+		p("Block", 5, 0.6, 2.4, 0, 1.1, 0, DARK), p("Block", 3.2, 1.6, 2, 0, 1.9, 0, DARK), p("Block", 3.24, 0.4, 2.1, 0, 1.6, 0, RED), p("Ball", 0.8, 0.8, 0.5, 0, 2.1, 1, GOLD),
+	},
+	slime = {
+		p("Ball", 3.8, 3.6, 3.4, 0, 0, 0, LIME), p("Cylinder", 0.8, 4.6, 4, 0, -1.5, 0, LIME, 0, 0, 90), p("Ball", 0.9, 0.9, 0.6, 1, 1.3, 1, rgb(210, 255, 170)),
+		p("Ball", 1.1, 1.2, 0.8, -0.8, 0.3, 1.5, WHITE), p("Ball", 1.1, 1.2, 0.8, 0.8, 0.3, 1.5, WHITE), p("Ball", 0.55, 0.65, 0.5, -0.7, 0.25, 1.85, DARK), p("Ball", 0.55, 0.65, 0.5, 0.7, 0.25, 1.85, DARK),
+		p("Block", 1.2, 0.35, 0.4, 0, -0.75, 1.7, GREEN), p("Ball", 0.8, 0.8, 0.8, -2.1, 1.6, 0, LIME), p("Ball", 0.5, 0.5, 0.5, 2.2, 0.9, 0, LIME),
+	},
 	galaxy = {
 		p("Cylinder", 0.3, 5.4, 5.4, 0, 0, 0, PURPLE, 24, 0, 74), p("Cylinder", 0.4, 4.2, 4.2, 0, 0, 0, rgb(255, 120, 220), 24, 0, 74), p("Ball", 2.4, 2.4, 2.4, 0, 0, 0, rgb(20, 12, 34)),
 		p("Ball", 0.6, 0.6, 0.6, -1.9, 1.7, 0, GOLD), p("Ball", 0.5, 0.5, 0.5, 2, -1.6, 0.4, SKY), p("Ball", 0.45, 0.45, 0.45, 1.3, 2, 0, WHITE),
@@ -175,7 +185,7 @@ local models: { [string]: { Piece } } = {
 local Icons = {}
 
 -- Which icon stands for each level theme and each garage upgrade.
-Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", magma = "volcano", harbour = "anchor", shark = "shark", storm = "storm", moon = "moon", mars = "planet", void = "galaxy" } :: { [string]: string }
+Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", magma = "volcano", harbour = "anchor", shark = "shark", pirate = "skull", storm = "storm", moon = "moon", mars = "planet", slime = "slime", void = "galaxy" } :: { [string]: string }
 Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows", luck = "clover", swaps = "stopwatch" } :: { [string]: string }
 
 -- A picture of some cargo, for the showroom and the collection book.

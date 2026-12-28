@@ -13,7 +13,7 @@ local MOST = 3 -- no single stretch adds more than this
 local CRAWL, LOSS = 0.3, 0.05 -- under this share of the speed, this much goes every second
 Pace.GOOD, Pace.GREAT = 0.7, 0.95 -- shares of the expected speed where the badge changes colour
 
--- `speed` as a share of what this level expects.
+-- `speed` as a share of what this level expects. `level` is its number, or its `pace`.
 function Pace.effort(level: number, speed: number, topSpeed: number): number
 	return speed / (topSpeed * (1 + HARDER * (level - 1)))
 end

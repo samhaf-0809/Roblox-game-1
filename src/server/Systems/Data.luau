@@ -8,10 +8,12 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Book = require(Shared:WaitForChild("Book"))
 local Jobs = require(Shared:WaitForChild("Jobs"))
+local Levels = require(Shared:WaitForChild("Levels"))
 local Rules = require(Shared:WaitForChild("ShowroomRules"))
 
 export type Profile = {
 	version: number,
+	layout: number, -- which order of levels its numbers are for
 	cash: number,
 	runs: number,
 	gold: boolean, -- owns the gold van paint
@@ -32,6 +34,7 @@ export type Profile = {
 type Store = { UpdateAsync: (any, string, (any) -> any) -> any }
 
 local VERSION = 1
+local LAYOUT = 2 -- 1 was before Pirate Cove and Slime Planet
 local AUTOSAVE = 60
 local LOCK_STALE = 180
 
@@ -43,11 +46,33 @@ local real: { [Player]: Profile } = {} -- while testing, the save to keep instea
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, jobs = Jobs.fresh(), showroom = { items = {}, held = 0, since = 0 }, book = {} }
+	return { version = VERSION, layout = LAYOUT, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, jobs = Jobs.fresh(), showroom = { items = {}, held = 0, since = 0 }, book = {} }
 end
 
--- Fills in anything a older save is missing.
+-- Moves what was saved by level number to where those levels are now. This has its own
+-- number, not `version`, as a server still on the old code would write that one back.
+local function relayout(data: any)
+	if data.layout ~= nil then
+		return
+	end
+	data.layout = LAYOUT
+	if typeof(data.level) == "number" then
+		data.level = Levels.moved(data.level)
+	end
+	for _, key in { "stars", "best" } do
+		if typeof(data[key]) == "table" then
+			local new = {}
+			for old, value in data[key] do
+				new[tostring(Levels.moved(tonumber(old) or 1))] = value
+			end
+			data[key] = new
+		end
+	end
+end
+
+-- Fills in anything an older save is missing.
 local function complete(data: any): Profile
+	relayout(data)
 	local base: any = fresh()
 	for key, value in base do
 		if typeof(data[key]) ~= typeof(value) then

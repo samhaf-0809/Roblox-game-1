@@ -3,7 +3,7 @@
 Cram stuff into whatever you can afford to drive, take it down a bumpy road, get
 paid for whatever survives.
 
-Eleven levels, each with its own cargo: five on the road, three at sea, then three in
+Thirteen levels, each with its own cargo: five on the road, four at sea, then four in
 space. Save up cash to open the next one, buy a better vehicle (a bike up to a monster
 truck, a raft up to a hovercraft, a buggy up to a star freighter) or upgrade the one you
 have. Barriers shut half the road, bridges zigzag, and hay bales, sharks or asteroids
@@ -68,7 +68,7 @@ Where to change things, all in `src/shared`:
 - `shared/Jobs.luau`: the daily and weekly jobs, what they pay and when they change; `client/Jobs.luau` is their menu
 - `client/Phone.luau`: moves the buttons and text to the sides on phones and tablets
 - `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
-- `Levels.luau`: roads and seas, cargo, prices and star targets
+- `Levels.luau`: roads and seas, cargo, prices and star targets. Saves keep levels by number, so putting one in the middle needs `moved` there and `relayout` in `server/Systems/Data.luau` brought up to date
 - `CargoCatalog.luau`: every item, its value and its shape
 - `Upgrades.luau`: what the garage sells
 

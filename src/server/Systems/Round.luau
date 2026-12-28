@@ -376,7 +376,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		local stretch, seconds = math.max(0, progress - furthest), math.max(now - steppedAt, 0.01)
 		steppedAt = now
 		speed += (stretch * length / seconds - speed) * math.min(1, seconds * 3) -- evened out over a third of a second
-		local effort = Pace.effort(level, speed, current.vehicle.topSpeed)
+		local effort = Pace.effort(Levels.list[level].pace or level, speed, current.vehicle.topSpeed)
 		earned = Pace.add(earned, effort, stretch, seconds)
 		show("Multiplier", speedBonus(current))
 		show("Pace", if effort >= Pace.GREAT then "great" elseif effort >= Pace.GOOD then "good" else "slow")

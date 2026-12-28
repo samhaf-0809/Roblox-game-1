@@ -41,7 +41,7 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	})
 	local levels, roads, others, upgrades, events, powers = {}, {}, {}, {}, {}, {}
 	for index in Levels.list do
-		table.insert(levels, { text = `Level {index}`, ask = `level:{index}` })
+		table.insert(levels, { text = tostring(index), ask = `level:{index}` })
 	end
 	for _, vehicle in Vehicles.list do
 		table.insert(if Vehicles.worldOf(vehicle) == "land" then roads else others, { text = vehicle.name, ask = `vehicle:{vehicle.id}` })
@@ -58,7 +58,7 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	for _, kind in Powerups.list do
 		table.insert(powers, { text = `{kind.name} on next drive`, ask = `power:{kind.id}` })
 	end
-	row("Go to", C.blue, levels)
+	row("Go to level", C.blue, levels)
 	row("Drive", C.purple, roads)
 	row("At sea, space", C.purple, others)
 	row("Upgrades", C.orange, upgrades)

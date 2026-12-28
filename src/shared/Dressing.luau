@@ -8,7 +8,7 @@ local Props = require(script.Parent:WaitForChild("Props"))
 local rgb = Color3.fromRGB
 local Smooth, Neon = Enum.Material.SmoothPlastic, Enum.Material.Neon
 
-export type Kind = "snow" | "sand" | "beach" | "straw" | "cracks" | "puddles" | "moondust" | "reddust" | "stardust"
+export type Kind = "snow" | "sand" | "beach" | "straw" | "cracks" | "puddles" | "moondust" | "reddust" | "stardust" | "slime"
 export type Free = (z: number, reach: number) -> boolean
 
 -- A low mound: a ball squashed flat and sunk halfway in.
@@ -119,6 +119,20 @@ local LAY: { [Kind]: (random: Random, width: number, from: number, to: number, f
 				local size = random:NextNumber(0.3, 0.8)
 				local at = CFrame.new(random:NextNumber(-0.44, 0.44) * width, 0.03, z) * CFrame.Angles(0, random:NextNumber(0, 3), 0)
 				Props.prop(Vector3.new(size, 0.05, size), at, if random:NextNumber() < 0.5 then rgb(120, 230, 255) else rgb(255, 160, 240), Neon)
+			end
+		end
+	end,
+	slime = function(random, width, from, to, free)
+		for z = from - 8, to + 8, -18 do
+			if free(z, 6) then
+				-- One big splat with drops round it.
+				local at = CFrame.new(random:NextNumber(-0.42, 0.42) * width, 0, z)
+				local size, color = random:NextNumber(3, 7), if random:NextNumber() < 0.75 then rgb(128, 236, 76) else rgb(206, 130, 255)
+				mound(Vector3.new(size, 0.3, size * random:NextNumber(0.8, 1.4)), at, color).Reflectance = 0.1
+				for i = 1, 3 do
+					local drop = random:NextNumber(0.9, 2)
+					mound(Vector3.new(drop, 0.3, drop), at * CFrame.Angles(0, i * 2.1 + random:NextNumber(0, 1), 0) * CFrame.new(size * 0.55 + 1.2, 0, 0), color)
+				end
 			end
 		end
 	end,

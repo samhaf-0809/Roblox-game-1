@@ -26,6 +26,7 @@ export type Theme = {
 	sea: Color3?, -- water lies over everything but the depot
 	soil: Color3?, -- the sides of the pits, if not like the ground
 	wall: Wall, -- round the whole map
+	slick: Color3?, -- slime instead of ice on the road
 	bridge: Color3?, -- metal with lit edges, instead of planks
 	lit: boolean?, -- the kerbs glow
 	roller: Props.Roller?, -- what crosses the road, on levels with rollers
@@ -34,7 +35,7 @@ export type Theme = {
 	tint: Color3?, -- over everything, if not the usual slightly yellow one
 	planets: { Planet }?, -- in the sky, which is black and full of stars then
 	dressing: Dressing.Kind?, -- lies on the roads; at sea, only on the shared one
-	weather: ("snow" | "sand" | "embers" | "rain" | "stardust")?, -- blows about in the air
+	weather: ("snow" | "sand" | "embers" | "rain" | "stardust" | "bubbles")?, -- blows about in the air
 }
 -- A tall wall in the colours of the level, with something along the top of it.
 export type Wall = { color: Color3, material: Enum.Material, top: Color3?, topMaterial: Enum.Material? }
@@ -105,6 +106,14 @@ return {
 		lamps = 0.8, time = 7, ambient = rgb(176, 140, 140), haze = rgb(255, 180, 130), glow = rgb(255, 120, 80), misty = 2.2, glare = 0.6, density = 0.33, clouds = 0.5,
 		pit = rgb(20, 60, 120), pitMaterial = Smooth,
 	},
+	pirate = {
+		dressing = "beach", roller = "barrel",
+		wall = { color = rgb(118, 84, 92), material = Enum.Material.Rock, top = rgb(74, 138, 92), topMaterial = Enum.Material.LeafyGrass },
+		ground = rgb(28, 78, 118), groundMaterial = Smooth, road = rgb(38, 98, 138), roadMaterial = Smooth, sea = rgb(112, 150, 196),
+		edge = rgb(52, 44, 60), hazard = rgb(150, 98, 62), props = { "pirateship", "skullrock", "loot", "loot", "wreck", "searock", "island" },
+		lamps = 1.1, time = 6.7, ambient = rgb(156, 128, 146), haze = rgb(232, 140, 146), glow = rgb(224, 84, 112), misty = 2, glare = 0.45, density = 0.37, clouds = 0.45,
+		pit = rgb(20, 50, 90), pitMaterial = Smooth,
+	},
 	storm = {
 		dressing = "puddles", weather = "rain", roller = "mine",
 		wall = { color = rgb(74, 72, 112), material = Enum.Material.Slate, top = rgb(120, 112, 176), topMaterial = Enum.Material.Slate },
@@ -130,6 +139,15 @@ return {
 		edge = rgb(120, 255, 150), hazard = rgb(255, 214, 90), props = { "spire", "spire", "redrock", "dome", "alienplant", "alienplant", "rocket" },
 		lamps = 1.2, time = 0, ambient = rgb(138, 104, 104), haze = rgb(124, 48, 40), glow = rgb(124, 48, 40), misty = 1.3, glare = 0, density = 0.24, clouds = 0, sunlight = 5.5, shine = rgb(220, 150, 110),
 		pit = rgb(120, 255, 150), pitMaterial = Smooth, soil = rgb(150, 62, 44),
+	},
+	slime = {
+		dressing = "slime", weather = "bubbles", roller = "slimeball", bridge = rgb(196, 170, 236), lit = true, slick = rgb(120, 236, 70),
+		planets = { { size = 260, x = 0.38, y = 0.46, color = rgb(255, 214, 92), ring = rgb(255, 244, 190) }, { size = 380, x = -0.46, y = 0.4, color = rgb(196, 104, 226), spots = rgb(150, 70, 186) }, { size = 80, x = 0.02, y = 0.66, color = rgb(150, 250, 190) } },
+		wall = { color = rgb(52, 112, 74), material = Enum.Material.Slate, top = rgb(132, 240, 80), topMaterial = Smooth },
+		ground = rgb(74, 146, 88), groundMaterial = Enum.Material.Ground, road = rgb(70, 78, 98), roadMaterial = Enum.Material.Concrete,
+		edge = rgb(255, 226, 70), hazard = rgb(190, 112, 255), props = { "toadstool", "toadstool", "blob", "blob", "geyser", "alienplant", "dome" },
+		lamps = 0.9, time = 0, ambient = rgb(108, 136, 112), haze = rgb(36, 88, 52), glow = rgb(36, 88, 52), misty = 1.3, glare = 0, density = 0.22, clouds = 0, sunlight = 5.5, shine = rgb(170, 210, 130),
+		pit = rgb(150, 255, 70), pitMaterial = Smooth, soil = rgb(44, 96, 62),
 	},
 	void = {
 		dressing = "stardust", weather = "stardust", roller = "ufo", bridge = rgb(120, 90, 220), lit = true,

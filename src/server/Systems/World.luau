@@ -384,8 +384,16 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			w.CanTouch = true
 		elseif o.kind == "ice" then
 			local long = o.length or 50
-			local sheet = part("Ice", Vector3.new(width - 1.6, 0.2, long), CFrame.new(0, 0, o.z - long / 2), rgb(170, 226, 255), Enum.Material.Ice)
+			local sheet = part("Ice", Vector3.new(width - 1.6, 0.2, long), CFrame.new(0, 0, o.z - long / 2), theme.slick or rgb(170, 226, 255), if theme.slick then Smooth else Enum.Material.Ice)
 			sheet.Reflectance = 0.15
+			if theme.slick then
+				-- Bubbles in the slime.
+				local random = Random.new(math.floor(-o.z))
+				for _ = 1, long // 5 do
+					local size = random:NextNumber(0.8, 2.4)
+					prop(Vector3.new(0.1, size, size), CFrame.new(random:NextNumber(-0.44, 0.44) * width, 0.1, o.z - random:NextNumber(0.05, 0.95) * long) * CFrame.Angles(0, 0, math.pi / 2), theme.slick:Lerp(Color3.new(1, 1, 1), 0.45), Smooth, Enum.PartType.Cylinder)
+				end
+			end
 			sheet.CustomPhysicalProperties = PhysicalProperties.new(1, 0.01, 0, 100, 1)
 		elseif o.kind == "wave" then
 			swell(o.z, height, width - 1.6, theme)
