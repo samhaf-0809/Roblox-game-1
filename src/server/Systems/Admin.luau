@@ -110,10 +110,10 @@ local acts: { [string]: Act } = {
 	daily = function(_, profile)
 		profile.daily.day = Daily.today(os.time()) - 1
 	end,
-	-- "done" finishes them all, and "new" is what midnight does.
+	-- "done" finishes them all, and "new" swaps them all for the ones after.
 	jobs = function(_, profile, value)
 		if value == "new" then
-			profile.jobs.day, profile.jobs.week = profile.jobs.day - 1, profile.jobs.week - 1
+			profile.jobs.hour, profile.jobs.day, profile.jobs.week = profile.jobs.hour - 1, profile.jobs.day - 1, profile.jobs.week - 1
 		else
 			for _, entry in Jobs.list(profile.jobs) do
 				Jobs.add(profile.jobs, entry.job.kind, entry.job.need)

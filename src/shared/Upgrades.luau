@@ -17,8 +17,9 @@ export type Stats = {
 
 local Upgrades = {}
 
--- Levels past this are for the late game: they cost a fortune and each adds less.
+-- Levels past this are for the late game: each adds less, and costs `LATE` times the one before.
 local EASY = { engine = 5, suspension = 5, walls = 5, bed = 4, luck = 5, swaps = 4 }
+local LATE = 5
 
 -- The first levels each add `step`, and the late ones `late`.
 local function gain(levels: Levels, id: Id, step: number, late: number): number
@@ -49,7 +50,8 @@ function Upgrades.price(def: Def, owned: number): number?
 	if owned >= def.max then
 		return nil
 	end
-	return math.floor(def.cost * def.growth ^ owned / 10 + 0.5) * 10
+	local early = math.min(owned, EASY[def.id])
+	return math.floor(def.cost * def.growth ^ early * LATE ^ (owned - early) / 10 + 0.5) * 10
 end
 
 -- What the depot upgrades do: seconds between swaps, and how many times likelier

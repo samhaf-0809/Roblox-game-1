@@ -10,12 +10,17 @@ have. Barriers shut half the road, bridges zigzag, and hay bales, sharks or aste
 cross from side to side: being hit costs speed and gives the load a jolt. Every run has a special order. Cash
 builds up as you drive and is kept even after a crash, and the further you get the
 more it pays. Runs with nothing lost build a streak that pays extra, and there is a
-7-day daily reward that grows with your furthest level.
+7-day daily reward that grows with your furthest level. Three hourly, three daily and three
+weekly jobs pay extra.
 
 Driving fast multiplies what the cargo pays. It starts at x1, climbs with your speed on every
 stretch of road and drops while you crawl. Each vehicle is judged against its own top speed, the
 bike, saloon and pickup only get part of the bonus (`bonus` in `Vehicles.luau`),
 and later levels expect a better engine. The last upgrade levels are priced for the late game.
+
+Prices are set so each unlock takes a typical player a little longer than the one before,
+from about a minute for the first to about two hours for the last. A new level or vehicle
+needs its price, and the ones after it, set with that in mind. `py tools/progression.py` estimates the times.
 
 24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are
 swapped for new ones, except whatever is loaded, being carried or set down nearby. About
@@ -65,7 +70,7 @@ Where to change things, all in `src/shared`:
 - `Balance.luau`: keeps vehicles level, and helps them off a ledge they are stuck on
 - `client/Glow.luau`: the few real lights that move between whatever glows near the player
 - `client/Offline.luau`: the banner about offline earnings over the Esc menu
-- `shared/Jobs.luau`: the daily and weekly jobs, what they pay and when they change; `client/Jobs.luau` is their menu
+- `shared/Jobs.luau`: the hourly, daily and weekly jobs, what they pay and when they change; `client/Jobs.luau` is their menu
 - `client/Phone.luau`: moves the buttons and text to the sides on phones and tablets
 - `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets. Saves keep levels by number, so putting one in the middle needs `moved` there and `relayout` in `server/Systems/Data.luau` brought up to date

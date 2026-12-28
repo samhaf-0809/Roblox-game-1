@@ -27,7 +27,7 @@ export type Profile = {
 	stars: { [string]: number }, -- best stars, by level number as text
 	best: { [string]: number }, -- most cash from one run, by level number
 	daily: { day: number, streak: number },
-	jobs: Jobs.State, -- how far they are with today's and this week's
+	jobs: Jobs.State, -- how far they are with this hour's, today's and this week's
 	showroom: Rules.Showroom, -- rare finds they kept
 	book: Book.Found, -- every kind of cargo they have delivered
 }
@@ -77,6 +77,11 @@ local function complete(data: any): Profile
 	for key, value in base do
 		if typeof(data[key]) ~= typeof(value) then
 			data[key] = value
+		end
+	end
+	for key, value in base.jobs do
+		if typeof(data.jobs[key]) ~= typeof(value) then
+			data.jobs[key] = value -- saved before there were hourly ones
 		end
 	end
 	-- What was kept before there was a book belongs in it too.

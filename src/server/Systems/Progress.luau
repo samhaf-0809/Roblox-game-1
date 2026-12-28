@@ -49,15 +49,15 @@ local function totalStars(profile: Data.Profile): number
 	return total
 end
 
--- Moves their jobs on to today's, paying for any they finished but never collected.
+-- Moves their jobs on to this hour's and today's, paying for any they finished but never collected.
 local function settleJobs(player: Player, profile: Data.Profile)
 	local owed = 0
-	for _, job in Jobs.settle(profile.jobs, Daily.today(os.time())) do
+	for _, job in Jobs.settle(profile.jobs, os.time()) do
 		owed += Jobs.reward(job, profile.level)
 	end
 	if owed > 0 then
 		profile.cash += owed
-		Progress.notice(player, `+${owed} from jobs you finished last time!`)
+		Progress.notice(player, `+${owed} from jobs you finished!`)
 	end
 end
 
@@ -413,13 +413,13 @@ function Progress.start()
 	Players.PlayerRemoving:Connect(function(player)
 		lastUse[player] = nil
 	end)
-	-- Anyone still playing at midnight gets the new day's jobs and daily reward.
+	-- Anyone still playing gets the new jobs on the hour, and the daily reward at midnight.
 	task.spawn(function()
-		local day = Daily.today(os.time())
+		local hour = os.time() // 3600
 		while true do
 			task.wait(5)
-			if Daily.today(os.time()) ~= day then
-				day = Daily.today(os.time())
+			if os.time() // 3600 ~= hour then
+				hour = os.time() // 3600
 				for _, player in Players:GetPlayers() do
 					Progress.send(player)
 				end

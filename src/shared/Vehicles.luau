@@ -51,7 +51,7 @@ Vehicles.list = {
 		axles = { { front = 3.6, x = 4.1, steers = true }, { back = 3.4, x = 4.1 } }, seat = Vector3.new(-1.7, 0, 9.7), items = 7,
 	},
 	{
-		id = "pickup", name = "Pickup", icon = "🛻", blurb = "A proper bed and bouncy springs.", price = 1800, color = rgb(255, 146, 22),
+		id = "pickup", name = "Pickup", icon = "🛻", blurb = "A proper bed and bouncy springs.", price = 2000, color = rgb(255, 146, 22),
 		width = 8.8, length = 23.4, bedFrom = 9.9, topSpeed = 46, acceleration = 14, soft = 1, walls = 2.6, stretch = 0.8, bonus = 0.85, wheel = 2.05,
 		axles = { { front = 4.1, x = 4.75, steers = true }, { back = 4.2, x = 4.75 } }, seat = Vector3.new(-1.8, 0.5, 7.8), items = 8,
 	},
@@ -66,7 +66,7 @@ Vehicles.list = {
 		axles = { { front = 4.6, x = 4.8, steers = true }, { back = 9.25, x = 4.8 }, { back = 4.45, x = 4.8 } }, seat = Vector3.new(-2.2, 0.9, 10.5), items = 14,
 	},
 	{
-		id = "monster", name = "Monster Truck", icon = "👹", blurb = "Huge wheels. Bumps? What bumps?", price = 120000, color = rgb(140, 220, 30),
+		id = "monster", name = "Monster Truck", icon = "👹", blurb = "Huge wheels. Bumps? What bumps?", price = 130000, color = rgb(140, 220, 30),
 		width = 9.4, length = 26.4, bedFrom = 10.2, topSpeed = 62, acceleration = 17, soft = 1.45, walls = 4.4, stretch = 1, wheel = 3.1,
 		axles = { { front = 4.4, x = 5.4, steers = true }, { back = 5, x = 5.4 } }, seat = Vector3.new(-1.9, 0.6, 7.9), items = 11,
 	},
@@ -76,17 +76,17 @@ Vehicles.list = {
 		axles = { { front = 2.4, steers = true }, { back = 2.4 } }, seat = Vector3.new(0, 1.1, 3), items = 4,
 	},
 	{
-		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 300000, world = "water", floats = true, color = rgb(255, 60, 110),
+		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 520000, world = "water", floats = true, color = rgb(255, 60, 110),
 		width = 9.6, length = 24, bedFrom = 9.4, topSpeed = 62, acceleration = 17, soft = 1.2, walls = 2, stretch = 1, wheel = 2.2,
 		axles = { { front = 3, steers = true }, { back = 4 } }, seat = Vector3.new(0, 0.5, 7.4), items = 7,
 	},
 	{
-		id = "ship", name = "Cargo Ship", icon = "🚢", blurb = "Slow to turn, room for everything.", price = 1800000, world = "water", floats = true, color = rgb(34, 104, 210),
+		id = "ship", name = "Cargo Ship", icon = "🚢", blurb = "Slow to turn, room for everything.", price = 2000000, world = "water", floats = true, color = rgb(34, 104, 210),
 		width = 12, length = 32, bedFrom = 9, topSpeed = 54, acceleration = 12, soft = 1.6, walls = 2.8, stretch = 1.4, wheel = 2.2,
 		axles = { { front = 3, steers = true }, { back = 16 }, { back = 5 } }, seat = Vector3.new(0, 2.4, 5.4), items = 13,
 	},
 	{
-		id = "hovercraft", name = "Hovercraft", icon = "💨", blurb = "As big as a ship, and much faster.", price = 7000000, world = "water", floats = true, color = rgb(255, 150, 40),
+		id = "hovercraft", name = "Hovercraft", icon = "💨", blurb = "As big as a ship, and much faster.", price = 10000000, world = "water", floats = true, color = rgb(255, 150, 40),
 		width = 12.4, length = 32, bedFrom = 9.2, topSpeed = 68, acceleration = 16, soft = 1.7, walls = 3.2, stretch = 1.3, wheel = 2.2,
 		axles = { { front = 3.4, steers = true }, { back = 15 }, { back = 5 } }, seat = Vector3.new(0, 1.2, 5.2), items = 14,
 	},
@@ -96,12 +96,12 @@ Vehicles.list = {
 		axles = { { front = 3, x = 4.6, steers = true }, { back = 3, x = 4.6 } }, seat = Vector3.new(0, 0.9, 5), items = 5,
 	},
 	{
-		id = "shuttle", name = "Rocket Shuttle", icon = "🚀", blurb = "The fastest thing here. Strap in.", price = 14000000, world = "space", floats = true, color = rgb(255, 70, 80),
+		id = "shuttle", name = "Rocket Shuttle", icon = "🚀", blurb = "The fastest thing here. Strap in.", price = 17000000, world = "space", floats = true, color = rgb(255, 70, 80),
 		width = 9.8, length = 26, bedFrom = 10.6, topSpeed = 74, acceleration = 20, soft = 1.4, walls = 2.8, stretch = 1, wheel = 2.2,
 		axles = { { front = 3.4, steers = true }, { back = 4 } }, seat = Vector3.new(0, 0.7, 7.6), items = 8,
 	},
 	{
-		id = "freighter", name = "Star Freighter", icon = "🛸", blurb = "Moves planets. Small ones.", price = 70000000, world = "space", floats = true, color = rgb(120, 80, 250),
+		id = "freighter", name = "Star Freighter", icon = "🛸", blurb = "Moves planets. Small ones.", price = 55000000, world = "space", floats = true, color = rgb(120, 80, 250),
 		width = 11.6, length = 36, bedFrom = 10, topSpeed = 66, acceleration = 16, soft = 1.8, walls = 4, stretch = 1.3, wheel = 2.2,
 		axles = { { front = 3.4, steers = true }, { back = 18 }, { back = 5 } }, seat = Vector3.new(0, 1.4, 6), items = 16,
 	},
