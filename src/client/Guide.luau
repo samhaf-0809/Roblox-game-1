@@ -152,6 +152,14 @@ function Guide.start(gui: ScreenGui)
 	-- Above the notices. It is popped, which sets its scale, so a holder does the fitting.
 	local holder = Kit.box(gui, UDim2.fromOffset(520, 56), UDim2.new(0.5, 0, 1, -170), C.ink, { AnchorPoint = Vector2.new(0.5, 1), Name = "Guide", BackgroundTransparency = 1, ZIndex = 4 })
 	Kit.fit(gui, holder, 1000, 600)
+	if Kit.phone then
+		holder.AnchorPoint = Vector2.new(0.5, 0)
+		local function place()
+			holder.Position = UDim2.new(0.5, -20, 0, if gui.AbsoluteSize.Y > 450 then 40 else 4)
+		end
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		place()
+	end
 	banner = Kit.box(holder, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.blue, { AnchorPoint = Vector2.new(0.5, 0.5), Visible = false })
 	Kit.round(banner, 12)
 	Kit.outline(banner, 5)
@@ -164,7 +172,7 @@ function Guide.start(gui: ScreenGui)
 		if wanted and not Menus.openName then
 			text, at, shine = step()
 		end
-		banner.Visible = text ~= nil
+		banner.Visible = text ~= nil and not (Kit.phone and gui:GetAttribute("Notice")) -- they share a spot there
 		if text then
 			say(text)
 		end

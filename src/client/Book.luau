@@ -82,7 +82,7 @@ function Book.build(holder: Instance, close: () -> ()): (Frame, (any) -> ())
 			end
 			Kit.text(card, name, 19, UDim2.new(1, -12, 0, 26), UDim2.fromOffset(6, 108), C.white, { ZIndex = 3 })
 			local reward = Rules.reward(name, kind)
-			Kit.text(card, if has then "FOUND" else `FIRST ONE +${Kit.number(reward)}`, 15, UDim2.new(1, -12, 0, 22), UDim2.fromOffset(6, 136), if has then C.white else C.yellow, { ZIndex = 3 })
+			Kit.text(card, if has then "FOUND" else `{if Kit.phone then "" else "FIRST ONE "}+${Kit.number(reward)}`, 15, UDim2.new(1, -12, 0, 22), UDim2.fromOffset(6, 136), if has then C.white else C.yellow, { ZIndex = 3 })
 		end
 	end
 

@@ -59,6 +59,9 @@ function NewTags.start()
 		local body = model:WaitForChild("Body", 10)
 		local tag = body and body:WaitForChild("BillboardGui", 10)
 		local label = tag and tag:WaitForChild("TextLabel", 10)
+		if Kit.phone and tag and (tag :: BillboardGui).MaxDistance == 50 then
+			(tag :: BillboardGui).MaxDistance = 32 -- fewer at once on a small screen
+		end
 		if label then
 			(label :: TextLabel):GetPropertyChangedSignal("Text"):Connect(function()
 				show(model)

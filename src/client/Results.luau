@@ -130,7 +130,9 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	Kit.text(content, string.format("$%s on the way + $%s cargo x%.2f speed (%.1fs)", Kit.number(result.trip), Kit.number(result.value), result.times, result.seconds) .. (if result.power then `, all x{result.power}` else "") .. (if result.bookPay then `, book +{math.round((result.bookPay - 1) * 100)}%` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
+	local sum = if Kit.phone then string.format("Road $%s + cargo $%s x%.2f", Kit.number(result.trip), Kit.number(result.value), result.times)
+		else string.format("$%s on the way + $%s cargo x%.2f speed (%.1fs)", Kit.number(result.trip), Kit.number(result.value), result.times, result.seconds)
+	Kit.text(content, sum .. (if result.power then `, all x{result.power}` else "") .. (if result.bookPay then `, book +{math.round((result.bookPay - 1) * 100)}%` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
 	local event = EventKinds.find(result.event)
 	if event then
 		Kit.text(content, `{event.icon} {event.name}: everything x{event.pay}`, 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 137), event.color:Lerp(C.white, 0.35))
@@ -234,7 +236,7 @@ end
 function Results.start(gui: ScreenGui, callbacks: Actions)
 	actions = callbacks
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 4 })
-	Kit.fit(gui, holder, 900, 590)
+	Kit.fit(gui, holder, if Kit.phone then 850 else 900, if Kit.phone then 492 else 590)
 	panel, content = Kit.panel(holder, "DELIVERED!", "trophy", C.red, 800, 448)
 end
 

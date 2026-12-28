@@ -16,6 +16,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
+local Phone = require(script.Parent:WaitForChild("Phone"))
 
 local C = Kit.color
 local me = Players.LocalPlayer
@@ -122,10 +123,12 @@ function Hud.notice(text: string)
 	local mine = toastId
 	toast.Text = text
 	toast.Visible = true
+	toast.Parent:SetAttribute("Notice", true)
 	Kit.pop(toast, 0.6)
 	task.delay(3, function()
 		if toastId == mine then
 			toast.Visible = false
+			toast.Parent:SetAttribute("Notice", nil)
 		end
 	end)
 end
@@ -144,7 +147,7 @@ local function refresh()
 		vanShown = ride.id
 		local track = vanIcon.Parent
 		vanIcon:Destroy()
-		vanIcon = Kit.icon(track, Icons.vehicle(ride), 70, UDim2.fromScale(0, 0.42), ride.icon, { ZIndex = 3 })
+		vanIcon = Kit.icon(track, Icons.vehicle(ride), if Kit.phone then 44 else 70, UDim2.fromScale(0, 0.42), ride.icon, { ZIndex = 3 })
 	end
 	packing.Visible = phase == "Packing"
 	driving.Visible = phase == "Driving"
@@ -154,7 +157,7 @@ local function refresh()
 	helping.Text = if me:GetAttribute("Testing") then "TEST MODE: your real save is frozen" elseif phase and not Lane.isMine() then `Helping {Lane.get("OwnerName")}` else ""
 	rotate.Visible = phase == "Packing"
 	earned.Text = `+${Kit.number(Lane.get("Banked") or 0)}`
-	load.Text = if count == 0 then "Drag things aboard, then hop in and drive!" else `Loaded: {count} {if count == 1 then "item" else "items"} worth ${Kit.number(value)}`
+	load.Text = if count == 0 then (if Kit.phone then "" else "Drag things aboard, then hop in and drive!") else `Loaded: {count} {if count == 1 then "item" else "items"} worth ${Kit.number(value)}`
 	-- A chip lights up once the load is worth enough for that many stars.
 	for index, chip in chips do
 		local goal = level.stars[index]
@@ -216,7 +219,7 @@ local function luckCounter(holder: Frame)
 end
 
 -- The timed event going on now, or how long until the next one.
-local function events(gui: ScreenGui)
+local function events(gui: ScreenGui): { [string]: any }
 	local holder = Kit.box(gui, UDim2.fromOffset(236, 70), UDim2.new(1, -14, 0.38, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) })
 	Kit.fit(gui, holder, 1000, 600)
 	local pill = Kit.card(holder, 236, 70, UDim2.new(), C.white)
@@ -232,7 +235,19 @@ local function events(gui: ScreenGui)
 	local rare = Kit.text(holder, "", 22, UDim2.fromOffset(236, 58), UDim2.new(0, 0, 1, 86), Color3.fromRGB(255, 120, 230), { TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top })
 
 	local splash = Kit.box(gui, UDim2.fromOffset(700, 130), UDim2.fromScale(0.5, 0.4), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 9 })
-	Kit.fit(gui, splash, 1000, 600)
+	if Kit.phone then
+		-- Popping it sets its own scale, so a holder keeps it between the side columns.
+		local between = Kit.box(gui, UDim2.fromOffset(700, 130), UDim2.new(0.5, -20, 0.4, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 9 })
+		local scale = Kit.make("UIScale", {}, between)
+		local function size()
+			scale.Scale = math.clamp((gui.AbsoluteSize.X - 390) / 700, 0.4, 1)
+		end
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(size)
+		size()
+		splash.Parent, splash.Position = between, UDim2.fromScale(0.5, 0.5)
+	else
+		Kit.fit(gui, splash, 1000, 600)
+	end
 	local title = Kit.text(splash, "", 74, UDim2.new(1, 0, 0, 84), UDim2.new())
 	local blurb = Kit.text(splash, "", 28, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 88), C.yellow)
 
@@ -275,17 +290,16 @@ local function events(gui: ScreenGui)
 			task.wait(0.25)
 		end
 	end)
+	return { pill = pill, waiting = waiting, swap = swap, luck = luckRow, rare = rare }
 end
 
 function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (), invite: () -> () })
 	local clear = { BackgroundTransparency = 1 }
 
-	-- Left side: picture buttons with the cash under them. On touch screens the
-	-- thumbstick lives bottom left, so there the cash goes on top instead.
-	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local side = Kit.box(gui, UDim2.fromOffset(290, 250), UDim2.new(0, 14, if touch then 0.46 else 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
+	-- Left side: picture buttons with the cash under them.
+	local side = Kit.box(gui, UDim2.fromOffset(290, 250), UDim2.new(0, 14, 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
 	Kit.fit(gui, side, 960, 600)
-	local first = if touch then 60 else 0
+	local tiles = {}
 	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Book", "book", C.red }, { "Daily", "gift", C.blue }, { "Showroom", "stand", C.pink } } do
 		local name = menu[1] :: string
 		local tile = Kit.tile(side, name, menu[2] :: string, 90, menu[3] :: Color3, function()
@@ -293,7 +307,8 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 			if name == "Book" then
 				dots.Book.Visible = false
 			end
-		end, { Position = UDim2.fromOffset((index - 1) % 4 * 100, first + (index - 1) // 4 * 100) })
+		end, { Position = UDim2.fromOffset((index - 1) % 4 * 100, (index - 1) // 4 * 100) })
+		table.insert(tiles, tile)
 		if name == "Daily" or name == "Book" then
 			local dot = Kit.box(tile, UDim2.fromOffset(30, 30), UDim2.new(1, -18, 0, -12), if name == "Book" then C.green else C.red, { ZIndex = 5, Visible = false })
 			Kit.round(dot, 15)
@@ -305,17 +320,18 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	end
 	local admin = Kit.tile(side, "Admin", "wrench", 90, C.red, function()
 		Menus.open("Admin")
-	end, { Position = UDim2.fromOffset(300, first + 100) })
-	Kit.tile(side, "Invite", "friends", 90, C.green, actions.invite, { Position = UDim2.fromOffset(200, first + 100) })
+	end, { Position = UDim2.fromOffset(300, 100) })
+	table.insert(tiles, Kit.tile(side, "Invite", "friends", 90, C.green, actions.invite, { Position = UDim2.fromOffset(200, 100) }))
+	table.insert(tiles, admin)
 	local function showAdmin()
 		admin.Visible = me:GetAttribute("Admin") == true
 	end
 	me:GetAttributeChangedSignal("Admin"):Connect(showAdmin)
 	showAdmin()
-	cashRow = Kit.box(side, UDim2.fromOffset(250, 48), UDim2.fromOffset(0, if touch then 0 else 204), C.ink, clear)
+	cashRow = Kit.box(side, UDim2.fromOffset(250, 48), UDim2.fromOffset(0, 204), C.ink, clear)
 	Kit.icon(cashRow, "cash", 52, UDim2.fromOffset(24, 24))
 	cash = Kit.text(cashRow, "$0", 38, UDim2.fromOffset(196, 48), UDim2.fromOffset(56, 0), MONEY, { TextXAlignment = Enum.TextXAlignment.Left })
-	streak = Kit.text(side, "", 20, UDim2.fromOffset(250, 28), UDim2.fromOffset(0, if touch then 264 else 254), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
+	streak = Kit.text(side, "", 20, UDim2.fromOffset(250, 28), UDim2.fromOffset(0, 254), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
 
 	-- Top: what to save for next, then the level while packing or the journey while driving.
 	local top = Kit.box(gui, UDim2.fromOffset(480, 200), UDim2.new(0.5, 0, 0, 8), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0) })
@@ -341,10 +357,10 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	local track
 	track, fill = Kit.meter(driving, UDim2.new(1, -60, 0, 26), UDim2.fromOffset(30, 20), C.green)
 	vanIcon = Kit.icon(track, "van", 58, UDim2.fromScale(0, 0.42), "🚚", { ZIndex = 3 })
-	Kit.icon(track, "flag", 52, UDim2.new(1, 12, 0.2, 0), "🏁", { ZIndex = 2 })
-	Kit.icon(driving, "box", 44, UDim2.fromOffset(58, 136), "📦")
+	local flag = Kit.icon(track, "flag", 52, UDim2.new(1, 12, 0.2, 0), "🏁", { ZIndex = 2 })
+	local box = Kit.icon(driving, "box", 44, UDim2.fromOffset(58, 136), "📦")
 	driveLoad = Kit.text(driving, "", 26, UDim2.fromOffset(186, 40), UDim2.fromOffset(86, 116), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
-	Kit.icon(driving, "bolt", 44, UDim2.fromOffset(312, 136), "⚡")
+	local bolt = Kit.icon(driving, "bolt", 44, UDim2.fromOffset(312, 136), "⚡")
 	times = Kit.text(driving, "", 26, UDim2.fromOffset(150, 40), UDim2.fromOffset(338, 116), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
 	earned = Kit.text(driving, "+$0", 50, UDim2.new(1, 0, 0, 54), UDim2.fromOffset(0, 58), MONEY)
 
@@ -356,15 +372,28 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	tools = Kit.box(gui, UDim2.fromOffset(350, 60), UDim2.new(0.5, 0, 1, -12), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1) })
 	Kit.make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14) }, tools)
 	Kit.fit(gui, tools, 1000, 600)
-	rotate = Kit.button(tools, "Rotate (R)", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.purple, actions.rotate)
-	startOver = Kit.button(tools, "Start over", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.red, actions.restart)
+	rotate = Kit.button(tools, if Kit.phone then "Rotate" else "Rotate (R)", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.purple, actions.rotate)
+	local sure = false
+	startOver = Kit.button(tools, "Start over", 23, UDim2.fromOffset(164, 54), UDim2.new(), C.red, function()
+		-- It is next to the jump button on phones, so it asks before throwing a load away.
+		if Kit.phone and not sure and (Lane.get("LoadCount") or 0) > 0 then
+			sure = true
+			Kit.setButton(startOver, "Tap again", C.orange)
+			task.delay(2.5, function()
+				sure = false
+				Kit.setButton(startOver, "Start over", C.red)
+			end)
+			return
+		end
+		actions.restart()
+	end)
 
 	local dial = Kit.box(gui, UDim2.fromOffset(150, 96), UDim2.new(1, -18, 1, -190), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1) })
 	Kit.fit(gui, dial, 1000, 600)
 	speed = Kit.text(dial, "0", 66, UDim2.new(1, 0, 0, 66), UDim2.new(), C.white)
 	Kit.text(dial, "SPEED", 22, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 64), C.yellow)
 
-	events(gui)
+	local news = events(gui)
 	showLuck()
 	helping = Kit.text(gui, "", 26, UDim2.fromOffset(420, 34), UDim2.new(0.5, 0, 1, -84), C.yellow, { AnchorPoint = Vector2.new(0.5, 1) })
 
@@ -380,6 +409,15 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	})
 	Kit.round(toast, 8)
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, toast)
+
+	if Kit.phone then
+		Phone.lay(gui, {
+			tiles = tiles, cash = cashRow, streak = streak, packing = packing, goal = bar, chips = chips, load = load, orders = orders,
+			driving = driving, track = track, trackIcons = { vanIcon, flag }, driveIcons = { box, bolt }, driveLoad = driveLoad,
+			times = times, earned = earned, power = power, tools = tools, dial = dial, helping = helping, toast = toast,
+			pill = news.pill, waiting = news.waiting, swap = news.swap, luck = news.luck, rare = news.rare,
+		})
+	end
 
 	local function showDial()
 		local phase = Lane.get("Phase")

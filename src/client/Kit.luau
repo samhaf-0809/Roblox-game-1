@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -24,6 +25,8 @@ Kit.color = {
 	pink = rgb(255, 84, 176),
 	grey = rgb(132, 136, 152),
 }
+-- Phones and tablets, which get their own layout.
+Kit.phone = UserInputService.PreferredInput == Enum.PreferredInput.Touch or (UserInputService.TouchEnabled and not UserInputService.MouseEnabled)
 Kit.font = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 Kit.rainbow = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, rgb(178, 70, 255)), ColorSequenceKeypoint.new(0.25, rgb(255, 74, 160)), ColorSequenceKeypoint.new(0.5, rgb(255, 170, 40)),
@@ -83,7 +86,9 @@ function Kit.text(parent: Instance?, text: string, textSize: number, size: UDim2
 	for key, value in props or {} do
 		label[key] = value
 	end
-	Kit.make("UITextSizeConstraint", { MaxTextSize = textSize, MinTextSize = 6 }, label)
+	-- On phones small print may grow into whatever room its box has.
+	local most = if Kit.phone and textSize < 22 then math.min(22, textSize * 1.3) else textSize
+	Kit.make("UITextSizeConstraint", { MaxTextSize = most, MinTextSize = 6 }, label)
 	-- Relative to the letters, so it stays in proportion on small phones.
 	Kit.make("UIStroke", { Color = Kit.color.ink, Thickness = 0.095, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize }, label)
 	label.Parent = parent
@@ -326,7 +331,12 @@ function Kit.panel(parent: Instance, title: string, icon: string, color: Color3,
 	Kit.text(header, title, 38, UDim2.new(1, -190, 1, -8), UDim2.fromOffset(88, 4), Kit.color.white, { Name = "Title", TextXAlignment = Enum.TextXAlignment.Left })
 	Kit.icon(header, icon, 104, UDim2.fromOffset(28, 24), nil, { Rotation = -8, ZIndex = 4 })
 	if close then
-		Kit.button(header, "X", 30, UDim2.fromOffset(50, 46), UDim2.new(1, -60, 0, 9), Kit.color.red, close)
+		local cross = Kit.button(header, "X", 30, UDim2.fromOffset(50, 46), UDim2.new(1, -60, 0, 9), Kit.color.red, close)
+		if Kit.phone then
+			-- Easier to hit with a thumb than it looks.
+			local reach = Kit.make("TextButton", { Size = UDim2.new(1, 30, 1, 40), Position = UDim2.fromOffset(-4, -22), BackgroundTransparency = 1, Text = "", ZIndex = 6 }, cross) :: TextButton
+			reach.Activated:Connect(close)
+		end
 	end
 	local content = Kit.box(panel, UDim2.new(1, -36, 1, -100), UDim2.fromOffset(18, 84), Kit.color.ink, { BackgroundTransparency = 1 })
 	return panel, content

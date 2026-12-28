@@ -435,7 +435,12 @@ end
 function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), sell: (number) -> (), collect: () -> (), admin: (string) -> () })
 	shade = Kit.box(gui, UDim2.new(1, 0, 1, 200), UDim2.fromOffset(0, -100), C.ink, { BackgroundTransparency = 0.5, Visible = false, ZIndex = 5 })
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
-	Kit.fit(gui, holder, 1080, 590)
+	shade:GetPropertyChangedSignal("Visible"):Connect(function()
+		gui:SetAttribute("MenuOpen", shade.Visible) -- phones clear the rest away
+	end)
+	if not Kit.phone then
+		Kit.fit(gui, holder, 1080, 590)
+	end
 	levels(holder, actions.pick, actions.buyLevel)
 	vehicles(holder, actions.buyVehicle, actions.useVehicle)
 	garage(holder, actions.buy)
@@ -447,6 +452,13 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	local adminPanel, adminRefresh = Admin.build(holder, Menus.close, actions.admin)
 	panels.Admin = adminPanel
 	table.insert(refreshers, adminRefresh)
+	if Kit.phone then
+		-- Each as big as the screen allows, so the small print can be read.
+		for name, panel in panels do
+			local margin = if name == "Vehicles" then 90 else 40 -- room for its arrows
+			Kit.fit(gui, panel, panel.Size.X.Offset + margin, panel.Size.Y.Offset + 44)
+		end
+	end
 end
 
 return Menus
