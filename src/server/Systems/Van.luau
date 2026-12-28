@@ -377,7 +377,8 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	local driving = false
 	local connection = RunService.Heartbeat:Connect(function(dt)
 		local occupied = seat.Occupant ~= nil and not stopped
-		local throttle = if occupied then seat.ThrottleFloat else 0
+		-- Steering and driving at once only reads as 0.7 of each, which is still full throttle.
+		local throttle = if occupied then math.clamp(seat.ThrottleFloat / 0.7, -1, 1) else 0
 		if not occupied then
 			driving = false
 		elseif throttle ~= 0 and not driving then

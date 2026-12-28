@@ -54,6 +54,7 @@ local Config = {
 	MOTOR_TORQUE = 60000,
 	REVERSE_SPEED = 25,
 	BRAKING = 32,
+	ICE_GRIP = { front = 0.8, back = 0.06 }, -- of the tyres on ice; the tail lets go first
 	STEER_DEGREES = 26,
 	FAST_STEER_DEGREES = 7, -- how far the wheels turn at top speed
 

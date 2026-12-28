@@ -377,7 +377,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			local long = o.length or 50
 			local sheet = part("Ice", Vector3.new(width - 1.6, 0.2, long), CFrame.new(0, 0, o.z - long / 2), rgb(170, 226, 255), Enum.Material.Ice)
 			sheet.Reflectance = 0.15
-			sheet.CustomPhysicalProperties = PhysicalProperties.new(1, 0.04, 0, 100, 1)
+			sheet.CustomPhysicalProperties = PhysicalProperties.new(1, 0.01, 0, 100, 1)
 		elseif o.kind == "wave" then
 			swell(o.z, height, width - 1.6, theme)
 		elseif o.kind == "leftBarrier" or o.kind == "rightBarrier" then

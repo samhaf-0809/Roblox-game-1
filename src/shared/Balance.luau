@@ -1,5 +1,5 @@
 --!strict
--- Keeps a vehicle from diving off ramps: gentle on the road, firm as soon as its
+-- Lets the tyres slip on ice, and keeps a vehicle from diving off ramps: gentle on the road, firm as soon as its
 -- front or back wheels have nothing under them. The driver's own computer runs
 -- this for the vehicle it simulates, so it acts at once; the server runs it too.
 local Config = require(script.Parent:WaitForChild("Config"))
@@ -7,6 +7,20 @@ local Config = require(script.Parent:WaitForChild("Config"))
 local PUSH = 90 -- studs per second, every second
 
 local Balance = {}
+
+local grips: { [BasePart]: PhysicalProperties } = setmetatable({}, { __mode = "k" }) :: any -- what each wheel has off the ice
+
+local function slip(wheel: BasePart, icy: boolean, grip: number)
+	local usual = grips[wheel]
+	if icy and not usual then
+		usual = wheel.CurrentPhysicalProperties
+		grips[wheel] = usual
+		wheel.CustomPhysicalProperties = PhysicalProperties.new(usual.Density, grip, usual.Elasticity, usual.FrictionWeight, usual.ElasticityWeight)
+	elseif usual and not icy then
+		wheel.CustomPhysicalProperties = usual
+		grips[wheel] = nil
+	end
+end
 
 -- `van` is the vehicle's model, and `cargo` what to look past.
 function Balance.step(van: Instance, cargo: Instance?, dt: number)
@@ -20,13 +34,18 @@ function Balance.step(van: Instance, cargo: Instance?, dt: number)
 	params.FilterDescendantsInstances = if cargo then { van, cargo } else { van }
 	params.RespectCanCollide = true
 	local front, back = false, false
+	local ice = {} -- which of the axles is on it
+	local wheels = {}
 	for _, wheel in van:GetChildren() do
 		if wheel:IsA("BasePart") and wheel.Name == "Wheel" and wheel.CanCollide then
 			local ahead = chassis.CFrame:PointToObjectSpace(wheel.Position).Z < 0
+			wheels[wheel] = ahead
 			if (if ahead then front else back) then
 				continue -- the other one on this axle already has the road
 			end
-			if workspace:Raycast(wheel.Position, Vector3.yAxis * -(wheel.Size.Y / 2 + 0.9), params) then
+			local under = workspace:Raycast(wheel.Position, Vector3.yAxis * -(wheel.Size.Y / 2 + 0.9), params)
+			if under then
+				ice[ahead] = under.Instance.Name == "Ice"
 				if ahead then
 					front = true
 				else
@@ -34,6 +53,9 @@ function Balance.step(van: Instance, cargo: Instance?, dt: number)
 				end
 			end
 		end
+	end
+	for wheel, ahead in wheels do
+		slip(wheel, ice[ahead] == true, if ahead then Config.ICE_GRIP.front else Config.ICE_GRIP.back)
 	end
 	-- Held firmly level at a crawl, a long one would rest on the top of a ramp with its
 	-- driving wheels in the air.
