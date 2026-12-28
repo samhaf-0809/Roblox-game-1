@@ -183,7 +183,7 @@ local function luckCounter(holder: Frame)
 	Kit.icon(line, "clover", 42, UDim2.new(), "🍀")
 	luckTotal = Kit.text(line, "x1 luck", 30, UDim2.fromScale(0, 1), UDim2.new(), MONEY, { AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextWrapped = false, LayoutOrder = 2 })
 
-	local tip = Kit.box(luckRow, UDim2.fromOffset(330, 176), UDim2.new(0, -4, 0.5, 0), C.panel, { AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 0.08, Visible = false, ZIndex = 8 })
+	local tip = Kit.box(luckRow, UDim2.fromOffset(330, 176), UDim2.new(0, -4, 1, 0), C.panel, { AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 0.08, Visible = false, ZIndex = 8 })
 	Kit.round(tip, 8)
 	Kit.outline(tip, 4)
 	Kit.text(tip, "Where your luck comes from", 21, UDim2.new(1, -24, 0, 28), UDim2.fromOffset(12, 8), C.yellow, { TextXAlignment = Enum.TextXAlignment.Left })
