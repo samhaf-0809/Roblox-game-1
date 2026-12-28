@@ -54,7 +54,8 @@ return {
 		wall = { color = rgb(84, 158, 70), material = Enum.Material.LeafyGrass },
 		ground = rgb(116, 196, 92), groundMaterial = Enum.Material.Grass, road = rgb(92, 96, 110), roadMaterial = Enum.Material.Asphalt,
 		edge = rgb(240, 240, 244), hazard = rgb(255, 196, 50), props = { "house", "tree", "tree", "bush", "lamp" },
-		time = 16.2, ambient = rgb(172, 158, 160), haze = rgb(255, 220, 206), glow = rgb(255, 164, 140), misty = 1.75, glare = 0.5, density = 0.3, clouds = 0.45,
+		time = 16.2, ambient = rgb(176, 159, 146), haze = rgb(255, 219, 178), glow = rgb(255, 160, 92), misty = 2.15, glare = 0.6, density = 0.33, clouds = 0.45,
+		shine = rgb(140, 92, 16), tint = rgb(255, 243, 217),
 		pit = rgb(60, 140, 220), pitMaterial = Enum.Material.Glass,
 	},
 	farm = {
