@@ -21,6 +21,20 @@ local Rollers = {}
 
 local hitAt = 0
 
+-- Pieces can arrive after the rest has begun to move, so each one carries its own place
+-- in the obstacle instead of being moved from wherever it happens to be.
+local function move(model: Model, to: CFrame)
+	local parts, goals = {}, {}
+	for _, piece in model:GetChildren() do
+		local place = piece:GetAttribute("Place") :: CFrame?
+		if place then
+			table.insert(parts, piece :: BasePart)
+			table.insert(goals, to * place)
+		end
+	end
+	workspace:BulkMoveTo(parts, goals, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
 local function mine(): BasePart?
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -53,7 +67,7 @@ local function step()
 		local x = across * (model:GetAttribute("Reach") :: number)
 		local turn = if model:GetAttribute("Rolls") then CFrame.Angles(0, 0, -x / Props.ROLLER) else CFrame.Angles(0, -facing * math.pi / 2, 0)
 		local place = home * CFrame.new(x, 0, 0)
-		model:PivotTo(place * turn)
+		move(model, place * turn)
 		if chassis and os.clock() - hitAt > SAFE_SECONDS then
 			local seen = chassis.CFrame:PointToObjectSpace(place.Position)
 			local half = chassis.Size / 2

@@ -8,17 +8,11 @@ local PUSH = 90 -- studs per second, every second
 
 local Balance = {}
 
-local grips: { [BasePart]: PhysicalProperties } = setmetatable({}, { __mode = "k" }) :: any -- what each wheel has off the ice
-
-local function slip(wheel: BasePart, icy: boolean, grip: number)
-	local usual = grips[wheel]
-	if icy and not usual then
-		usual = wheel.CurrentPhysicalProperties
-		grips[wheel] = usual
-		wheel.CustomPhysicalProperties = PhysicalProperties.new(usual.Density, grip, usual.Elasticity, usual.FrictionWeight, usual.ElasticityWeight)
-	elseif usual and not icy then
-		wheel.CustomPhysicalProperties = usual
-		grips[wheel] = nil
+local function slip(wheel: BasePart, icy: boolean, iceGrip: number)
+	local now = wheel.CurrentPhysicalProperties
+	local grip = if icy then iceGrip else (wheel:GetAttribute("Grip") :: number?) or now.Friction
+	if math.abs(now.Friction - grip) > 0.01 then
+		wheel.CustomPhysicalProperties = PhysicalProperties.new(now.Density, grip, now.Elasticity, now.FrictionWeight, now.ElasticityWeight)
 	end
 end
 

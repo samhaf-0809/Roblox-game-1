@@ -73,6 +73,36 @@ end
 
 local prop, post, wedge = Props.prop, Props.post, Props.wedge
 
+-- An egg shape, as long and as thin as you like.
+local function egg(size: Vector3, cframe: CFrame, color: Color3): Part
+	local p = prop(size, cframe, color, Smooth)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- A shark swimming towards -Z, low enough that the sea hides its underside.
+local function swimmer(at: CFrame)
+	local grey, white = rgb(98, 122, 164), rgb(244, 247, 252)
+	egg(Vector3.new(5.4, 6, 15), at * CFrame.new(0, -1.5, 0), grey)
+	egg(Vector3.new(5.5, 4.6, 13.4), at * CFrame.new(0, -2.9, -0.5), white)
+	egg(Vector3.new(2.6, 3, 8), at * CFrame.new(0, -1.5, 6.6), grey) -- narrows towards the tail
+	wedge(Vector3.new(0.8, 4.4, 4.2), at * CFrame.new(0, 2.7, 0.4), grey, Smooth)
+	wedge(Vector3.new(0.7, 5.2, 3.4), at * CFrame.new(0, 0.6, 10.2), grey, Smooth)
+	for _, side in { -1, 1 } do
+		wedge(Vector3.new(0.6, 5, 3.4), at * CFrame.new(side * 3.6, -2.6, -0.6) * CFrame.Angles(0, 0, -side * 1.9), grey, Smooth)
+		prop(Vector3.one * 1.1, at * CFrame.new(side * 1.75, -0.1, -4.6), white, Smooth, Enum.PartType.Ball)
+		prop(Vector3.one * 0.75, at * CFrame.new(side * 2.05, -0.05, -4.85), rgb(20, 20, 30), Smooth, Enum.PartType.Ball)
+	end
+	egg(Vector3.new(4.3, 1.7, 4.4), at * CFrame.new(0, -2.2, -5.1), rgb(168, 34, 58)) -- its mouth
+	for i = -2, 2 do
+		local x = i * 0.72
+		local tooth = wedge(Vector3.new(0.55, 0.8, 0.3), at * CFrame.new(x, -1.75, -7.1 + math.abs(i) ^ 1.6 * 0.33) * CFrame.Angles(math.pi, 0, 0), white, Smooth)
+		tooth.CastShadow = false
+	end
+end
+
 local function gable(base: CFrame, width: number, depth: number, y: number, rise: number, color: Color3, material: Enum.Material)
 	local half = depth / 2 + 1
 	wedge(Vector3.new(width + 2, rise, half), base * CFrame.new(0, y + rise / 2, -half / 2), color, material)
@@ -249,10 +279,7 @@ local BUILD: { [string]: (CFrame, Random) -> () } = {
 		prop(Vector3.one * 1.8, base * CFrame.new(0, 6.2, 0), rgb(255, 220, 90), Enum.Material.Neon, Enum.PartType.Ball)
 	end,
 	shark = function(base, random)
-		local turn = base * CFrame.Angles(0, random:NextNumber(0, 6), 0)
-		prop(Vector3.new(3, 2, 12), turn * CFrame.new(0, 0.2, 0), rgb(92, 108, 138))
-		wedge(Vector3.new(0.7, 4.4, 4), turn * CFrame.new(0, 3, 0) * CFrame.Angles(0, math.pi, 0), rgb(92, 108, 138), Smooth)
-		wedge(Vector3.new(0.6, 3, 2.4), turn * CFrame.new(0, 2, 7) * CFrame.Angles(0, math.pi, 0), rgb(92, 108, 138), Smooth)
+		swimmer(base * CFrame.new(0, 3.4, 0) * CFrame.Angles(0, random:NextNumber(0, 6), 0))
 	end,
 	wreck = function(base)
 		local tilt = base * CFrame.Angles(0.3, 0.6, 0.35)
@@ -411,16 +438,7 @@ local ROLLERS: { [Roller]: { rolls: boolean, build: () -> () } } = {
 	end },
 	-- These two face the way they go, which is -Z here.
 	shark = { rolls = false, build = function()
-		local grey, white = rgb(92, 112, 148), rgb(240, 244, 250)
-		prop(Vector3.new(5, 4.4, 9), CFrame.new(0, -0.4, 0.4), grey)
-		prop(Vector3.new(3.8, 3, 4), CFrame.new(0, 0, -5), grey)
-		prop(Vector3.new(3.9, 0.8, 3.6), CFrame.new(0, -1, -5.1), white)
-		prop(Vector3.new(3.4, 2.4, 4), CFrame.new(0, -0.2, 6), grey)
-		wedge(Vector3.new(0.9, 4.4, 4), CFrame.new(0, 3.6, 0.6) * CFrame.Angles(0, 0, 0), grey, Smooth)
-		wedge(Vector3.new(0.8, 4, 3), CFrame.new(0, 2, 8.4), grey, Smooth)
-		for _, x in { -1.95, 1.95 } do
-			prop(Vector3.one * 0.9, CFrame.new(x, 0.8, -5.4), rgb(20, 20, 30), Smooth, Enum.PartType.Ball)
-		end
+		swimmer(CFrame.identity)
 	end },
 	ufo = { rolls = false, build = function()
 		local flat = CFrame.Angles(0, 0, math.pi / 2)

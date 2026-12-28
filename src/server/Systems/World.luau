@@ -121,7 +121,13 @@ local function roller(z: number, seconds: number, width: number, theme: Theme)
 	model:SetAttribute("Reach", width / 2 - Props.ROLLER - 1)
 	model:SetAttribute("Seconds", seconds)
 	model:SetAttribute("Rolls", rolls)
-	model:SetAttribute("Home", model.WorldPivot)
+	local home = model:GetPivot()
+	model:SetAttribute("Home", home)
+	for _, piece in model:GetChildren() do
+		if piece:IsA("BasePart") then
+			piece:SetAttribute("Place", home:ToObjectSpace(piece.CFrame))
+		end
+	end
 	model:AddTag("Roller")
 	Props.keep(model)
 end

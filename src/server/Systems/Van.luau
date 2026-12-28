@@ -220,7 +220,9 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		wheel.Color = tyre
 		wheel.Material = Enum.Material.Rubber
 		wheel.Transparency = if hidden then 1 else 0
-		wheel.CustomPhysicalProperties = PhysicalProperties.new(1, if vehicle.floats then 1.1 else 1.6, 0, 100, 1)
+		local grip = if vehicle.floats then 1.1 else 1.6
+		wheel.CustomPhysicalProperties = PhysicalProperties.new(1, grip, 0, 100, 1)
+		wheel:SetAttribute("Grip", grip) -- what it goes back to after ice
 		wheel.CollisionGroup = "Wheels" -- they reach up past the floor of some vehicles
 		wheel.Parent = model
 		table.insert(hubs, { x = hub.X, z = hub.Z, wheel = wheel })

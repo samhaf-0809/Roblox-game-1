@@ -2,6 +2,7 @@
 -- The Levels, Vehicles, Garage, Daily reward and Showroom menus. The book and the
 -- admin panel have files of their own. One is open at a time.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -37,6 +38,8 @@ export type Profile = {
 }
 
 local C = Kit.color
+local SLIDE = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
 local Menus = {}
 Menus.openName = nil :: string?
 
@@ -68,7 +71,30 @@ function Menus.isUnlocked(profile: Profile, index: number): boolean
 	return index <= profile.level
 end
 
--- Splits a menu into a page for each world, with a button for each. The pages scroll
+-- Arrows on the sides of a menu that slide a full page along. Each one only shows while
+-- there is more that way. Swiping and the mouse wheel work too.
+local function arrows(panel: Frame, page: ScrollingFrame)
+	local buttons: { [number]: TextButton } = {}
+	local function furthest(): number
+		return math.max(0, page.AbsoluteCanvasSize.X - page.AbsoluteWindowSize.X)
+	end
+	local function refresh()
+		local at = page.CanvasPosition.X
+		buttons[-1].Visible = page.Visible and at > 4
+		buttons[1].Visible = page.Visible and at < furthest() - 4
+	end
+	for _, way in { -1, 1 } do
+		buttons[way] = Kit.button(panel, if way < 0 then "<" else ">", 44, UDim2.fromOffset(62, 78), UDim2.new(if way < 0 then 0 else 1, way * 2, 0.5, 30), C.orange, function()
+			local to = math.clamp(page.CanvasPosition.X + way * page.AbsoluteWindowSize.X, 0, furthest())
+			TweenService:Create(page, SLIDE, { CanvasPosition = Vector2.new(to, 0) }):Play()
+		end, { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 6, Visible = false })
+	end
+	for _, name in { "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize", "Visible" } do
+		page:GetPropertyChangedSignal(name :: any):Connect(refresh)
+	end
+end
+
+-- Splits a menu into a page for each world, with a button for each. The pages slide
 -- sideways when they are full.
 local function pages(panel: Frame, content: Frame): { [string]: Frame }
 	local header = panel:FindFirstChild("Header") :: Frame
@@ -81,11 +107,14 @@ local function pages(panel: Frame, content: Frame): { [string]: Frame }
 		end
 	end
 	for index, world in Levels.worlds do
-		list[world.id] = Kit.make("ScrollingFrame", {
+		local page = Kit.make("ScrollingFrame", {
 			Size = UDim2.new(1, 12, 1, 4), Position = UDim2.fromOffset(-6, -4), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
 			AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.X,
-			ScrollBarThickness = 8, ScrollBarImageColor3 = C.white,
-		}, content) :: any
+			ScrollBarThickness = 0,
+		}, content)
+		Kit.make("UIPadding", { PaddingRight = UDim.new(0, 6) }, page) -- or the last card loses its edge
+		arrows(panel, page)
+		list[world.id] = page
 		tabs[world.id] = Kit.button(header, world.name, 24, UDim2.fromOffset(120, 46), UDim2.new(1, -198 - (#Levels.worlds - index) * 130, 0, 9), C.grey, function()
 			show(world.id)
 		end)
