@@ -271,7 +271,8 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 	local finish = -level.length
 	local built = begin(base, parent)
 	local width = Config.ROAD_WIDTH
-	local near, far = STREET, finish - 130
+	local far, back = Layout.ends(level.length)
+	local near = STREET
 	local wide, across = RIGHT - LEFT, (LEFT + RIGHT) / 2
 
 	-- Ground and road are laid in stretches, leaving a pit under each bridge.
@@ -313,9 +314,9 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 		end
 	end
 	stretch(cursor, far)
-	part("Ground", Vector3.new(wide, 6, far - END), CFrame.new(across, -3.2, (far + END) / 2), theme.ground, theme.groundMaterial)
+	part("Ground", Vector3.new(wide, 6, far - back), CFrame.new(across, -3.2, (far + back) / 2), theme.ground, theme.groundMaterial)
 	if theme.sea then
-		sea(theme.sea, near, END)
+		sea(theme.sea, near, back)
 	end
 
 	for z = Config.START_Z, finish, -24 do

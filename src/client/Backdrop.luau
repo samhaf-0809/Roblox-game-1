@@ -19,12 +19,13 @@ local Weather = require(script.Parent:WaitForChild("Weather"))
 
 local Backdrop = {}
 
-local STREET, END = Config.STREET_Z, Config.END_Z
+local STREET = Config.STREET_Z
 local LEFT, RIGHT, MIDDLE = Layout.LEFT, Layout.RIGHT, Layout.MIDDLE
 
 local land: Folder? = nil
 local SUN = Color3.fromRGB(112, 80, 14) -- the slight yellow of sunlight
 local plots: { { ground: BasePart } } = {} -- the land of each lane, seen while it is free
+local shownEnds = ""
 local WARM = Color3.fromRGB(255, 249, 232)
 local shownTheme = ""
 local change = 0
@@ -63,6 +64,20 @@ local function light(theme: Themes.Theme, far: boolean)
 	local clouds = effect("Clouds", workspace.Terrain)
 	clouds.Cover, clouds.Density, clouds.Enabled = theme.clouds, if theme.smoke then 0.8 else 0.35, theme.clouds > 0
 	clouds.Color = theme.smoke or Color3.new(1, 1, 1)
+end
+
+-- How far back the land of each lane goes: just past the road there. A free lane is as
+-- long as the one this player is on.
+local function ends(): { number }
+	local mine = Levels.list[Lane.get("Level") or 1]
+	local result = {}
+	for index = 1, Config.LANES do
+		local lane = workspace.Lanes:FindFirstChild(`Lane{index}`)
+		local level = lane and lane:GetAttribute("Owner") and Levels.list[lane:GetAttribute("Level") or 0] or mine
+		local _, back = Layout.ends(level.length)
+		result[index] = back
+	end
+	return result
 end
 
 -- What the air looks like once the change is over.
@@ -167,13 +182,30 @@ local function build(theme: Themes.Theme)
 	local random = Random.new(5)
 	local out, past = Config.HILLS, 15 -- the walls go a little past each corner, so they close
 	local x1, x2, front = LEFT - out, RIGHT + out, MIDDLE - MOUTH
-	for _, side in Layout.sides do
+	local backs = ends()
+	shownEnds = table.concat(backs, " ")
+	for number, side in Layout.sides do
+		local count = Layout.COLUMNS
+		local function back(column: number): number
+			return backs[Layout.laneIn(number, column)]
+		end
 		Props.into(side, folder)
-		ground(x1 - 20, LEFT, STREET, END)
-		ground(RIGHT, x2 + 20, STREET, END)
-		rampart(Vector3.new(x1, 0, END - past), Vector3.new(x1, 0, front), theme.wall, random)
-		rampart(Vector3.new(x2, 0, front), Vector3.new(x2, 0, END - past), theme.wall, random)
-		rampart(Vector3.new(x2 + past, 0, END), Vector3.new(x1 - past, 0, END), theme.wall, random)
+		ground(x1 - 20, LEFT, STREET, back(0))
+		ground(RIGHT, x2 + 20, STREET, back(count - 1))
+		rampart(Vector3.new(x1, 0, back(0) - past), Vector3.new(x1, 0, front), theme.wall, random)
+		rampart(Vector3.new(x2, 0, front), Vector3.new(x2, 0, back(count - 1) - past), theme.wall, random)
+		for column = 0, count - 1 do
+			local from, to = LEFT + column * Config.LANE_SPACING, LEFT + (column + 1) * Config.LANE_SPACING
+			local here = back(column)
+			rampart(Vector3.new(if column == count - 1 then x2 + past else to, 0, here), Vector3.new(if column == 0 then x1 - past else from, 0, here), theme.wall, random)
+			-- Where the next lane is longer or shorter, a wall down the side joins the two.
+			local beside = if column < count - 1 then back(column + 1) else here
+			if beside < here then
+				rampart(Vector3.new(to, 0, beside - past), Vector3.new(to, 0, here), theme.wall, random)
+			elseif beside > here then
+				rampart(Vector3.new(to, 0, beside), Vector3.new(to, 0, here - past), theme.wall, random)
+			end
+		end
 		tunnel(x1, theme)
 	end
 	if theme.dressing then
@@ -183,7 +215,7 @@ local function build(theme: Themes.Theme)
 	table.clear(plots)
 	for index = 1, Config.LANES do
 		Props.into(Layout.base(index), folder)
-		plots[index] = { ground = ground(Config.LANE_LEFT, Config.LANE_LEFT + Config.LANE_SPACING, STREET, END) }
+		plots[index] = { ground = ground(Config.LANE_LEFT, Config.LANE_LEFT + Config.LANE_SPACING, STREET, backs[index]) }
 	end
 	showPlots()
 	folder.Parent = workspace
@@ -195,6 +227,10 @@ local function refresh()
 	local far = Lane.isFar()
 	local key = `{name} {if Themes[name].planets then far else false}`
 	if key == shownTheme then
+		-- Somebody else came, left or changed level, so the wall may have to move.
+		if land and table.concat(ends(), " ") ~= shownEnds then
+			build(Themes[name])
+		end
 		return
 	end
 	local first = shownTheme == ""
@@ -231,7 +267,11 @@ end
 function Backdrop.start()
 	Lane.changed:Connect(refresh)
 	for _, lane in workspace:WaitForChild("Lanes"):GetChildren() do
-		lane:GetAttributeChangedSignal("Owner"):Connect(showPlots)
+		lane:GetAttributeChangedSignal("Owner"):Connect(function()
+			showPlots()
+			refresh()
+		end)
+		lane:GetAttributeChangedSignal("Level"):Connect(refresh)
 	end
 	refresh()
 end

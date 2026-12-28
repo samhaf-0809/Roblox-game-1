@@ -9,7 +9,9 @@ local Config = {
 	SIDEWALK = 20, -- how wide each sidewalk is,
 	STREET_ROAD = 40, -- and the shared road between them (see Layout.luau)
 	ROAD_SPEED = 48, -- walking speed on that road; anywhere else it is Roblox's usual 16
-	END_Z = -1400, -- and the lanes' land stops here
+	END_Z = -1400, -- and the lanes' land can go no further than this
+	OVERRUN = 130, -- how much road there is after the finish,
+	VERGE = 20, -- and then land, before the wall
 	HILLS = 26, -- how far past the outside lanes anyone can walk, before the wall
 	START_Z = -29, -- the road runs from the depot (z = 0) towards negative Z
 	ROAD_WIDTH = 40,

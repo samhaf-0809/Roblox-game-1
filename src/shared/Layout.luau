@@ -31,13 +31,24 @@ function Layout.base(index: number): CFrame
 	return Layout.sides[2] * CFrame.new((COLUMNS - 1 - column) * WIDE, 0, 0)
 end
 
+-- Where the road stops on a level this long, and where the land behind it does.
+function Layout.ends(length: number): (number, number)
+	local road = -(length + Config.OVERRUN)
+	return road, math.max(Config.END_Z, road - Config.VERGE)
+end
+
+-- The lane in a column, counted from 0, on one side. It can be more than there are.
+function Layout.laneIn(side: number, column: number): number
+	return if side == 1 then column * 2 + 1 else (COLUMNS - 1 - column) * 2 + 2
+end
+
 -- Which lane's land this is on, or nil on the street and outside.
 function Layout.laneAt(position: Vector3): number?
 	for side, frame in Layout.sides do
 		local at = frame:PointToObjectSpace(position)
 		local column = (at.X - Layout.LEFT) // WIDE
 		if at.Z < Config.STREET_Z and column >= 0 and column < COLUMNS then
-			local index = if side == 1 then column * 2 + 1 else (COLUMNS - 1 - column) * 2 + 2
+			local index = Layout.laneIn(side, column)
 			return if index <= Config.LANES then index else nil
 		end
 	end
