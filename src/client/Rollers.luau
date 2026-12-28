@@ -14,6 +14,7 @@ local Effects = require(script.Parent:WaitForChild("Effects"))
 local SEEN = 700 -- further off than this they stand still
 local KEEPS = 0.55 -- the share of its speed a vehicle has left,
 local ASIDE, UP = 17, 26 -- and how fast it is thrown sideways and up
+local TURNING = 0.5 -- how near the ends it starts turning round; higher is earlier and slower
 local SAFE_SECONDS = 1.5 -- before the same vehicle can be hit again
 
 local Rollers = {}
@@ -30,10 +31,12 @@ local function mine(): BasePart?
 	return (seat.Parent :: Instance):FindFirstChild("Chassis") :: BasePart?
 end
 
--- Where it is at `now`: across the road from -1 to 1, and which way it is going.
-function Rollers.at(now: number, seconds: number): (number, number)
+-- Where it is at `now`: across the road from -1 to 1, which way it is going, and which way
+-- it faces, which swings from 1 to -1 and back at the ends.
+function Rollers.at(now: number, seconds: number): (number, number, number)
 	local angle = now % seconds / seconds * math.pi * 2
-	return math.sin(angle), if math.cos(angle) >= 0 then 1 else -1
+	local going = math.cos(angle)
+	return math.sin(angle), if going >= 0 then 1 else -1, math.sin(math.clamp(going / TURNING, -1, 1) * math.pi / 2)
 end
 
 local function step()
@@ -46,9 +49,9 @@ local function step()
 		if not home or (home.Position - eye).Magnitude > SEEN then
 			continue
 		end
-		local across, way = Rollers.at(now, model:GetAttribute("Seconds") :: number)
+		local across, way, facing = Rollers.at(now, model:GetAttribute("Seconds") :: number)
 		local x = across * (model:GetAttribute("Reach") :: number)
-		local turn = if model:GetAttribute("Rolls") then CFrame.Angles(0, 0, -x / Props.ROLLER) else CFrame.Angles(0, -way * math.pi / 2, 0)
+		local turn = if model:GetAttribute("Rolls") then CFrame.Angles(0, 0, -x / Props.ROLLER) else CFrame.Angles(0, -facing * math.pi / 2, 0)
 		local place = home * CFrame.new(x, 0, 0)
 		model:PivotTo(place * turn)
 		if chassis and os.clock() - hitAt > SAFE_SECONDS then
