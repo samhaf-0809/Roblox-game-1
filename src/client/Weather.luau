@@ -3,13 +3,13 @@
 -- camera, so it costs the same however big the map is.
 local RunService = game:GetService("RunService")
 
-export type Kind = "snow" | "sand" | "embers" | "rain" | "stardust" | "bubbles"
+export type Kind = "snow" | "sand" | "embers" | "rain" | "stardust" | "bubbles" | "moondust" | "redsand"
 
 local rgb = Color3.fromRGB
 local SOFT = "rbxasset://textures/particles/smoke_main.dds"
 
 -- Some come with a second thing in the air.
-local ALSO: { [string]: string } = { embers = "ash", bubbles = "slime" }
+local ALSO: { [string]: string } = { embers = "ash", bubbles = "slime", redsand = "redspecks", stardust = "nebula" }
 
 type Look = {
 	size: Vector3, -- of the space it starts in,
@@ -44,13 +44,29 @@ local LOOKS: { [string]: Look } = {
 		size = Vector3.new(90, 1, 90), above = 0, ground = true, face = Enum.NormalId.Top,
 		set = { Rate = 16, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(16, 16), Size = NumberSequence.new(0.35, 0.9), Color = ColorSequence.new(rgb(176, 255, 110)), Transparency = fade(0.25), LightEmission = 0.4, LightInfluence = 0 },
 	},
+	moondust = {
+		size = Vector3.new(100, 24, 100), above = 4, face = Enum.NormalId.Top,
+		set = { Rate = 40, Lifetime = NumberRange.new(7, 10), Speed = NumberRange.new(0.3, 1.2), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.26), Color = ColorSequence.new(rgb(224, 230, 246)), Transparency = fade(0.2), LightEmission = 0.4, LightInfluence = 0 },
+	},
+	redsand = {
+		size = Vector3.new(1, 5, 130), above = 3, ground = true, face = Enum.NormalId.Right,
+		set = { Rate = 12, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(20, 30), SpreadAngle = Vector2.new(3, 6), Size = NumberSequence.new(3, 8), Color = ColorSequence.new(rgb(236, 124, 78)), Transparency = fade(0.74), Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(1.4), LightInfluence = 0.3 },
+	},
+	redspecks = {
+		size = Vector3.new(100, 26, 100), above = 4, face = Enum.NormalId.Right,
+		set = { Rate = 40, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(4, 9), SpreadAngle = Vector2.new(25, 25), Size = NumberSequence.new(0.26), Color = ColorSequence.new(rgb(255, 160, 104)), Transparency = fade(0.15), LightEmission = 0.3, LightInfluence = 0 },
+	},
+	nebula = {
+		size = Vector3.new(130, 14, 100), above = 6, face = Enum.NormalId.Top,
+		set = { Rate = 5, Lifetime = NumberRange.new(7, 10), Speed = NumberRange.new(0.5, 2), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-8, 8), Size = NumberSequence.new(10, 18), Color = ColorSequence.new(rgb(176, 84, 255)), Transparency = fade(0.9), LightEmission = 0.5, LightInfluence = 0 },
+	},
 	slime = { -- a drizzle, thicker and slower than rain
 		size = Vector3.new(90, 1, 90), above = 30, face = Enum.NormalId.Bottom,
-		set = { Rate = 90, Lifetime = NumberRange.new(1.2, 1.5), Speed = NumberRange.new(32, 42), SpreadAngle = Vector2.new(2, 2), Size = NumberSequence.new(0.9), Color = ColorSequence.new(rgb(130, 255, 80)), Transparency = NumberSequence.new(0.1), Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(-1.5), LightEmission = 0.25, LightInfluence = 0 },
+		set = { Rate = 32, Lifetime = NumberRange.new(1.2, 1.5), Speed = NumberRange.new(32, 42), SpreadAngle = Vector2.new(2, 2), Size = NumberSequence.new(0.7), Color = ColorSequence.new(rgb(130, 255, 80)), Transparency = NumberSequence.new(0.25), Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(-1.5), LightEmission = 0.25, LightInfluence = 0 },
 	},
 	stardust = {
 		size = Vector3.new(110, 40, 110), above = 14, face = Enum.NormalId.Top,
-		set = { Rate = 26, Lifetime = NumberRange.new(5, 8), Speed = NumberRange.new(0.5, 2), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.35), Color = ColorSequence.new(rgb(150, 230, 255), rgb(255, 150, 240)), Transparency = fade(0.1), LightEmission = 1, LightInfluence = 0 },
+		set = { Rate = 45, Lifetime = NumberRange.new(5, 8), Speed = NumberRange.new(0.5, 2), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.35), Color = ColorSequence.new(rgb(150, 230, 255), rgb(255, 150, 240)), Transparency = fade(0.1), LightEmission = 1, LightInfluence = 0 },
 	},
 	rain = {
 		size = Vector3.new(90, 1, 90), above = 34, face = Enum.NormalId.Bottom,

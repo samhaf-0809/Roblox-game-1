@@ -37,7 +37,7 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 
 	row("Cash", C.green, {
 		{ text = "+$1,000", ask = "cash:1000" }, { text = "+$100,000", ask = "cash:100000" },
-		{ text = "+$10 million", ask = "cash:10000000" }, { text = "Set to $0", ask = "cash:0", color = C.grey },
+		{ text = "+$10 million", ask = "cash:10000000" }, { text = "+$100 million", ask = "cash:100000000" }, { text = "Set to $0", ask = "cash:0", color = C.grey },
 	})
 	local levels, roads, others, upgrades, events, powers = {}, {}, {}, {}, {}, {}
 	for index in Levels.list do

@@ -7,7 +7,8 @@ local RunService = game:GetService("RunService")
 
 local WALL = 0.9 -- how far in from the edge of a bed its walls reach
 local HOVER = 0.5 -- the gap under something being carried
-local QUICK = 40 -- how closely it follows; more is stiffer
+local QUICK = 25 -- how closely it follows; more is stiffer
+local SETTLE = 0.25 -- seconds it gets to arrive once let go of
 local PATIENCE = 2 -- seconds to wait for the server's answer
 
 type Load = {
@@ -15,11 +16,14 @@ type Load = {
 	lane: Instance,
 	home: CFrame, -- where it was
 	at: CFrame, -- where it is now
+	lead: CFrame, -- it chases this, which chases the cursor, so it speeds up and slows down gently
 	turn: CFrame,
 	ray: Ray,
 	drops: number, -- how often it will have been put down before this
 	askedAt: number, -- when the server was last told something
 	down: CFrame?, -- where it was let go of, until the server puts it there
+	downAt: number,
+	sent: boolean, -- the server has been told
 }
 
 local Carry = {}
@@ -27,6 +31,7 @@ local Carry = {}
 local me = Players.LocalPlayer
 local loads: { [BasePart]: Load } = {}
 local current: Load? = nil
+local drop: RemoteEvent
 
 -- How far a thing this size reaches from its middle along X, Y and Z when turned like this.
 local function reach(size: Vector3, turn: CFrame): Vector3
@@ -88,6 +93,16 @@ local function follow(load: Load): CFrame
 	return CFrame.new(point.X, height + HOVER, point.Z) * load.turn
 end
 
+-- Tells the server where it was put down.
+local function put(load: Load)
+	if load.down and not load.sent then
+		load.sent = true
+		load.askedAt = os.clock()
+		drop:FireServer(load.down)
+		load.part.CollisionGroup = "Loose" -- as the server will; until then it couldn't be picked up again
+	end
+end
+
 local function step(dt: number)
 	for part, load in loads do
 		if not part:IsDescendantOf(workspace) or (part:GetAttribute("Drops") or 0) > load.drops then
@@ -97,7 +112,13 @@ local function step(dt: number)
 			loads[part] = nil
 		else
 			local goal = load.down or follow(load)
-			load.at = load.at:Lerp(goal, 1 - math.exp(-dt * QUICK))
+			local share = 1 - math.exp(-dt * QUICK)
+			load.lead = load.lead:Lerp(goal, share)
+			load.at = load.at:Lerp(load.lead, share)
+			-- It glides the last bit into place before the server takes over.
+			if load.down and ((load.at.Position - goal.Position).Magnitude < 0.1 or os.clock() - load.downAt > SETTLE) then
+				put(load)
+			end
 			part.CFrame = load.at
 			if not part.Anchored then
 				part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
@@ -122,16 +143,14 @@ end
 
 function Carry.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local grab, drop = remotes:WaitForChild("GrabCargo") :: RemoteEvent, remotes:WaitForChild("DropCargo") :: RemoteEvent
+	local grab = remotes:WaitForChild("GrabCargo") :: RemoteEvent
+	drop = remotes:WaitForChild("DropCargo") :: RemoteEvent
 
 	local function letGo()
 		local load = current
 		if load then
 			current = nil
-			load.down = follow(load)
-			load.askedAt = os.clock()
-			drop:FireServer(load.down)
-			load.part.CollisionGroup = "Loose" -- as the server will; until then it couldn't be picked up again
+			load.down, load.downAt = follow(load), os.clock()
 		end
 	end
 
@@ -150,6 +169,9 @@ function Carry.start()
 		end)
 		detector.DragStart:Connect(function(_, ray: Ray)
 			letGo()
+			for _, load in loads do
+				put(load) -- the server hears about the last thing before this one
+			end
 			local holder = part:GetAttribute("Holder")
 			if holder and holder ~= me.UserId then
 				return -- somebody else has it
@@ -157,7 +179,7 @@ function Carry.start()
 			-- Picked up again before the server has heard that it was put down.
 			local before = loads[part]
 			local drops = if before then before.drops + 1 else part:GetAttribute("Drops") or 0
-			local load: Load = { part = part, lane = lane, home = part.CFrame, at = part.CFrame, turn = part.CFrame.Rotation, ray = ray, drops = drops, askedAt = os.clock() }
+			local load: Load = { part = part, lane = lane, home = part.CFrame, at = part.CFrame, lead = part.CFrame, downAt = 0, sent = false, turn = part.CFrame.Rotation, ray = ray, drops = drops, askedAt = os.clock() }
 			loads[part], current = load, load
 			grab:FireServer(model)
 		end)
