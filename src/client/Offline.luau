@@ -12,7 +12,7 @@ local Kit = require(script.Parent:WaitForChild("Kit"))
 
 local Offline = {}
 
--- What to say, and the smaller line under it.
+-- What to say, and the smaller line under it, if there is one.
 local function words(show: Rules.Showroom?): (string, string)
 	if not show or #show.items == 0 then
 		return "EARN MONEY WHILE YOU'RE OFFLINE!", "Deliver a rare find and press KEEP to start"
@@ -23,8 +23,7 @@ local function words(show: Rules.Showroom?): (string, string)
 	if waiting >= most then
 		return "COLLECT BEFORE YOU GO!", "Your showroom is full, so it can't earn while you're offline"
 	end
-	local later = math.min(most, waiting + rate * Config.SHOW_AWAY * Config.SHOW_HOURS * 60)
-	return "YOU EARN MONEY WHILE OFFLINE!", `Come back in {Config.SHOW_HOURS} hours to ${Kit.number(later)}`
+	return "YOU EARN MONEY OFFLINE!", ""
 end
 
 function Offline.start(showroom: () -> Rules.Showroom?)
@@ -45,6 +44,7 @@ function Offline.start(showroom: () -> Rules.Showroom?)
 
 	GuiService.MenuOpened:Connect(function()
 		title.Text, detail.Text = words(showroom())
+		card.Size = UDim2.fromOffset(700, if detail.Text == "" then 76 else 124)
 		gui.Enabled = true
 	end)
 	GuiService.MenuClosed:Connect(function()
