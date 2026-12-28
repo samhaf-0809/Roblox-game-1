@@ -277,7 +277,7 @@ local list: { Level } = {
 		obstacles = {
 			ramp(-85, 6.5), shutRight(-139, 19), ice(-180, 60), left(-275, 3.3), right(-301, 3.3), bridge(-340, 60, 17, -6), roller(-440, 3.9), ice(-470, 70),
 			shutLeft(-592, 19), bump(-638, 1.8), bump(-651, 1.8), bump(-664, 1.8), bridge(-700, 100, 16.5), ramp(-850, 7.5), shutRight(-904, 20), roller(-952, 3.8),
-			ice(-975, 50), bridge(-1085, 50, 16.5, 4), bump(-1162, 2.1), bump(-1176, 2.1),
+			bump(-998, 2), bump(-1012, 2), bridge(-1070, 55, 16.5, 4), ice(-1145, 55),
 		},
 	},
 	{
