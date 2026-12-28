@@ -350,8 +350,18 @@ local function showroom(holder: Instance, sell: (number) -> (), collect: () -> (
 		end
 		shown = now
 		cards:ClearAllChildren()
+		-- Most valuable first. The server knows each by its place in its own list.
+		local order: { number } = {}
+		for index in profile.showroom.items do
+			table.insert(order, index)
+		end
+		table.sort(order, function(a, b)
+			local one, two = profile.showroom.items[a].value, profile.showroom.items[b].value
+			return if one == two then a < b else one > two
+		end)
 		for index = 1, Config.SHOW_SLOTS do
-			local piece = profile.showroom.items[index]
+			local choice = order[index]
+			local piece = if choice then profile.showroom.items[choice] else nil
 			local at = UDim2.fromOffset((index - 1) % 3 * 266, (index - 1) // 3 * 166 + 2)
 			local card = Kit.card(cards, 252, 152, at, if piece then C.orange else C.grey, if piece and string.find(piece.rare, "rainbow") then Kit.rainbow else nil)
 			if piece then
@@ -360,7 +370,7 @@ local function showroom(holder: Instance, sell: (number) -> (), collect: () -> (
 				Kit.text(card, piece.name, 20, UDim2.fromOffset(136, 28), UDim2.fromOffset(112, 32))
 				Kit.text(card, `+${Kit.number(piece.value * Config.SHOW_RATE)} a min`, 17, UDim2.fromOffset(136, 24), UDim2.fromOffset(112, 62), Color3.fromRGB(170, 255, 90))
 				Kit.button(card, `SELL ${Kit.number(piece.value)}`, 18, UDim2.fromOffset(130, 40), UDim2.fromOffset(114, 98), C.red, function()
-					sell(index)
+					sell(choice)
 				end)
 			else
 				Kit.text(card, "EMPTY", 26, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0.5, -20), Color3.fromRGB(196, 198, 212))
