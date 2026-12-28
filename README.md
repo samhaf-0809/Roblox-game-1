@@ -10,8 +10,8 @@ builds up as you drive and is kept even after a crash, and the further you get t
 more it pays. Runs with nothing lost build a streak that pays extra, and there is a
 7-day daily reward that grows with your furthest level.
 
-How quickly you finish multiplies what the cargo pays, from x1 for dawdling to about x2.4 on
-the first level and x3.3 on the last. Each vehicle is judged against its own top speed,
+Driving fast multiplies what the cargo pays. It starts at x1, climbs with your speed on every
+stretch of road and drops while you crawl. Each vehicle is judged against its own top speed,
 and later levels expect a better engine. The last upgrade levels are priced for the late game.
 
 24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are
@@ -51,7 +51,7 @@ Where to change things, all in `src/shared`:
 - `Powerups.luau`: the power-ups on the road
 - `Themes.luau`: the colours and scenery of each kind of level
 - `shared/Layout.luau`: where the lanes, sidewalks and shared road stand (three lanes a side, the far side is the near side turned round)
-- `Pace.luau`: how much a quick finish pays
+- `Pace.luau`: how much driving fast pays
 - `Dressing.luau`: the snow, sand, straw, cracks and puddles lying on the roads
 - `client/Weather.luau`: falling snow and rain, blowing sand and embers
 - `client/Offline.luau`: the banner about offline earnings over the Esc menu

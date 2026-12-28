@@ -57,6 +57,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local event: EventKinds.Kind? = nil -- the timed event this run set off in
 	local madeAt, startedAt = 0, 0
 	local swapAt = 0 -- when the depot next gets new things
+	local earned, speed, steppedAt = 0, 0, 0 -- the speed bonus so far, how fast they are going, and when that was
 	local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
 	local pickup: Pickup.Pickup? = nil -- the power-up on this road
 	local certain: Powerups.Kind? = nil -- which one the next drive gets, when testing
@@ -199,11 +200,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 	end
 
-	-- How well this drive is going for speed so far, and what that multiplies the cargo by.
-	local function speedBonus(current: Van.Van, progress: number): (number, number)
-		local length = Levels.list[level].length
-		local share = Pace.share(level, progress * length, os.clock() - startedAt, current.vehicle.topSpeed, current.vehicle.acceleration)
-		return Pace.times(share, length), share
+	-- What the speed so far multiplies the cargo by.
+	local function speedBonus(): number
+		return math.floor(Pace.times(earned, Levels.list[level].length) * 100 + 0.5) / 100
 	end
 
 	local function finish(current: Van.Van, crashed: boolean)
@@ -220,7 +219,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			rare = rare or item.rare ~= nil
 		end
 		local value = worth(survivors)
-		local times = if crashed then 1 else math.floor(speedBonus(current, 1) * 100 + 0.5) / 100
+		local times = if crashed then 1 else speedBonus()
 		local trip = math.floor(banked + 0.5)
 		-- Setting off before an event ends is enough to get its bonus.
 		local lucky = event or Events.current()
@@ -323,6 +322,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			end
 			if position.Magnitude > Config.DRIVE_AFTER + 3 then
 				startedAt = os.clock()
+				earned, speed, steppedAt = 0, 0, startedAt
+				furthest = math.clamp(-position.Z / Levels.list[level].length, 0, 1)
 				event = Events.current()
 				bookPay = Progress.bookPay(owner)
 				current.setOff()
@@ -356,17 +357,20 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 		local progress = math.clamp(-position.Z / Levels.list[level].length, 0, 1)
 		show("Progress", math.floor(progress * 100) / 100)
+		-- Only new road counts, so going back and forth gains nothing.
+		local length, now = Levels.list[level].length, os.clock()
+		local stretch, seconds = math.max(0, progress - furthest), math.max(now - steppedAt, 0.01)
+		steppedAt = now
+		speed += (stretch * length / seconds - speed) * math.min(1, seconds * 3) -- evened out over a third of a second
+		local effort = Pace.effort(level, speed, current.vehicle.topSpeed)
+		earned = Pace.add(earned, effort, stretch, seconds)
+		show("Multiplier", speedBonus())
+		show("Pace", if effort >= Pace.GREAT then "great" elseif effort >= Pace.GOOD then "good" else "slow")
 		-- Every stretch pays for whatever is still aboard.
 		if progress > furthest then
 			banked += (progress - furthest) * worth(loaded) * Config.TRIP_PAY
 			furthest = progress
 			show("Banked", math.floor(banked))
-		end
-		-- What the cargo would pay if the rest goes like this. It drops for dawdling.
-		if progress > 0.02 then
-			local times, share = speedBonus(current, progress)
-			show("Multiplier", math.floor(times * 10 + 0.5) / 10)
-			show("Pace", if share >= Pace.GREAT then "great" elseif share >= Pace.GOOD then "good" else "slow")
 		end
 		unhook(current, position)
 		if position.Y < Config.FALLEN_Y then
