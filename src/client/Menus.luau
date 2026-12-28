@@ -235,9 +235,10 @@ local function garage(holder: Instance, buy: (string) -> ())
 		Kit.text(card, def.blurb, 16, UDim2.fromOffset(196, 42), UDim2.fromOffset(108, 40))
 		local change = Kit.text(card, "", 19, UDim2.fromOffset(196, 26), UDim2.fromOffset(108, 82), C.yellow)
 		local pips: { Frame } = {}
-		local width = def.max * 34 - 6
+		local pitch = math.min(34, 294 / def.max)
+		local width = def.max * pitch - 6
 		for i = 1, def.max do
-			local pip = Kit.box(card, UDim2.fromOffset(28, 16), UDim2.new(0.5, (i - 1) * 34 - width / 2, 0, 124), C.panel)
+			local pip = Kit.box(card, UDim2.fromOffset(pitch - 6, 16), UDim2.new(0.5, (i - 1) * pitch - width / 2, 0, 124), C.panel)
 			Kit.round(pip, 4)
 			Kit.outline(pip, 3)
 			table.insert(pips, pip)

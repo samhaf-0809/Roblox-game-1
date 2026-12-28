@@ -17,13 +17,22 @@ export type Stats = {
 
 local Upgrades = {}
 
+-- Levels past this are for the late game: they cost a fortune and each adds less.
+local EASY = { engine = 5, suspension = 5, walls = 5, bed = 4, luck = 5, swaps = 4 }
+
+-- The first levels each add `step`, and the late ones `late`.
+local function gain(levels: Levels, id: Id, step: number, late: number): number
+	local owned = levels[id] or 0
+	return step * math.min(owned, EASY[id]) + late * math.max(0, owned - EASY[id])
+end
+
 Upgrades.list = {
-	{ id = "engine", name = "Engine", icon = "🏎️", blurb = "Go faster for a bigger speed bonus", max = 5, cost = 200, growth = 3 },
-	{ id = "suspension", name = "Suspension", icon = "🔩", blurb = "Soaks up bumps so cargo stays calm", max = 5, cost = 160, growth = 3 },
-	{ id = "walls", name = "High walls", icon = "🧱", blurb = "Harder for things to bounce out", max = 5, cost = 170, growth = 3 },
-	{ id = "bed", name = "Longer bed", icon = "📏", blurb = "More room to cram things in", max = 4, cost = 320, growth = 3 },
-	{ id = "luck", name = "Lucky charm", icon = "🍀", blurb = "More golden, giant and rainbow cargo", max = 5, cost = 400, growth = 3, depot = true },
-	{ id = "swaps", name = "Fast swaps", icon = "⏱️", blurb = "New cargo turns up more often", max = 4, cost = 400, growth = 3, depot = true },
+	{ id = "engine", name = "Engine", icon = "🏎️", blurb = "Go faster for a bigger speed bonus", max = 10, cost = 200, growth = 3 },
+	{ id = "suspension", name = "Suspension", icon = "🔩", blurb = "Soaks up bumps so cargo stays calm", max = 10, cost = 160, growth = 3 },
+	{ id = "walls", name = "High walls", icon = "🧱", blurb = "Harder for things to bounce out", max = 10, cost = 170, growth = 3 },
+	{ id = "bed", name = "Longer bed", icon = "📏", blurb = "More room to cram things in", max = 8, cost = 320, growth = 3 },
+	{ id = "luck", name = "Lucky charm", icon = "🍀", blurb = "More golden, giant and rainbow cargo", max = 10, cost = 400, growth = 3, depot = true },
+	{ id = "swaps", name = "Fast swaps", icon = "⏱️", blurb = "New cargo turns up more often", max = 8, cost = 400, growth = 3, depot = true },
 } :: { Def }
 
 function Upgrades.find(id: string): Def?
@@ -46,18 +55,17 @@ end
 -- What the depot upgrades do: seconds between swaps, and how many times likelier
 -- rare finds are.
 function Upgrades.depot(levels: Levels): (number, number)
-	return Config.SWAP_SECONDS - 2 * (levels.swaps or 0), 1 + 0.2 * (levels.luck or 0)
+	return Config.SWAP_SECONDS - gain(levels, "swaps", 2, 0.5), 1 + gain(levels, "luck", 0.2, 0.1)
 end
 
 function Upgrades.stats(levels: Levels): Stats
-	local engine, suspension = levels.engine or 0, levels.suspension or 0
 	return {
-		topSpeed = 48 + 6 * engine,
-		acceleration = 14 + 2 * engine,
-		springSag = 0.3 + 0.07 * suspension,
-		springDamping = 0.2 + 0.09 * suspension,
-		wallHeight = 1.6 + 0.4 * (levels.walls or 0),
-		bedExtra = 2 * (levels.bed or 0),
+		topSpeed = 48 + gain(levels, "engine", 6, 2),
+		acceleration = 14 + gain(levels, "engine", 2, 0.7),
+		springSag = 0.3 + gain(levels, "suspension", 0.07, 0.02),
+		springDamping = 0.2 + gain(levels, "suspension", 0.09, 0.02),
+		wallHeight = 1.6 + gain(levels, "walls", 0.4, 0.15),
+		bedExtra = gain(levels, "bed", 2, 0.5),
 	}
 end
 

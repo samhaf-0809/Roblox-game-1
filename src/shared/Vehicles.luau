@@ -68,12 +68,12 @@ Vehicles.list = {
 		axles = { { front = 2.4, steers = true }, { back = 2.4 } }, seat = Vector3.new(0, 1.1, 3), items = 4,
 	},
 	{
-		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 240000, water = true, color = rgb(255, 60, 110),
+		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 300000, water = true, color = rgb(255, 60, 110),
 		width = 9.6, length = 24, bedFrom = 9.4, topSpeed = 62, acceleration = 17, soft = 1.2, walls = 2, stretch = 1, wheel = 2.2,
 		axles = { { front = 3, steers = true }, { back = 4 } }, seat = Vector3.new(0, 0.5, 7.4), items = 7,
 	},
 	{
-		id = "ship", name = "Cargo Ship", icon = "🚢", blurb = "Slow to turn, room for everything.", price = 950000, water = true, color = rgb(34, 104, 210),
+		id = "ship", name = "Cargo Ship", icon = "🚢", blurb = "Slow to turn, room for everything.", price = 1800000, water = true, color = rgb(34, 104, 210),
 		width = 12, length = 32, bedFrom = 9, topSpeed = 54, acceleration = 12, soft = 1.6, walls = 2.8, stretch = 1.4, wheel = 2.2,
 		axles = { { front = 3, steers = true }, { back = 16 }, { back = 5 } }, seat = Vector3.new(0, 2.4, 5.4), items = 13,
 	},

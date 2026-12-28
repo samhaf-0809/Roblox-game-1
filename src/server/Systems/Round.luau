@@ -202,7 +202,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	-- How well this drive is going for speed so far, and what that multiplies the cargo by.
 	local function speedBonus(current: Van.Van, progress: number): (number, number)
 		local length = Levels.list[level].length
-		local share = Pace.share(progress * length, os.clock() - startedAt, current.vehicle.topSpeed, current.vehicle.acceleration)
+		local share = Pace.share(level, progress * length, os.clock() - startedAt, current.vehicle.topSpeed, current.vehicle.acceleration)
 		return Pace.times(share, length), share
 	end
 

@@ -11,7 +11,8 @@ more it pays. Runs with nothing lost build a streak that pays extra, and there i
 7-day daily reward that grows with your furthest level.
 
 How quickly you finish multiplies what the cargo pays, from x1 for dawdling to about x2.4 on
-the first level and x3.3 on the last. Each vehicle is judged against its own top speed.
+the first level and x3.3 on the last. Each vehicle is judged against its own top speed,
+and later levels expect a better engine. The last upgrade levels are priced for the late game.
 
 24 things wait at the depot, so what fits aboard is the limit. Every 20 seconds they are
 swapped for new ones, except whatever is loaded, being carried or set down nearby. About
