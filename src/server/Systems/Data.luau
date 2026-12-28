@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Book = require(Shared:WaitForChild("Book"))
+local Jobs = require(Shared:WaitForChild("Jobs"))
 local Rules = require(Shared:WaitForChild("ShowroomRules"))
 
 export type Profile = {
@@ -24,6 +25,7 @@ export type Profile = {
 	stars: { [string]: number }, -- best stars, by level number as text
 	best: { [string]: number }, -- most cash from one run, by level number
 	daily: { day: number, streak: number },
+	jobs: Jobs.State, -- how far they are with today's and this week's
 	showroom: Rules.Showroom, -- rare finds they kept
 	book: Book.Found, -- every kind of cargo they have delivered
 }
@@ -41,7 +43,7 @@ local real: { [Player]: Profile } = {} -- while testing, the save to keep instea
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, showroom = { items = {}, held = 0, since = 0 }, book = {} }
+	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, jobs = Jobs.fresh(), showroom = { items = {}, held = 0, since = 0 }, book = {} }
 end
 
 -- Fills in anything a older save is missing.

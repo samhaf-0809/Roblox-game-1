@@ -10,6 +10,7 @@ local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
+local Jobs = require(script.Parent:WaitForChild("Jobs"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 
@@ -169,9 +170,12 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		Kit.button(content, "NICE!", 28, UDim2.fromOffset(398, 52), UDim2.fromOffset(364, 240), C.green, Results.hide)
 	else
 		Kit.button(content, "GO AGAIN", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(364, 240), C.green, actions.again)
-		Kit.button(content, "GARAGE", 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(570, 240), C.purple, function()
-			actions.open("Garage")
+		-- A finished job is worth more than a look round the garage.
+		local jobs = profile ~= nil and Jobs.anyReady(profile.jobs)
+		local other = Kit.button(content, if jobs then "GET JOB CASH" else "GARAGE", if jobs then 23 else 28, UDim2.fromOffset(192, 52), UDim2.fromOffset(570, 240), if jobs then C.orange else C.purple, function()
+			actions.open(if jobs then "Jobs" else "Garage")
 		end)
+		Kit.pulse(other, jobs)
 	end
 	if canRide and vehicle then
 		Kit.pulse(Kit.button(content, `GET THE {string.upper(vehicle.name)}`, 24, UDim2.fromOffset(398, 48), UDim2.fromOffset(364, 304), C.orange, function()

@@ -60,7 +60,8 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 	local side = group(UDim2.fromOffset(190, 380), UDim2.fromOffset(2, 6), Vector2.zero, 0.58)
 	for index, tile in parts.tiles do
 		tile.Parent = side
-		tile.Position = UDim2.fromOffset((index - 1) % 2 * 98, (index - 1) // 2 * 98)
+		-- A fifth row would be under the thumbstick, so the ninth (the owner's) goes up top.
+		tile.Position = if index > 8 then UDim2.fromOffset(196, 0) else UDim2.fromOffset((index - 1) % 2 * 98, (index - 1) // 2 * 98)
 	end
 
 	-- The strip along the top.

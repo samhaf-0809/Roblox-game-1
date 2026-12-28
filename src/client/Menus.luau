@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Daily = require(Shared:WaitForChild("Daily"))
+local JobRules = require(Shared:WaitForChild("Jobs"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Rules = require(Shared:WaitForChild("ShowroomRules"))
 local Luck = require(Shared:WaitForChild("Luck"))
@@ -15,6 +16,7 @@ local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
 local Book = require(script.Parent:WaitForChild("Book"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local Jobs = require(script.Parent:WaitForChild("Jobs"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
 
@@ -35,6 +37,7 @@ export type Profile = {
 	saving: boolean,
 	showroom: Rules.Showroom,
 	book: { [string]: number },
+	jobs: JobRules.State,
 }
 
 local C = Kit.color
@@ -432,7 +435,7 @@ function Menus.refresh(profile: Profile)
 	end
 end
 
-function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), sell: (number) -> (), collect: () -> (), admin: (string) -> () })
+function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), claimJob: (string) -> (), sell: (number) -> (), collect: () -> (), admin: (string) -> () })
 	shade = Kit.box(gui, UDim2.new(1, 0, 1, 200), UDim2.fromOffset(0, -100), C.ink, { BackgroundTransparency = 0.5, Visible = false, ZIndex = 5 })
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
 	shade:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -449,6 +452,11 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	local bookPanel, bookRefresh = Book.build(holder, Menus.close)
 	panels.Book = bookPanel
 	table.insert(refreshers, bookRefresh)
+	local jobsPanel, jobsRefresh = Jobs.build(holder, Menus.close, actions.claimJob)
+	panels.Jobs = jobsPanel
+	table.insert(refreshers, function(profile)
+		jobsRefresh(profile.jobs, profile.level)
+	end)
 	local adminPanel, adminRefresh = Admin.build(holder, Menus.close, actions.admin)
 	panels.Admin = adminPanel
 	table.insert(refreshers, adminRefresh)

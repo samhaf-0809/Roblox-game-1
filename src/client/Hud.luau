@@ -13,6 +13,7 @@ local Luck = require(Shared:WaitForChild("Luck"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Book = require(script.Parent:WaitForChild("Book"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local Jobs = require(script.Parent:WaitForChild("Jobs"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
@@ -100,6 +101,7 @@ function Hud.setProfile(profile: Menus.Profile)
 	cash.Text = `${Kit.number(profile.cash)}`
 	dots.Daily.Visible = profile.canClaim
 	dots.Book.Visible = Book.unseen()
+	dots.Jobs.Visible = Jobs.anyReady(profile.jobs)
 	streak.Text = if profile.safeRuns > 0 then `🔥 Safe streak {profile.safeRuns}: +{math.round(math.min(profile.safeRuns, Config.STREAK_MAX) * Config.STREAK_BONUS * 100)}%` else ""
 	-- Whichever is cheaper: the next level or the next vehicle.
 	local nextLevel = Levels.list[profile.level + 1]
@@ -300,7 +302,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	local side = Kit.box(gui, UDim2.fromOffset(290, 250), UDim2.new(0, 14, 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
 	Kit.fit(gui, side, 960, 600)
 	local tiles = {}
-	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Book", "book", C.red }, { "Daily", "gift", C.blue }, { "Showroom", "stand", C.pink } } do
+	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Book", "book", C.red }, { "Daily", "gift", C.blue }, { "Jobs", "clipboard", C.orange }, { "Showroom", "stand", C.pink } } do
 		local name = menu[1] :: string
 		local tile = Kit.tile(side, name, menu[2] :: string, 90, menu[3] :: Color3, function()
 			Menus.open(name)
@@ -309,7 +311,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 			end
 		end, { Position = UDim2.fromOffset((index - 1) % 4 * 100, (index - 1) // 4 * 100) })
 		table.insert(tiles, tile)
-		if name == "Daily" or name == "Book" then
+		if name == "Daily" or name == "Book" or name == "Jobs" then
 			local dot = Kit.box(tile, UDim2.fromOffset(30, 30), UDim2.new(1, -18, 0, -12), if name == "Book" then C.green else C.red, { ZIndex = 5, Visible = false })
 			Kit.round(dot, 15)
 			Kit.outline(dot, 3)
@@ -320,8 +322,8 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	end
 	local admin = Kit.tile(side, "Admin", "wrench", 90, C.red, function()
 		Menus.open("Admin")
-	end, { Position = UDim2.fromOffset(300, 100) })
-	table.insert(tiles, Kit.tile(side, "Invite", "friends", 90, C.green, actions.invite, { Position = UDim2.fromOffset(200, 100) }))
+	end, { Position = UDim2.fromOffset(400, 100) })
+	table.insert(tiles, Kit.tile(side, "Invite", "friends", 90, C.green, actions.invite, { Position = UDim2.fromOffset(300, 100) }))
 	table.insert(tiles, admin)
 	local function showAdmin()
 		admin.Visible = me:GetAttribute("Admin") == true

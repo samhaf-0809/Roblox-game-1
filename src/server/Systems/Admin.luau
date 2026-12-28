@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Book = require(Shared:WaitForChild("Book"))
 local Daily = require(Shared:WaitForChild("Daily"))
 local EventKinds = require(Shared:WaitForChild("EventKinds"))
+local Jobs = require(Shared:WaitForChild("Jobs"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Powerups = require(Shared:WaitForChild("Powerups"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
@@ -108,6 +109,16 @@ local acts: { [string]: Act } = {
 	end,
 	daily = function(_, profile)
 		profile.daily.day = Daily.today(os.time()) - 1
+	end,
+	-- "done" finishes them all, and "new" is what midnight does.
+	jobs = function(_, profile, value)
+		if value == "new" then
+			profile.jobs.day, profile.jobs.week = profile.jobs.day - 1, profile.jobs.week - 1
+		else
+			for _, entry in Jobs.list(profile.jobs) do
+				Jobs.add(profile.jobs, entry.job.kind, entry.job.need)
+			end
+		end
 	end,
 	-- All but the last thing on this level's page, so finishing one can be tried.
 	book = function(player, profile, value)

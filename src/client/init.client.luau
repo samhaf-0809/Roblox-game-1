@@ -44,7 +44,7 @@ local buyUpgrade, buyLevelRemote = remote("BuyUpgrade"), remote("BuyLevel")
 local buyVehicle, useVehicle = remote("BuyVehicle"), remote("UseVehicle")
 local keepFind, sellFind, collectShowroom = remote("KeepFind"), remote("SellFind"), remote("CollectShowroom")
 local admin = remote("Admin")
-local claimDaily, ready = remote("ClaimDaily"), remote("Ready")
+local claimDaily, claimJob, ready = remote("ClaimDaily"), remote("ClaimJob"), remote("Ready")
 
 local function pick(level: number)
 	if Lane.own("Phase") == "Driving" then
@@ -125,6 +125,9 @@ Menus.start(gui, {
 	end,
 	claim = function()
 		claimDaily:FireServer()
+	end,
+	claimJob = function(key: string)
+		claimJob:FireServer(key)
 	end,
 	sell = function(index: number)
 		sellFind:FireServer(index)

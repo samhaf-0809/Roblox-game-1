@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Book = require(Shared:WaitForChild("Book"))
 local Config = require(Shared:WaitForChild("Config"))
 local Daily = require(Shared:WaitForChild("Daily"))
+local Jobs = require(Shared:WaitForChild("Jobs"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Luck = require(Shared:WaitForChild("Luck"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
@@ -48,11 +49,59 @@ local function totalStars(profile: Data.Profile): number
 	return total
 end
 
+-- Moves their jobs on to today's, paying for any they finished but never collected.
+local function settleJobs(player: Player, profile: Data.Profile)
+	local owed = 0
+	for _, job in Jobs.settle(profile.jobs, Daily.today(os.time())) do
+		owed += Jobs.reward(job, profile.level)
+	end
+	if owed > 0 then
+		profile.cash += owed
+		Progress.notice(player, `+${owed} from jobs you finished last time!`)
+	end
+end
+
+-- Counts what a player did towards their jobs. Whoever calls this sends the profile after.
+function Progress.job(player: Player, did: { [string]: number })
+	local profile = Data.get(player)
+	if not profile then
+		return
+	end
+	settleJobs(player, profile)
+	local finished: { Jobs.Job } = {}
+	for kind, amount in did do
+		if amount > 0 then
+			for _, job in Jobs.add(profile.jobs, kind, amount) do
+				table.insert(finished, job)
+			end
+		end
+	end
+	if #finished > 0 then
+		Progress.notice(player, if #finished == 1 then `JOB DONE: {finished[1].text}` else `{#finished} JOBS DONE! Collect them in Jobs`)
+	end
+end
+
+local function claimJob(player: Player, key: unknown)
+	local profile = Data.get(player)
+	if not profile or typeof(key) ~= "string" then
+		return
+	end
+	settleJobs(player, profile)
+	for _, entry in Jobs.list(profile.jobs) do
+		if entry.key == key and Jobs.isReady(profile.jobs, entry) then
+			profile.jobs.claimed[key] = true
+			profile.cash += Jobs.reward(entry.job, profile.level)
+		end
+	end
+	Progress.send(player)
+end
+
 function Progress.send(player: Player)
 	local profile = Data.get(player)
 	if not profile then
 		return
 	end
+	settleJobs(player, profile)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		(stats:FindFirstChild("Cash") :: IntValue).Value = profile.cash;
@@ -76,6 +125,7 @@ function Progress.send(player: Player)
 		saving = Data.saving,
 		showroom = profile.showroom,
 		book = profile.book,
+		jobs = profile.jobs,
 	})
 end
 
@@ -351,6 +401,7 @@ function Progress.start()
 	Progress.listen("ClaimDaily", 1, function(player)
 		Progress.claimDaily(player, Daily.today(os.time()))
 	end)
+	Progress.listen("ClaimJob", 0.2, claimJob)
 	Progress.listen("Ready", 1, function(player)
 		Steps.loaded(player)
 		Progress.send(player)
@@ -361,6 +412,19 @@ function Progress.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastUse[player] = nil
+	end)
+	-- Anyone still playing at midnight gets the new day's jobs and daily reward.
+	task.spawn(function()
+		local day = Daily.today(os.time())
+		while true do
+			task.wait(5)
+			if Daily.today(os.time()) ~= day then
+				day = Daily.today(os.time())
+				for _, player in Players:GetPlayers() do
+					Progress.send(player)
+				end
+			end
+		end
 	end)
 end
 

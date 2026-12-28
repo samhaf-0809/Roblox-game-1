@@ -251,9 +251,22 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		local wanted = order :: Orders.Order
 		local done = not crashed and wanted.done({ loaded = #list, safe = arrived, safeCount = #survivors, rare = rare, value = value, seconds = seconds })
 		local reward = if done then wanted.reward else 0
+		local rares = 0
+		for _, item in survivors do
+			rares += if item.rare then 1 else 0
+		end
+		local safe = not crashed and #survivors >= #list
+		local delivered = { runs = if not crashed and #survivors > 0 then 1 else 0, things = #survivors }
+		Progress.job(owner, {
+			runs = delivered.runs, things = delivered.things, rare = rares,
+			far = math.floor(furthest * Levels.list[level].length + 0.5),
+			orders = if done then 1 else 0,
+			stars = if stars >= 2 then 1 else 0,
+			safe = if safe and #list >= Config.STREAK_ITEMS then 1 else 0,
+		})
 		local extra, streak, best = Progress.recordRun(owner, {
 			level = level, pay = pay, reward = reward, stars = stars,
-			safe = not crashed and #survivors >= #list, counts = #list >= Config.STREAK_ITEMS,
+			safe = safe, counts = #list >= Config.STREAK_ITEMS,
 		})
 		local result = {
 			level = level, crashed = crashed, items = list, value = value, times = times, seconds = seconds, trip = trip,
@@ -274,6 +287,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				local share = table.clone(result)
 				share.helped, share.extra, share.streak, share.best = owner.DisplayName, 0, 0, 0
 				share.bookCount, share.bookCash = 0, 0
+				Progress.job(friend, delivered)
 				local paid, most = Progress.payHelper(friend, pay + reward)
 				share.reward = math.min(reward, paid)
 				share.pay, share.most = paid - share.reward, most
@@ -347,6 +361,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			ahead.model:Destroy()
 			if math.abs(position.X - ahead.x) <= current.chassis.Size.X / 2 + 4 then
 				powerPay = ahead.kind.pay
+				Progress.job(owner, { power = 1 })
+				Progress.send(owner)
 				current.boost(ahead.kind.speed)
 				show("Power", ahead.kind.name)
 				Progress.notice(owner, `{ahead.kind.name} for the rest of this run!`);
