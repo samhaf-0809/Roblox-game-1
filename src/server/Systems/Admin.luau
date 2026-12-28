@@ -58,16 +58,13 @@ local acts: { [string]: Act } = {
 			return
 		end
 		profile.fleet[vehicle.id] = true
-		if vehicle.water then
-			profile.boat = vehicle.id
-			profile.level = math.max(profile.level, Levels.firstWater)
-		else
-			profile.ride = vehicle.id
-		end
+		local world = Vehicles.worldOf(vehicle);
+		(profile :: any)[Vehicles.slots[world].key] = vehicle.id
+		profile.level = math.max(profile.level, Levels.first[world])
 		local round = Lanes.roundOf(player)
 		local at = if round then round.level() else 1
-		if (Levels.list[at].water == true) ~= (vehicle.water == true) then
-			at = if vehicle.water then Levels.firstWater else 1
+		if Levels.worldOf(at) ~= world then
+			at = Levels.first[world]
 		end
 		goTo(player, at)
 	end,

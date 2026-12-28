@@ -1,6 +1,6 @@
 --!strict
 -- Builds whatever is being driven and drives it from its VehicleSeat. The
--- front faces -Z. Boats roll along the sea bed on hidden wheels, which rides
+-- front faces -Z. Boats and spaceships roll along on hidden wheels, which rides
 -- the waves nicely and handles just like the rest.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -211,7 +211,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 	local function addWheel(axle: Vehicles.Axle, side: number)
 		local x, radius = Body.wheelAt(vehicle, axle)
 		local hub = Vector3.new(side * x, Body.hubHeight(vehicle, axle), if axle.front then front + axle.front else back - (axle.back or 0))
-		local hidden = vehicle.water or axle.single or detailed
+		local hidden = vehicle.floats or axle.single or detailed
 		local wheel = Instance.new("Part")
 		wheel.Name = "Wheel"
 		wheel.Shape = Enum.PartType.Cylinder
@@ -220,7 +220,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		wheel.Color = tyre
 		wheel.Material = Enum.Material.Rubber
 		wheel.Transparency = if hidden then 1 else 0
-		wheel.CustomPhysicalProperties = PhysicalProperties.new(1, if vehicle.water then 1.1 else 1.6, 0, 100, 1)
+		wheel.CustomPhysicalProperties = PhysicalProperties.new(1, if vehicle.floats then 1.1 else 1.6, 0, 100, 1)
 		wheel.CollisionGroup = "Wheels" -- they reach up past the floor of some vehicles
 		wheel.Parent = model
 		table.insert(hubs, { x = hub.X, z = hub.Z, wheel = wheel })
@@ -333,20 +333,22 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		end
 	end
 
-	-- A boat throws up spray behind it.
+	-- A boat throws up spray behind it, and a spaceship leaves a trail of fire.
 	local wake: ParticleEmitter? = nil
-	if vehicle.water then
+	if vehicle.floats then
+		local burning = vehicle.world == "space"
 		local stern = Instance.new("Attachment")
 		stern.Position = Vector3.new(0, -1.6, back + 1)
 		stern.Parent = chassis
 		local spray = Instance.new("ParticleEmitter")
-		spray.Color = ColorSequence.new(Color3.fromRGB(236, 250, 255))
-		spray.Size = NumberSequence.new(1.6, 4)
+		spray.Color = if burning then ColorSequence.new(Color3.fromRGB(150, 240, 255), Color3.fromRGB(255, 110, 200)) else ColorSequence.new(Color3.fromRGB(236, 250, 255))
+		spray.Size = if burning then NumberSequence.new(2.4, 0.4) else NumberSequence.new(1.6, 4)
 		spray.Transparency = NumberSequence.new(0.25, 1)
-		spray.Lifetime = NumberRange.new(0.8, 1.4)
+		spray.Lifetime = if burning then NumberRange.new(0.3, 0.6) else NumberRange.new(0.8, 1.4)
+		spray.LightEmission = if burning then 0.9 else 0
 		spray.Speed = NumberRange.new(5, 9)
-		spray.SpreadAngle = Vector2.new(60, 60)
-		spray.Acceleration = Vector3.new(0, -9, 0)
+		spray.SpreadAngle = if burning then Vector2.new(16, 16) else Vector2.new(60, 60)
+		spray.Acceleration = if burning then Vector3.zero else Vector3.new(0, -9, 0)
 		spray.Rate = 40
 		spray.Enabled = false
 		spray.Parent = stern
@@ -395,7 +397,7 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		for motor, size in motors do
 			motor.AngularVelocity = -speed / size
 		end
-		Balance.step(model, parent:FindFirstChild("Cargo"))
+		Balance.step(model, parent:FindFirstChild("Cargo"), dt)
 		if wake then
 			wake.Enabled = math.abs(speed) > 6
 		end

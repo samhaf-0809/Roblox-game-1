@@ -1,0 +1,71 @@
+--!strict
+-- Moves the things that cross the roads. Every screen works out where they are from the
+-- shared clock, so nothing is sent, and whoever drives a vehicle also decides whether it
+-- was hit: their computer is the one moving it. Going straight through and giving one
+-- shove, instead of being solid, means nothing can ever be pinned against the kerb.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Props = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Props"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
+
+local SEEN = 700 -- further off than this they stand still
+local KEEPS = 0.55 -- the share of its speed a vehicle has left,
+local ASIDE, UP = 17, 26 -- and how fast it is thrown sideways and up
+local SAFE_SECONDS = 1.5 -- before the same vehicle can be hit again
+
+local Rollers = {}
+
+local hitAt = 0
+
+local function mine(): BasePart?
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if not seat or seat.Name ~= "DriverSeat" then
+		return nil
+	end
+	return (seat.Parent :: Instance):FindFirstChild("Chassis") :: BasePart?
+end
+
+-- Where it is at `now`: across the road from -1 to 1, and which way it is going.
+function Rollers.at(now: number, seconds: number): (number, number)
+	local angle = now % seconds / seconds * math.pi * 2
+	return math.sin(angle), if math.cos(angle) >= 0 then 1 else -1
+end
+
+local function step()
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local now = workspace:GetServerTimeNow()
+	local chassis = mine()
+	for _, tagged in CollectionService:GetTagged("Roller") do
+		local model = tagged :: Model
+		local home = model:GetAttribute("Home") :: CFrame?
+		if not home or (home.Position - eye).Magnitude > SEEN then
+			continue
+		end
+		local across, way = Rollers.at(now, model:GetAttribute("Seconds") :: number)
+		local x = across * (model:GetAttribute("Reach") :: number)
+		local turn = if model:GetAttribute("Rolls") then CFrame.Angles(0, 0, -x / Props.ROLLER) else CFrame.Angles(0, -way * math.pi / 2, 0)
+		local place = home * CFrame.new(x, 0, 0)
+		model:PivotTo(place * turn)
+		if chassis and os.clock() - hitAt > SAFE_SECONDS then
+			local seen = chassis.CFrame:PointToObjectSpace(place.Position)
+			local half = chassis.Size / 2
+			local nearest = Vector3.new(math.clamp(seen.X, -half.X, half.X), math.clamp(seen.Y, -1, 2), math.clamp(seen.Z, -half.Z, half.Z))
+			if (nearest - seen).Magnitude < Props.ROLLER * 0.9 then
+				hitAt = os.clock()
+				chassis.AssemblyLinearVelocity = chassis.AssemblyLinearVelocity * KEEPS + home.RightVector * way * ASIDE + Vector3.yAxis * UP
+				Effects.play("bonk", place.Position)
+			end
+		end
+	end
+end
+
+function Rollers.start()
+	RunService.PreSimulation:Connect(step)
+end
+
+return Rollers

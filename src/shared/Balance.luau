@@ -4,10 +4,12 @@
 -- this for the vehicle it simulates, so it acts at once; the server runs it too.
 local Config = require(script.Parent:WaitForChild("Config"))
 
+local PUSH = 90 -- studs per second, every second
+
 local Balance = {}
 
 -- `van` is the vehicle's model, and `cargo` what to look past.
-function Balance.step(van: Instance, cargo: Instance?)
+function Balance.step(van: Instance, cargo: Instance?, dt: number)
 	local chassis = van:FindFirstChild("Chassis") :: BasePart?
 	local hold = if chassis then chassis:FindFirstChild("Balance") :: AlignOrientation? else nil
 	if not chassis or not hold or chassis.Anchored then
@@ -33,7 +35,17 @@ function Balance.step(van: Instance, cargo: Instance?)
 			end
 		end
 	end
-	local share = if front and back then Config.BALANCE_ROAD else Config.BALANCE_AIR
+	-- Held firmly level at a crawl, a long one would rest on the top of a ramp with its
+	-- driving wheels in the air.
+	local pace = math.clamp((chassis.AssemblyLinearVelocity.Magnitude - 8) / 16, 0, 1)
+	local share = if front and back then Config.BALANCE_ROAD else Config.BALANCE_ROAD + (Config.BALANCE_AIR - Config.BALANCE_ROAD) * pace
+	-- Still hung up on a ledge: help it off, whichever way the driver is trying to go.
+	local seat = van:FindFirstChild("DriverSeat") :: VehicleSeat?
+	local wanted = if seat then seat.ThrottleFloat else 0
+	if not (front and back) and wanted ~= 0 and chassis.AssemblyLinearVelocity.Magnitude < 6 then
+		local way = chassis.CFrame.LookVector * math.sign(wanted)
+		chassis.AssemblyLinearVelocity += Vector3.new(way.X, 0.35, way.Z) * PUSH * dt
+	end
 	local torque = share * ((hold:GetAttribute("Weight") :: number?) or 0)
 	if math.abs(hold.MaxTorque - torque) > 1 then
 		hold.MaxTorque = torque

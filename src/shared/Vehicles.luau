@@ -1,6 +1,7 @@
 --!strict
--- Everything you can drive, from a bicycle to a cargo ship. Lengths are in
+-- Everything you can drive, from a bicycle to a star freighter. Lengths are in
 -- studs and measured back from the front bumper.
+local Levels = require(script.Parent:WaitForChild("Levels"))
 local Upgrades = require(script.Parent:WaitForChild("Upgrades"))
 
 -- Measured from the front or the back bumper. `x` is how far out the wheels are,
@@ -12,7 +13,8 @@ export type Vehicle = {
 	icon: string,
 	blurb: string,
 	price: number, -- 0 means everybody has it
-	water: boolean?,
+	world: Levels.World?, -- where it goes; on land unless given
+	floats: boolean?, -- no wheels to see
 	color: Color3, -- its shop card
 	width: number,
 	length: number,
@@ -63,19 +65,44 @@ Vehicles.list = {
 		axles = { { front = 4.6, x = 4.8, steers = true }, { back = 9.25, x = 4.8 }, { back = 4.45, x = 4.8 } }, seat = Vector3.new(-2.2, 0.9, 10.5), items = 14,
 	},
 	{
-		id = "raft", name = "Log Raft", icon = "🪵", blurb = "Tiny. Big upgrades barely fit.", price = 0, water = true, color = rgb(196, 132, 76),
+		id = "monster", name = "Monster Truck", icon = "👹", blurb = "Huge wheels. Bumps? What bumps?", price = 120000, color = rgb(140, 220, 30),
+		width = 9.4, length = 26.4, bedFrom = 10.2, topSpeed = 62, acceleration = 17, soft = 1.45, walls = 4.4, stretch = 1, wheel = 3.1,
+		axles = { { front = 4.4, x = 5.4, steers = true }, { back = 5, x = 5.4 } }, seat = Vector3.new(-1.9, 0.6, 7.9), items = 11,
+	},
+	{
+		id = "raft", name = "Log Raft", icon = "🪵", blurb = "Tiny. Big upgrades barely fit.", price = 0, world = "water", floats = true, color = rgb(196, 132, 76),
 		width = 7.6, length = 14, bedFrom = 5, topSpeed = 38, acceleration = 11, soft = 1, walls = 1.1, rise = 0.3, stretch = 0.25, wheel = 2.2,
 		axles = { { front = 2.4, steers = true }, { back = 2.4 } }, seat = Vector3.new(0, 1.1, 3), items = 4,
 	},
 	{
-		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 300000, water = true, color = rgb(255, 60, 110),
+		id = "speedboat", name = "Speedboat", icon = "🚤", blurb = "Fast. Hold on to the cargo.", price = 300000, world = "water", floats = true, color = rgb(255, 60, 110),
 		width = 9.6, length = 24, bedFrom = 9.4, topSpeed = 62, acceleration = 17, soft = 1.2, walls = 2, stretch = 1, wheel = 2.2,
 		axles = { { front = 3, steers = true }, { back = 4 } }, seat = Vector3.new(0, 0.5, 7.4), items = 7,
 	},
 	{
-		id = "ship", name = "Cargo Ship", icon = "🚢", blurb = "Slow to turn, room for everything.", price = 1800000, water = true, color = rgb(34, 104, 210),
+		id = "ship", name = "Cargo Ship", icon = "🚢", blurb = "Slow to turn, room for everything.", price = 1800000, world = "water", floats = true, color = rgb(34, 104, 210),
 		width = 12, length = 32, bedFrom = 9, topSpeed = 54, acceleration = 12, soft = 1.6, walls = 2.8, stretch = 1.4, wheel = 2.2,
 		axles = { { front = 3, steers = true }, { back = 16 }, { back = 5 } }, seat = Vector3.new(0, 2.4, 5.4), items = 13,
+	},
+	{
+		id = "hovercraft", name = "Hovercraft", icon = "💨", blurb = "As big as a ship, and much faster.", price = 7000000, world = "water", floats = true, color = rgb(255, 150, 40),
+		width = 12.4, length = 32, bedFrom = 9.2, topSpeed = 68, acceleration = 16, soft = 1.7, walls = 3.2, stretch = 1.3, wheel = 2.2,
+		axles = { { front = 3.4, steers = true }, { back = 15 }, { back = 5 } }, seat = Vector3.new(0, 1.2, 5.2), items = 14,
+	},
+	{
+		id = "buggy", name = "Moon Buggy", icon = "🛞", blurb = "Free with every rocket. Tiny boot.", price = 0, world = "space", color = rgb(196, 204, 224),
+		width = 7.8, length = 17, bedFrom = 7.6, topSpeed = 46, acceleration = 13, soft = 1.35, walls = 1.6, rise = 0.4, stretch = 0.3, wheel = 2,
+		axles = { { front = 3, x = 4.6, steers = true }, { back = 3, x = 4.6 } }, seat = Vector3.new(0, 0.9, 5), items = 5,
+	},
+	{
+		id = "shuttle", name = "Rocket Shuttle", icon = "🚀", blurb = "The fastest thing here. Strap in.", price = 14000000, world = "space", floats = true, color = rgb(255, 70, 80),
+		width = 9.8, length = 26, bedFrom = 10.6, topSpeed = 74, acceleration = 20, soft = 1.4, walls = 2.8, stretch = 1, wheel = 2.2,
+		axles = { { front = 3.4, steers = true }, { back = 4 } }, seat = Vector3.new(0, 0.7, 7.6), items = 8,
+	},
+	{
+		id = "freighter", name = "Star Freighter", icon = "🛸", blurb = "Moves planets. Small ones.", price = 70000000, world = "space", floats = true, color = rgb(120, 80, 250),
+		width = 11.6, length = 36, bedFrom = 10, topSpeed = 66, acceleration = 16, soft = 1.8, walls = 4, stretch = 1.3, wheel = 2.2,
+		axles = { { front = 3.4, steers = true }, { back = 18 }, { back = 5 } }, seat = Vector3.new(0, 1.4, 6), items = 16,
 	},
 } :: { Vehicle }
 
@@ -92,11 +119,29 @@ function Vehicles.owns(fleet: { [string]: boolean }, vehicle: Vehicle): boolean
 	return vehicle.price == 0 or fleet[vehicle.id] == true
 end
 
--- The first one you'd buy next, or nil once you have them all.
-function Vehicles.nextFor(fleet: { [string]: boolean }, water: boolean): Vehicle?
-	for _, vehicle in Vehicles.list do
-		if (vehicle.water == true) == water and not Vehicles.owns(fleet, vehicle) then
-			return vehicle
+-- Which one is used in each world, and what it is called in a saved profile. The
+-- first is free, so there is always something to drive.
+Vehicles.slots = {
+	land = { key = "ride", first = "bicycle" },
+	water = { key = "boat", first = "raft" },
+	space = { key = "rocket", first = "buggy" },
+} :: { [string]: { key: string, first: string } }
+
+function Vehicles.worldOf(vehicle: Vehicle): Levels.World
+	return vehicle.world or "land"
+end
+
+-- The one to buy next for someone whose furthest level is `level`: in the newest world
+-- they have reached, then whatever they skipped before it. Nil once they have them all.
+function Vehicles.nextFor(fleet: { [string]: boolean }, level: number): Vehicle?
+	for index = #Levels.worlds, 1, -1 do
+		local world = Levels.worlds[index].id
+		if level >= Levels.first[world] then
+			for _, vehicle in Vehicles.list do
+				if Vehicles.worldOf(vehicle) == world and not Vehicles.owns(fleet, vehicle) then
+					return vehicle
+				end
+			end
 		end
 	end
 	return nil

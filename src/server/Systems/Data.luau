@@ -19,6 +19,7 @@ export type Profile = {
 	fleet: { [string]: boolean }, -- vehicles bought, by id
 	ride: string, -- the road vehicle in use
 	boat: string,
+	rocket: string, -- and the ones for the sea and for space
 	safeRuns: number, -- deliveries in a row without losing anything
 	stars: { [string]: number }, -- best stars, by level number as text
 	best: { [string]: number }, -- most cash from one run, by level number
@@ -40,7 +41,7 @@ local real: { [Player]: Profile } = {} -- while testing, the save to keep instea
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, showroom = { items = {}, held = 0, since = 0 }, book = {} }
+	return { version = VERSION, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, showroom = { items = {}, held = 0, since = 0 }, book = {} }
 end
 
 -- Fills in anything a older save is missing.

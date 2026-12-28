@@ -40,6 +40,11 @@ local PAINT: { [string]: { Color3 } } = {
 	raft = { rgb(168, 112, 66), rgb(132, 84, 50) },
 	speedboat = { rgb(255, 255, 255), rgb(236, 40, 84) },
 	ship = { rgb(38, 74, 138), rgb(196, 52, 46) },
+	monster = { rgb(120, 206, 30), rgb(66, 40, 110) },
+	hovercraft = { rgb(255, 150, 40), rgb(240, 240, 246) },
+	buggy = { rgb(236, 240, 248), rgb(255, 150, 50) },
+	shuttle = { rgb(248, 250, 255), rgb(236, 50, 70) },
+	freighter = { rgb(116, 84, 226), rgb(66, 46, 140) },
 }
 
 -- Walls round the cargo space, with a light rail along the top.
@@ -255,6 +260,155 @@ local LOOK: { [string]: (Build) -> () } = {
 		b.trim(v(0.7, 2.04, 2.04), CFrame.new(1.8, TOP + 9.4, b.bed - 2.4) * CFrame.Angles(0, 0, math.pi / 2), ink, Metal, Cylinder)
 		b.trim(v(0.25, 4, 0.25), v(-2.4, TOP + 9.4, b.bed - 3), chrome, Metal)
 		b.trim(Vector3.one * 0.8, v(-2.4, TOP + 11.4, b.bed - 3), tail, Neon, Ball)
+	end,
+
+	monster = function(b)
+		local W, front = b.W, b.front
+		walls(b, b.paint, b.dark)
+		planks(b)
+		cab(b, { hood = 2.4, nose = 5.2, roof = 4.8, roofAt = 6.8 })
+		-- Flames along the sides, lamps on the roof and an engine out of the bonnet.
+		for _, x in { -1, 1 } do
+			for i = 0, 4 do
+				b.trim(v(0.12, 1.5 - i * 0.22, 2.2), CFrame.new(x * (W / 2 + 0.04), TOP + 0.9 + i % 2 * 0.3, front + 1.6 + i * 1.8) * CFrame.Angles(0.35, 0, 0), if i % 2 == 0 then rgb(255, 214, 50) else rgb(255, 120, 30))
+			end
+			b.bar(v(x * (W / 2 - 0.5), TOP + b.wall, b.bed + 0.4), v(x * (W / 2 - 0.5), TOP + 6.4, b.bed + 0.4), 0.5, chrome, Metal)
+			b.bar(v(x * (W / 2 - 0.5), TOP + 6.4, b.bed + 0.4), v(x * (W / 2 - 0.5), TOP + b.wall, b.bed + 5), 0.5, chrome, Metal)
+			-- Springs reaching down to the axles.
+			for _, z in { front + 4.4, b.back - 5 } do
+				b.bar(v(x * 2.6, 0, z), v(x * 4.4, -1.1, z), 0.7, rgb(255, 214, 50), Metal)
+			end
+			b.trim(v(1.1, 2.4, 1.1), v(x * 1.1, TOP + 3.2, front + 2.6), chrome, Metal)
+		end
+		b.bar(v(-W / 2 + 0.5, TOP + 6.4, b.bed + 0.4), v(W / 2 - 0.5, TOP + 6.4, b.bed + 0.4), 0.5, chrome, Metal)
+		for i = -1.5, 1.5 do
+			b.trim(Vector3.one * 1.1, v(i * 2, TOP + 7, b.bed + 0.3), lamp, Neon, Ball)
+		end
+		b.trim(v(3.4, 1.4, 2.6), v(0, TOP + 2.9, front + 2.6), ink, Metal)
+	end,
+
+	hovercraft = function(b)
+		local W, front, L = b.W, b.front, b.L
+		walls(b, b.paint, b.dark)
+		planks(b)
+		-- The fat black cushion it floats on.
+		for _, x in { -1, 1 } do
+			b.trim(v(L - 1, 3.4, 3.4), CFrame.new(x * (W / 2 - 0.4), -1.5, 0) * CFrame.Angles(0, math.pi / 2, 0), ink, Smooth, Cylinder)
+			b.trim(Vector3.one * 3.4, v(x * (W / 2 - 0.4), -1.5, front + 0.5), ink, Smooth, Ball)
+			b.solid("Gunwale", v(0.5, 2, b.bed - front), v(x * (W / 2 - 0.25), TOP + 1, (b.bed + front) / 2), b.paint)
+			-- Fans up on posts behind each side, clear of the tailgate.
+			local fan = v(x * (W / 2 - 2.6), TOP + b.wall + 3.4, b.back - 0.9)
+			b.trim(v(1.7, 5.6, 5.6), CFrame.new(fan) * CFrame.Angles(0, math.pi / 2, 0), b.dark, Smooth, Cylinder)
+			b.trim(v(1.76, 4.8, 4.8), CFrame.new(fan) * CFrame.Angles(0, math.pi / 2, 0), ink, Smooth, Cylinder)
+			for i = 0, 1 do
+				b.trim(v(0.7, 4.6, 1.9), CFrame.new(fan) * CFrame.Angles(0, 0, i * math.pi / 2 + 0.4), chrome, Metal)
+			end
+			b.bar(v(x * (W / 2 - 0.4), TOP + b.wall, b.back - 0.9), v(x * (W / 2 - 0.4), TOP + b.wall + 3, b.back - 0.9), 0.6, chrome, Metal)
+			b.trim(Vector3.one, v(x * 3.6, TOP + 1, front - 0.6), lamp, Neon, Ball)
+		end
+		b.trim(v(3.4, W - 0.8, 3.4), CFrame.new(0, -1.5, front + 0.5) * CFrame.Angles(0, 0, 0), ink)
+		b.solid("Bow", v(W - 1, 1.6, 0.6), v(0, TOP + 0.8, front + 0.3), b.paint)
+		-- The cabin.
+		b.solid("CabBack", v(W - 1.4, 5.4, 0.4), v(0, TOP + 2.7, b.bed - 0.25), b.dark)
+		b.solid("Dash", v(W - 2, 2, 0.6), v(0, TOP + 1, front + 2.6), b.dark)
+		b.trim(v(W - 2.2, 3, 0.14), CFrame.new(0, TOP + 3.6, front + 2.9) * CFrame.Angles(0.2, 0, 0), glassy, Glass).clear = 0.6
+		b.solid("Roof", v(W - 1, 0.5, b.bed - front - 2.4), v(0, TOP + 5.6, (b.bed + front + 2.4) / 2), b.paint)
+		b.trim(v(0.25, 2.6, 0.25), v(-3, TOP + 7, b.bed - 2), chrome, Metal)
+		b.trim(Vector3.one * 0.8, v(-3, TOP + 8.4, b.bed - 2), tail, Neon, Ball)
+	end,
+
+	buggy = function(b)
+		local W, front = b.W, b.front
+		local foil = rgb(255, 200, 70)
+		walls(b, b.paint, b.dark)
+		planks(b)
+		b.solid("CrateFront", v(W, b.wall, 0.4), v(0, TOP + b.wall / 2, b.bed + 0.2), b.paint)
+		b.trim(v(W - 1.6, 0.9, b.L - 1), v(0, -0.6, 0), foil, Metal)
+		b.solid("Bow", v(W - 1.6, 1, 2.2), v(0, TOP + 0.5, front + 1.3), b.paint)
+		b.trim(v(W - 2.6, 0.5, 0.3), v(0, TOP + 0.5, front + 0.1), b.dark)
+		b.solid("Stool", v(2.2, 0.8, 2), v(0, TOP + 0.4, front + 5), ink)
+		b.solid("SeatBack", v(2.2, 2.4, 0.4), v(0, TOP + 1.6, front + 6.3), b.dark)
+		-- The cage, open all round.
+		for _, x in { -1, 1 } do
+			local side = x * (W / 2 - 0.5)
+			b.bar(v(side, TOP, front + 2.4), v(side, TOP + 4.6, front + 3.6), 0.35, chrome, Metal)
+			b.bar(v(side, TOP + 4.6, front + 3.6), v(side, TOP + 4.6, b.bed), 0.35, chrome, Metal)
+			b.bar(v(side, TOP + 4.6, b.bed), v(side, TOP, b.bed), 0.35, chrome, Metal)
+			b.trim(Vector3.one * 1.1, v(x * 2, TOP + 0.9, front), lamp, Neon, Ball)
+			b.trim(v(1.5, 0.5, 4.2), v(x * (W / 2 + 0.7), 1.5, front + 3), b.dark) -- mudguards
+			b.trim(v(1.5, 0.5, 4.2), v(x * (W / 2 + 0.7), 1.5, b.back - 3), b.dark)
+		end
+		for _, z in { front + 3.6, b.bed } do
+			b.bar(v(-W / 2 + 0.5, TOP + 4.6, z), v(W / 2 - 0.5, TOP + 4.6, z), 0.35, chrome, Metal)
+		end
+		-- A dish that talks to home, and a flag.
+		b.trim(v(0.3, 2, 0.3), v(-1.8, TOP + 5.6, b.bed - 0.6), chrome, Metal)
+		b.trim(v(0.4, 3.4, 3.4), CFrame.new(-1.8, TOP + 7, b.bed - 0.8) * CFrame.Angles(0, 0.5, 0) * CFrame.Angles(0, 0, 0.9), b.paint, Smooth, Cylinder)
+		b.trim(Vector3.one * 0.7, v(-2.4, TOP + 7.6, b.bed - 1.2), tail, Neon, Ball)
+		b.trim(v(0.2, 5, 0.2), v(W / 2 - 0.4, TOP + 2.5, b.back - 0.4), chrome, Metal)
+		b.trim(v(0.1, 1.3, 2), v(W / 2 - 0.4, TOP + 4.3, b.back - 1.4), rgb(80, 200, 255), Fabric)
+	end,
+
+	shuttle = function(b)
+		local W, front, L = b.W, b.front, b.L
+		local red = b.dark
+		walls(b, b.paint, red)
+		planks(b)
+		b.trim(v(W, 2, L - 3), v(0, -1.1, 1.5), ink)
+		-- The nose gets narrower in steps, with a red tip.
+		for i = 0, 3 do
+			b.trim(v(W - i * 2.2, 3.6 - i * 0.6, 1.7), v(0, TOP - 0.1 - i * 0.2, front + 1.4 - i * 1.6), if i == 3 then red else b.paint)
+		end
+		for _, x in { -1, 1 } do
+			b.solid("Gunwale", v(0.5, 2.2, b.bed - front - 1), v(x * (W / 2 - 0.25), TOP + 1.1, (b.bed + front + 1) / 2), b.paint)
+			-- Swept wings with a light at each tip, a tail fin, and a rocket under each.
+			for i = 0, 3 do
+				b.trim(v(1.7, 0.5, 9 - i * 1.7), v(x * (W / 2 + 0.7 + i * 1.5), -0.5, b.back - 4 + i * 0.7), if i == 3 then red else b.paint)
+			end
+			b.trim(Vector3.one * 0.8, v(x * (W / 2 + 6), -0.4, b.back - 1), if x < 0 then tail else rgb(90, 255, 140), Neon, Ball)
+			b.trim(v(0.5, 4.4, 3.4), CFrame.new(x * (W / 2), TOP + b.wall + 1.6, b.back - 1.4) * CFrame.Angles(-0.35, 0, 0), red)
+			b.trim(v(6, 2.6, 2.6), CFrame.new(x * (W / 2 + 1.5), 0, b.back - 1.6) * CFrame.Angles(0, math.pi / 2, 0), chrome, Metal, Cylinder)
+			b.trim(v(0.5, 2.9, 2.9), CFrame.new(x * (W / 2 + 1.5), 0, b.back + 1.4) * CFrame.Angles(0, math.pi / 2, 0), ink, Metal, Cylinder)
+			b.trim(v(0.6, 2, 2), CFrame.new(x * (W / 2 + 1.5), 0, b.back + 1.5) * CFrame.Angles(0, math.pi / 2, 0), rgb(120, 230, 255), Neon, Cylinder)
+			b.trim(v(0.12, 0.6, L - 5), v(x * (W / 2 + 0.05), TOP + 0.6, 1.5), red)
+		end
+		b.solid("Dash", v(W - 1, 2, 0.8), v(0, TOP + 1, front + 4.2), ink)
+		b.trim(v(W - 1.4, 0.14, 4.4), CFrame.new(0, TOP + 3.7, front + 5) * CFrame.Angles(0.72, 0, 0), rgb(120, 210, 250), Glass).clear = 0.5
+		b.solid("CabBack", v(W - 1, 4.8, 0.6), v(0, TOP + 2.4, b.bed - 0.3), b.paint)
+		b.solid("Roof", v(W - 1, 0.5, 4), v(0, TOP + 5, b.bed - 2), red)
+	end,
+
+	freighter = function(b)
+		local W, front, L = b.W, b.front, b.L
+		local glow = rgb(90, 240, 255)
+		walls(b, b.paint, b.dark)
+		planks(b)
+		b.trim(v(W, 2.4, L - 1), v(0, -1.3, 0.5), b.dark)
+		for i = 0, 2 do
+			b.trim(v(W - 1 - i * 2.6, 3.4 - i * 0.7, 1.8), v(0, TOP - 0.2 - i * 0.2, front + 0.8 - i * 1.6), if i == 2 then b.dark else b.paint)
+		end
+		-- The bridge, with a window all the way round the front.
+		b.solid("House", v(W - 1, 2, 2.6), v(0, TOP + 1, front + 2.6), b.paint)
+		b.solid("CabBack", v(W, 6.4, 0.5), v(0, TOP + 3.2, b.bed - 0.3), b.paint)
+		b.trim(v(W * 0.5, 1.6, 0.56), v(0, TOP + 5, b.bed - 0.3), glassy, Glass)
+		b.trim(v(W - 1.4, 3.6, 0.14), CFrame.new(0, TOP + 3.9, front + 3.2) * CFrame.Angles(0.3, 0, 0), glassy, Glass).clear = 0.6
+		b.solid("Roof", v(W, 0.6, b.bed - front - 3), v(0, TOP + 6.2, (b.bed + front + 3) / 2), b.dark)
+		for _, x in { -1, 1 } do
+			b.solid("Door", v(0.5, 2.4, b.bed - front - 1.4), v(x * (W / 2 - 0.25), TOP + 1.2, (b.bed + front + 1.4) / 2), b.paint)
+			-- Lit stripes, ribs and a pod with an engine down each side.
+			b.trim(v(0.14, 0.45, L - 3), v(x * (W / 2 + 0.05), TOP + 0.5, 1), glow, Neon)
+			for i = 1, math.floor(b.bedLong / 5) do
+				b.trim(v(0.4, b.wall, 0.8), v(x * (W / 2 + 0.1), TOP + b.wall / 2, b.bed + i * 5 - 2), b.dark)
+			end
+			local pod = v(x * (W / 2 + 1.5), -0.7, 4)
+			b.trim(v(L * 0.5, 2.8, 2.8), CFrame.new(pod) * CFrame.Angles(0, math.pi / 2, 0), rgb(214, 220, 238), Metal, Cylinder)
+			b.trim(Vector3.one * 2.8, pod - v(0, 0, L * 0.25), rgb(255, 150, 60), Smooth, Ball)
+			b.trim(v(0.5, 3.2, 3.2), CFrame.new(pod + v(0, 0, L * 0.25)) * CFrame.Angles(0, math.pi / 2, 0), ink, Metal, Cylinder)
+			b.trim(v(0.6, 2.2, 2.2), CFrame.new(pod + v(0, 0, L * 0.25 + 0.1)) * CFrame.Angles(0, math.pi / 2, 0), glow, Neon, Cylinder)
+			b.trim(Vector3.one, v(x * 3, TOP + 0.6, front - 1), lamp, Neon, Ball)
+			b.trim(v(0.25, 3, 0.25), v(x * 3.6, TOP + 8, b.bed - 1.4), chrome, Metal)
+			b.trim(Vector3.one * 0.8, v(x * 3.6, TOP + 9.6, b.bed - 1.4), tail, Neon, Ball)
+		end
 	end,
 }
 

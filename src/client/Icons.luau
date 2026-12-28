@@ -142,6 +142,18 @@ local models: { [string]: { Piece } } = {
 		p("Ball", 2, 2, 2, -1.1, 0.8, 0, GREY), p("Ball", 2.6, 2.6, 2.6, 0.2, 1.1, 0, WHITE), p("Ball", 1.9, 1.9, 1.9, 1.5, 0.8, 0, GREY), p("Block", 3.2, 1, 1.6, 0.2, 0.3, 0, GREY),
 		p("Block", 0.7, 1.4, 0.6, 0.4, -0.8, 0, GOLD, 0, 0, -26), p("Block", 0.6, 1.4, 0.6, 0.1, -1.8, 0, GOLD, 0, 0, -26),
 	},
+	moon = {
+		p("Ball", 3.8, 3.8, 3.8, 0, 0, 0, rgb(206, 212, 228)), p("Ball", 1.2, 1.2, 1.2, -0.8, 0.7, 1.3, rgb(150, 158, 182)), p("Ball", 0.9, 0.9, 0.9, 0.8, -0.6, 1.4, rgb(150, 158, 182)), p("Ball", 0.7, 0.7, 0.7, 0.7, 1.1, 1.2, rgb(150, 158, 182)),
+		p("Block", 0.18, 1.8, 0.18, 0.2, 2.5, 0, WHITE), p("Block", 1.2, 0.8, 0.15, 0.8, 3, 0, RED),
+	},
+	planet = {
+		p("Ball", 3.2, 3.2, 3.2, 0, 0, 0, rgb(236, 96, 58)), p("Cylinder", 0.25, 5.6, 5.6, 0, 0, 0, GOLD, 24, 0, 74), p("Ball", 0.8, 0.8, 0.8, -0.6, 0.8, 1.2, rgb(180, 60, 40)),
+		p("Ball", 0.9, 0.9, 0.9, 2, 1.9, 0, WHITE),
+	},
+	galaxy = {
+		p("Cylinder", 0.3, 5.4, 5.4, 0, 0, 0, PURPLE, 24, 0, 74), p("Cylinder", 0.4, 4.2, 4.2, 0, 0, 0, rgb(255, 120, 220), 24, 0, 74), p("Ball", 2.4, 2.4, 2.4, 0, 0, 0, rgb(20, 12, 34)),
+		p("Ball", 0.6, 0.6, 0.6, -1.9, 1.7, 0, GOLD), p("Ball", 0.5, 0.5, 0.5, 2, -1.6, 0.4, SKY), p("Ball", 0.45, 0.45, 0.45, 1.3, 2, 0, WHITE),
+	},
 	van = van(ORANGE, WHITE),
 	goldvan = van(GOLD, WHITE),
 	clover = {
@@ -158,7 +170,7 @@ local models: { [string]: { Piece } } = {
 local Icons = {}
 
 -- Which icon stands for each level theme and each garage upgrade.
-Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", magma = "volcano", harbour = "anchor", shark = "shark", storm = "storm" } :: { [string]: string }
+Icons.theme = { suburb = "house", farm = "tractor", snow = "snowman", canyon = "dynamite", lava = "volcano", magma = "volcano", harbour = "anchor", shark = "shark", storm = "storm", moon = "moon", mars = "planet", void = "galaxy" } :: { [string]: string }
 Icons.upgrade = { engine = "bolt", suspension = "spring", walls = "wall", bed = "arrows", luck = "clover", swaps = "stopwatch" } :: { [string]: string }
 
 -- A picture of some cargo, for the showroom and the collection book.
@@ -202,7 +214,7 @@ function Icons.vehicle(vehicle: Vehicles.Vehicle): string
 		for _, piece in Body.pieces(vehicle, stats, false) do
 			table.insert(pieces, { shape = piece.shape.Name, size = piece.size, at = turn * piece.at, color = piece.color })
 		end
-		if not vehicle.water then
+		if not vehicle.floats then
 			local tyre, cap = Body.wheelColors(vehicle, false)
 			local long = Body.length(vehicle, stats)
 			for _, axle in vehicle.axles do

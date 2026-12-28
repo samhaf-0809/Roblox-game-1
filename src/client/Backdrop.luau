@@ -13,6 +13,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local Props = require(Shared:WaitForChild("Props"))
 local Themes = require(Shared:WaitForChild("Themes"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
+local Space = require(script.Parent:WaitForChild("Space"))
 local Weather = require(script.Parent:WaitForChild("Weather"))
 
 local Backdrop = {}
@@ -36,11 +37,14 @@ local function effect(class: string, parent: Instance?): any
 	return new
 end
 
-local function light(theme: Themes.Theme)
+-- `far` is true for whoever is on the far side of the shared road, driving the other way.
+local function light(theme: Themes.Theme, far: boolean)
 	Lighting.ClockTime = theme.time
-	Lighting.GeographicLatitude = 0
+	-- In space the light comes from whatever hangs over the end of the road.
+	Lighting.GeographicLatitude = if not theme.planets then 0 elseif far then 90 else -43
+	Lighting.ColorShift_Top = theme.shine or Color3.new(0, 0, 0)
 	Lighting.Brightness = theme.sunlight or 2.4
-	Lighting.ExposureCompensation = 0
+	Lighting.ExposureCompensation = if theme.planets then 0.35 else 0
 	Lighting.Ambient = theme.ambient
 	Lighting.OutdoorAmbient = theme.ambient
 	Lighting.EnvironmentDiffuseScale = 0.5
@@ -52,7 +56,7 @@ local function light(theme: Themes.Theme)
 	grade.Saturation, grade.Contrast, grade.TintColor = 0.16, 0.06, Color3.new(1, 1, 1)
 	effect("SunRaysEffect").Intensity = 0.06
 	local sky = effect("Sky")
-	sky.StarCount, sky.SunAngularSize = 3000, 11
+	sky.StarCount, sky.SunAngularSize, sky.MoonAngularSize = if theme.planets then 5000 else 3000, 11, if theme.planets then 0 else 11
 	local clouds = effect("Clouds", workspace.Terrain)
 	clouds.Cover, clouds.Density, clouds.Enabled = theme.clouds, if theme.smoke then 0.8 else 0.35, theme.clouds > 0
 	clouds.Color = theme.smoke or Color3.new(1, 1, 1)
@@ -185,11 +189,13 @@ end
 local function refresh()
 	local level = Levels.list[Lane.get("Level") or 1]
 	local name = level.theme
-	if name == shownTheme then
+	local far = Lane.isFar()
+	local key = `{name} {if Themes[name].planets then far else false}`
+	if key == shownTheme then
 		return
 	end
 	local first = shownTheme == ""
-	shownTheme = name
+	shownTheme = key
 	change += 1
 	local mine = change
 	local theme = Themes[name]
@@ -204,7 +210,8 @@ local function refresh()
 			return
 		end
 		build(theme)
-		light(theme)
+		light(theme, far)
+		Space.show(theme.planets, far)
 		Weather.show(theme.weather)
 		local wanted = air(theme)
 		if first then

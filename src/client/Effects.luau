@@ -45,6 +45,10 @@ function Effects.play(kind: string, position: Vector3)
 		Kit.play("boom", pitch)
 		burst(position, Color3.fromRGB(255, 150, 50), 70, 46)
 		shake = 1
+	elseif kind == "bonk" then -- something rolled into the vehicle
+		Kit.play("boom", pitch * 1.7)
+		burst(position, Color3.fromRGB(255, 220, 120), 40, 34)
+		shake = 0.8
 	elseif kind == "power" then
 		Kit.play("win")
 		burst(position, Color3.fromRGB(255, 230, 90), 60, 34)

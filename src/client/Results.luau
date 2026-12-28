@@ -155,7 +155,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		goal = if affordable then `You can afford {nextLevel.name}!` else `${Kit.number(nextLevel.price - profile.cash)} to go for {nextLevel.name}`
 	end
 	-- A new vehicle usually comes first.
-	local vehicle = if profile then Vehicles.nextFor(profile.fleet, false) or (if profile.level >= Levels.firstWater then Vehicles.nextFor(profile.fleet, true) else nil) else nil
+	local vehicle = if profile then Vehicles.nextFor(profile.fleet, profile.level) else nil
 	local canRide = profile ~= nil and vehicle ~= nil and profile.cash >= vehicle.price and not (affordable and nextLevel.price < vehicle.price)
 	if profile and vehicle and not affordable and (not nextLevel or vehicle.price < nextLevel.price) then
 		goal = if canRide then `You can afford the {vehicle.name}!` else `${Kit.number(vehicle.price - profile.cash)} to go for the {vehicle.name}`

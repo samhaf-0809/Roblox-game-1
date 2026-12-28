@@ -37,11 +37,11 @@ function Lane.own(name: string): any
 end
 
 -- Your vehicle moves on your own computer while you drive, so keep it level here.
-function Lane.steady()
+function Lane.steady(dt: number)
 	local lane = mine()
 	local van = lane and lane:FindFirstChild("Van")
 	if lane and van and lane:GetAttribute("Phase") == "Driving" then
-		Balance.step(van, lane:FindFirstChild("Cargo"))
+		Balance.step(van, lane:FindFirstChild("Cargo"), dt)
 	end
 end
 
@@ -66,6 +66,12 @@ local function focus(): Instance?
 		end
 	end
 	return mine()
+end
+
+-- Whether it is on the far side of the shared road, where the roads run the other way.
+function Lane.isFar(): boolean
+	local index = current and table.find(folders, current)
+	return index ~= nil and Layout.base(index).LookVector.Z > 0
 end
 
 function Lane.folder(): Instance?

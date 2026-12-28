@@ -8,7 +8,7 @@ local Props = require(script.Parent:WaitForChild("Props"))
 local rgb = Color3.fromRGB
 local Smooth, Neon = Enum.Material.SmoothPlastic, Enum.Material.Neon
 
-export type Kind = "snow" | "sand" | "beach" | "straw" | "cracks" | "puddles"
+export type Kind = "snow" | "sand" | "beach" | "straw" | "cracks" | "puddles" | "moondust" | "reddust" | "stardust"
 export type Free = (z: number, reach: number) -> boolean
 
 -- A low mound: a ball squashed flat and sunk halfway in.
@@ -95,6 +95,30 @@ local LAY: { [Kind]: (random: Random, width: number, from: number, to: number, f
 					Props.prop(Vector3.new(wide, 0.09, long), at * CFrame.new(0, 0, -long / 2), rgb(255, 122, 40), Neon)
 					at *= CFrame.new(0, 0, -long) * CFrame.Angles(0, random:NextNumber(-0.8, 0.8), 0)
 				end
+			end
+		end
+	end,
+	-- With little craters in it.
+	moondust = function(random, width, from, to, free)
+		heaps(random, width, from, to, free, 24, rgb(206, 210, 224), 1.3)
+		for z = from - 12, to + 12, -34 do
+			if free(z, 6) then
+				local across = random:NextNumber(4, 8)
+				local at = CFrame.new(random:NextNumber(-0.34, 0.34) * width, 0, z)
+				mound(Vector3.new(across + 2, 0.2, across + 2), at, rgb(150, 156, 180))
+				mound(Vector3.new(across, 0.28, across), at, rgb(82, 88, 110))
+			end
+		end
+	end,
+	reddust = function(random, width, from, to, free)
+		heaps(random, width, from, to, free, 22, rgb(224, 114, 72), 1.4)
+	end,
+	stardust = function(random, width, from, to, free)
+		for z = from - 6, to + 6, -9 do
+			if free(z, 2) then
+				local size = random:NextNumber(0.3, 0.8)
+				local at = CFrame.new(random:NextNumber(-0.44, 0.44) * width, 0.03, z) * CFrame.Angles(0, random:NextNumber(0, 3), 0)
+				Props.prop(Vector3.new(size, 0.05, size), at, if random:NextNumber() < 0.5 then rgb(120, 230, 255) else rgb(255, 160, 240), Neon)
 			end
 		end
 	end,

@@ -21,6 +21,7 @@ local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
 local Offline = require(script:WaitForChild("Offline"))
 local Results = require(script:WaitForChild("Results"))
+local Rollers = require(script:WaitForChild("Rollers"))
 local Showroom = require(script:WaitForChild("Showroom"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -134,6 +135,7 @@ Menus.start(gui, {
 })
 Effects.start(Hud.setSpeed)
 Showroom.start()
+Rollers.start()
 Guide.start(gui)
 Offline.start(function()
 	return if latest then latest.showroom else nil
@@ -223,8 +225,8 @@ RunService:BindToRenderStep("StayAboard", Enum.RenderPriority.Input.Value + 1, f
 end)
 
 -- "Get in" is no use once you're in, and the shared road is quicker to walk on.
-RunService.Heartbeat:Connect(function()
-	Lane.steady()
+RunService.Heartbeat:Connect(function(dt)
+	Lane.steady(dt)
 	local humanoid = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 	ProximityPromptService.Enabled = humanoid == nil or humanoid.SeatPart == nil
 	if humanoid then

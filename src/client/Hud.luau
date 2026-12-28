@@ -73,7 +73,7 @@ function Hud.setProfile(profile: Menus.Profile)
 	streak.Text = if profile.safeRuns > 0 then `🔥 Safe streak {profile.safeRuns}: +{math.round(math.min(profile.safeRuns, Config.STREAK_MAX) * Config.STREAK_BONUS * 100)}%` else ""
 	-- Whichever is cheaper: the next level or the next vehicle.
 	local nextLevel = Levels.list[profile.level + 1]
-	local nextVehicle = Vehicles.nextFor(profile.fleet, false) or (if profile.level >= Levels.firstWater then Vehicles.nextFor(profile.fleet, true) else nil)
+	local nextVehicle = Vehicles.nextFor(profile.fleet, profile.level)
 	local name, price = "", 0
 	if nextLevel then
 		name, price = nextLevel.name, nextLevel.price
@@ -128,7 +128,8 @@ local function refresh()
 	load.Text = if count == 0 then "Drag things aboard, then hop in and drive!" else `Loaded: {count} {if count == 1 then "item" else "items"} worth ${Kit.number(value)}`
 	-- A chip lights up once the load is worth enough for that many stars.
 	for index, chip in chips do
-		chip.value.Text = `${Kit.number(level.stars[index])}`
+		local goal = level.stars[index]
+		chip.value.Text = if goal >= 1e6 then `${goal / 1e6}M` else `${Kit.number(goal)}`
 		chip.frame.BackgroundColor3 = if value >= level.stars[index] then C.green else C.grey
 	end
 	for _, label in orders do

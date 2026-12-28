@@ -96,7 +96,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		if van then
 			van.destroy()
 		end
-		local vehicle, stats, gold = Progress.vehicle(owner, Levels.list[level].water == true)
+		local vehicle, stats, gold = Progress.vehicle(owner, Levels.worldOf(level))
 		local made = Van.create(vehicle, stats, gold, base, lane, owner, may, cargo.handTo)
 		van = made
 		madeAt = os.clock()
@@ -409,7 +409,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			if not current then
 				return true
 			end
-			local vehicle = Progress.vehicle(owner, Levels.list[level].water == true)
+			local vehicle = Progress.vehicle(owner, Levels.worldOf(level))
 			if vehicle ~= current.vehicle then
 				-- A different vehicle needs a different load, so start again.
 				if phase == "Driving" then

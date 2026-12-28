@@ -15,7 +15,7 @@ local Admin = {}
 
 type Choice = { text: string, ask: string, color: Color3? }
 
-local LEFT, WIDE = 118, 856
+local LEFT, WIDE, TALL = 118, 856, 51
 
 -- Returns what to do whenever the profile changes.
 function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (Frame, (any) -> ())
@@ -24,10 +24,10 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	local line = 0
 
 	local function row(title: string, color: Color3, choices: { Choice })
-		Kit.text(content, title, 20, UDim2.fromOffset(LEFT - 10, 46), UDim2.fromOffset(0, line * 57 + 2), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+		Kit.text(content, title, 20, UDim2.fromOffset(LEFT - 10, TALL - 9), UDim2.fromOffset(0, line * TALL + 2), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 		local each = WIDE / #choices
 		for index, choice in choices do
-			local button = Kit.button(content, choice.text, 17, UDim2.fromOffset(each - 8, 46), UDim2.fromOffset(LEFT + (index - 1) * each, line * 57 + 2), choice.color or color, function()
+			local button = Kit.button(content, choice.text, 17, UDim2.fromOffset(each - 8, TALL - 9), UDim2.fromOffset(LEFT + (index - 1) * each, line * TALL + 2), choice.color or color, function()
 				ask(choice.ask)
 			end)
 			owned[choice.ask] = button
@@ -39,12 +39,12 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 		{ text = "+$1,000", ask = "cash:1000" }, { text = "+$100,000", ask = "cash:100000" },
 		{ text = "+$10 million", ask = "cash:10000000" }, { text = "Set to $0", ask = "cash:0", color = C.grey },
 	})
-	local levels, vehicles, upgrades, events, powers = {}, {}, {}, {}, {}
+	local levels, roads, others, upgrades, events, powers = {}, {}, {}, {}, {}, {}
 	for index in Levels.list do
 		table.insert(levels, { text = `Level {index}`, ask = `level:{index}` })
 	end
 	for _, vehicle in Vehicles.list do
-		table.insert(vehicles, { text = vehicle.name, ask = `vehicle:{vehicle.id}` })
+		table.insert(if Vehicles.worldOf(vehicle) == "land" then roads else others, { text = vehicle.name, ask = `vehicle:{vehicle.id}` })
 	end
 	for _, def in Upgrades.list do
 		table.insert(upgrades, { text = def.name, ask = `upgrade:{def.id}` })
@@ -59,7 +59,8 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 		table.insert(powers, { text = `{kind.name} on next drive`, ask = `power:{kind.id}` })
 	end
 	row("Go to", C.blue, levels)
-	row("Drive", C.purple, vehicles)
+	row("Drive", C.purple, roads)
+	row("At sea, space", C.purple, others)
 	row("Upgrades", C.orange, upgrades)
 	row("New cargo", C.pink, {
 		{ text = "Swap now", ask = "depot:" }, { text = "With golden", ask = "depot:golden" }, { text = "With rainbow", ask = "depot:rainbow" },

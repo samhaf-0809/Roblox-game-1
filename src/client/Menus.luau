@@ -24,6 +24,7 @@ export type Profile = {
 	fleet: { [string]: boolean },
 	ride: string,
 	boat: string,
+	rocket: string,
 	safeRuns: number,
 	runs: number,
 	stars: { [string]: number },
@@ -66,36 +67,56 @@ function Menus.isUnlocked(profile: Profile, index: number): boolean
 	return index <= profile.level
 end
 
--- Splits a menu into a land page and a sea page, with a button for each.
-local function pages(panel: Frame, content: Frame): (Frame, Frame, (boolean) -> ())
+-- Splits a menu into a page for each world, with a button for each. The pages scroll
+-- sideways when they are full.
+local function pages(panel: Frame, content: Frame): { [string]: Frame }
 	local header = panel:FindFirstChild("Header") :: Frame
-	local land = Kit.box(content, UDim2.fromScale(1, 1), UDim2.new(), C.ink, { BackgroundTransparency = 1 })
-	local water = Kit.box(content, UDim2.fromScale(1, 1), UDim2.new(), C.ink, { BackgroundTransparency = 1, Visible = false })
-	local landTab, waterTab
-	local function show(sea: boolean)
-		land.Visible = not sea
-		water.Visible = sea
-		landTab.BackgroundColor3 = if sea then C.grey else C.orange
-		waterTab.BackgroundColor3 = if sea then C.orange else C.grey
+	local list: { [string]: Frame } = {}
+	local tabs: { [string]: TextButton } = {}
+	local function show(id: string)
+		for each, page in list do
+			page.Visible = each == id
+			tabs[each].BackgroundColor3 = if each == id then C.orange else C.grey
+		end
 	end
-	landTab = Kit.button(header, "LAND", 24, UDim2.fromOffset(120, 46), UDim2.new(1, -330, 0, 9), C.orange, function()
-		show(false)
+	for index, world in Levels.worlds do
+		list[world.id] = Kit.make("ScrollingFrame", {
+			Size = UDim2.new(1, 12, 1, 4), Position = UDim2.fromOffset(-6, -4), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
+			AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.X,
+			ScrollBarThickness = 8, ScrollBarImageColor3 = C.white,
+		}, content) :: any
+		tabs[world.id] = Kit.button(header, world.name, 24, UDim2.fromOffset(120, 46), UDim2.new(1, -198 - (#Levels.worlds - index) * 130, 0, 9), C.grey, function()
+			show(world.id)
+		end)
+	end
+	-- Open on the world you're in.
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if panel.Visible then
+			show(Levels.worldOf(Lane.own("Level") or 1))
+		end
 	end)
-	waterTab = Kit.button(header, "SEA", 24, UDim2.fromOffset(120, 46), UDim2.new(1, -198, 0, 9), C.grey, function()
-		show(true)
-	end)
-	return land, water, show
+	return list
+end
+
+-- Where the next card on a page goes.
+local function placer(): (string) -> UDim2
+	local count: { [string]: number } = {}
+	return function(page: string): UDim2
+		count[page] = (count[page] or 0) + 1
+		return UDim2.fromOffset((count[page] - 1) * 196 + 6, 6)
+	end
 end
 
 local function levels(holder: Instance, pick: (number) -> (), buy: (number) -> ())
 	local current: Profile? = nil
 	local panel, content = Kit.panel(holder, "Levels", "map", C.green, 1010, 446, Menus.close)
 	panels.Levels = panel
-	local land, water, show = pages(panel, content)
+	local worlds = pages(panel, content)
+	local place = placer()
 	for index, level in Levels.list do
 		local hue, saturation, value = level.color:ToHSV()
 		local bright = Color3.fromHSV(hue, math.min(1, saturation * 1.45), math.min(1, value * 1.15))
-		local card = Kit.card(if level.water then water else land, 182, 342, UDim2.fromOffset((index - (if level.water then Levels.firstWater else 1)) * 198, 2), bright)
+		local card = Kit.card(worlds[Levels.worldOf(index)], 182, 342, place(Levels.worldOf(index)), bright)
 		local picture = Kit.icon(card, Icons.theme[level.theme], 128, UDim2.new(0.5, 0, 0, 84), level.icon)
 		local lock = Kit.icon(card, "lock", 72, UDim2.new(0.5, 34, 0, 118), "🔒", { ZIndex = 3 })
 		Kit.text(card, level.name, 25, UDim2.new(1, -12, 0, 32), UDim2.fromOffset(6, 152))
@@ -130,12 +151,6 @@ local function levels(holder: Instance, pick: (number) -> (), buy: (number) -> (
 			button.Interactable = open or isNext
 		end)
 	end
-	-- Open on the page you're playing.
-	panel:GetPropertyChangedSignal("Visible"):Connect(function()
-		if panel.Visible then
-			show((Lane.own("Level") or 1) >= Levels.firstWater)
-		end
-	end)
 end
 
 -- Bars for comparing vehicles, each as a share of the best one.
@@ -155,12 +170,11 @@ local function vehicles(holder: Instance, buy: (string) -> (), use: (string) -> 
 	local current: Profile? = nil
 	local panel, content = Kit.panel(holder, "Vehicles", Icons.vehicle(Vehicles.list[4]), C.purple, 1010, 446, Menus.close)
 	panels.Vehicles = panel
-	local land, water, show = pages(panel, content)
-	local places = { land = 0, water = 0 }
+	local worlds = pages(panel, content)
+	local place = placer()
 	for _, vehicle in Vehicles.list do
-		local page = if vehicle.water then "water" else "land"
-		local card = Kit.card(if vehicle.water then water else land, 182, 342, UDim2.fromOffset(places[page] * 198, 2), vehicle.color)
-		places[page] += 1
+		local world = Vehicles.worldOf(vehicle)
+		local card = Kit.card(worlds[world], 182, 342, place(world), vehicle.color)
 		Kit.icon(card, Icons.vehicle(vehicle), 138, UDim2.new(0.5, 0, 0, 68), vehicle.icon)
 		Kit.text(card, vehicle.name, 24, UDim2.new(1, -12, 0, 30), UDim2.fromOffset(6, 128))
 		Kit.text(card, vehicle.blurb, 15, UDim2.new(1, -16, 0, 38), UDim2.fromOffset(8, 157))
@@ -178,8 +192,8 @@ local function vehicles(holder: Instance, buy: (string) -> (), use: (string) -> 
 		end)
 		table.insert(refreshers, function(profile)
 			current = profile
-			local locked = vehicle.water == true and profile.level < Levels.firstWater
-			local using = profile.ride == vehicle.id or profile.boat == vehicle.id
+			local locked = profile.level < Levels.first[world]
+			local using = (profile :: any)[Vehicles.slots[world].key] == vehicle.id
 			local owned = Vehicles.owns(profile.fleet, vehicle)
 			local ready = not owned and not locked and profile.cash >= vehicle.price
 			if locked then
@@ -193,11 +207,6 @@ local function vehicles(holder: Instance, buy: (string) -> (), use: (string) -> 
 			button.Interactable = not locked and not (owned and using)
 		end)
 	end
-	panel:GetPropertyChangedSignal("Visible"):Connect(function()
-		if panel.Visible then
-			show((Lane.own("Level") or 1) >= Levels.firstWater)
-		end
-	end)
 end
 
 -- What a level of an upgrade gives. Percentages, because it fits every vehicle.

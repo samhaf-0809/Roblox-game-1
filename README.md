@@ -3,9 +3,11 @@
 Cram stuff into whatever you can afford to drive, take it down a bumpy road, get
 paid for whatever survives.
 
-Eight levels, each with its own cargo: five on the road, then three at sea. Save
-up cash to open the next one, buy a better vehicle (a bike up to a truck, a raft up
-to a cargo ship) or upgrade the one you have. Every run has a special order. Cash
+Eleven levels, each with its own cargo: five on the road, three at sea, then three in
+space. Save up cash to open the next one, buy a better vehicle (a bike up to a monster
+truck, a raft up to a hovercraft, a buggy up to a star freighter) or upgrade the one you
+have. Barriers shut half the road, bridges zigzag, and hay bales, sharks or asteroids
+cross from side to side: being hit costs speed and gives the load a jolt. Every run has a special order. Cash
 builds up as you drive and is kept even after a crash, and the further you get the
 more it pays. Runs with nothing lost build a streak that pays extra, and there is a
 7-day daily reward that grows with your furthest level.
@@ -54,6 +56,9 @@ Where to change things, all in `src/shared`:
 - `Pace.luau`: how much driving fast pays
 - `Dressing.luau`: the snow, sand, straw, cracks and puddles lying on the roads
 - `client/Weather.luau`: falling snow and rain, blowing sand and embers
+- `client/Rollers.luau`: moves the things that cross the road, and how hard they hit
+- `client/Space.luau`: the black hole, planets, stars, comets and shooting stars
+- `Balance.luau`: keeps vehicles level, and helps them off a ledge they are stuck on
 - `client/Offline.luau`: the banner about offline earnings over the Esc menu
 - `client/Backdrop.luau`: the sky, light, walls and tunnels, drawn on each player's own screen
 - `Levels.luau`: roads and seas, cargo, prices and star targets

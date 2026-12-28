@@ -103,21 +103,25 @@ function Book.build(holder: Instance, close: () -> ()): (Frame, (any) -> ())
 	end
 
 	-- A tab with its name on top and how much is found underneath.
-	local function tab(width: number, height: number, at: UDim2, name: string, left: number, action: () -> ()): { button: TextButton, count: TextLabel }
-		local button = Kit.button(content, "", 18, UDim2.fromOffset(width, height), at, C.grey, action)
+	local function tab(on: Instance, width: number, height: number, at: UDim2, name: string, left: number, action: () -> ()): { button: TextButton, count: TextLabel }
+		local button = Kit.button(on, "", 18, UDim2.fromOffset(width, height), at, C.grey, action)
 		local align = { TextXAlignment = if left > 0 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center }
 		Kit.text(button, name, if left > 0 then 17 else 22, UDim2.new(1, -left - 12, 0.5, 0), UDim2.fromOffset(left + 6, 3), C.white, align)
 		return { button = button, count = Kit.text(button, "", if left > 0 then 16 else 20, UDim2.new(1, -left - 12, 0.5, -6), UDim2.new(0, left + 6, 0.5, 2), C.white, align) }
 	end
+	local shelf = Kit.make("ScrollingFrame", {
+		Size = UDim2.new(0, 206, 1, 8), Position = UDim2.fromOffset(-4, -4), BackgroundTransparency = 1, BorderSizePixel = 0,
+		CanvasSize = UDim2.fromOffset(0, #Levels.list * 59 + 6), ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 6, ScrollBarImageColor3 = C.white,
+	}, content) :: ScrollingFrame
 	for index, level in Levels.list do
-		levels[index] = tab(188, 52, UDim2.fromOffset(2, (index - 1) * 59 + 2), level.name, 46, function()
+		levels[index] = tab(shelf, 184, 52, UDim2.fromOffset(6, (index - 1) * 59 + 6), level.name, 46, function()
 			page = index
 			look()
 		end)
 		Kit.icon(levels[index].button, Icons.theme[level.theme], 46, UDim2.fromOffset(26, 25), level.icon)
 	end
 	for index, each in Rules.kinds do
-		kinds[index] = tab(183, 66, UDim2.fromOffset(206 + (index - 1) * 195, 2), each.name, 0, function()
+		kinds[index] = tab(content, 183, 66, UDim2.fromOffset(206 + (index - 1) * 195, 2), each.name, 0, function()
 			kind = each
 			look()
 		end)
@@ -127,6 +131,7 @@ function Book.build(holder: Instance, close: () -> ()): (Frame, (any) -> ())
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
 			page = Lane.own("Level") or 1
+			shelf.CanvasPosition = Vector2.new(0, (page - 4) * 59)
 			look()
 		end
 	end)

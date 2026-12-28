@@ -86,6 +86,46 @@ local function swell(z: number, height: number, width: number, theme: Theme)
 	end
 end
 
+-- Closes one side of the road (-1 is the left) as far in as `reach`. It slants away
+-- from whoever is coming, so a vehicle that hits it slides along to the gap.
+local function barrier(side: number, z: number, reach: number, width: number, theme: Theme)
+	local deep = reach * 1.2
+	local from = Vector3.new(side * width / 2, 0, z + deep / 2)
+	local to = Vector3.new(side * (width / 2 - reach), 0, z - deep / 2)
+	local along = CFrame.lookAt((from + to) / 2, to)
+	local long = (to - from).Magnitude
+	-- What stops them is slippery and too tall to jump, like the edges of the road.
+	local wall = part("RoadEdge", Vector3.new(1.6, 40, long), along * CFrame.new(0, 20, 0), theme.hazard)
+	wall.Transparency = 1
+	wall.CanQuery = false
+	wall.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 1)
+	prop(Vector3.new(1.4, 1.2, long), along * CFrame.new(0, 0.6, 0), rgb(70, 66, 90))
+	local count = math.max(3, math.floor(long / 3.4 + 0.5))
+	for i = 1, count do
+		local color = if i % 2 == 0 then Color3.new(1, 1, 1) else rgb(255, 70, 60)
+		prop(Vector3.new(1.2, 3.4, long / count), along * CFrame.new(0, 2.9, long / 2 - (i - 0.5) * long / count), color)
+	end
+	-- A lit post on the end marks where the gap starts.
+	prop(Vector3.new(6.4, 2.2, 2.2), CFrame.new(to) * CFrame.new(0, 3.2, 0) * CFrame.Angles(0, 0, math.pi / 2), rgb(70, 66, 90), Smooth, Enum.PartType.Cylinder)
+	prop(Vector3.one * 3, CFrame.new(to) * CFrame.new(0, 7.4, 0), rgb(255, 190, 40), Enum.Material.Neon, Enum.PartType.Ball)
+end
+
+-- Only builds it, on a striped track so it can be seen coming. Every player's own
+-- screen moves it, by the same clock (see the player's Rollers.luau).
+local function roller(z: number, seconds: number, width: number, theme: Theme)
+	for i = 0, 9 do
+		local at = CFrame.new(-width / 2 + 2 + i * (width - 4) / 9, 0.03, z)
+		prop(Vector3.new(2.4, 0.08, 7), at * CFrame.Angles(0, 0.6, 0), if i % 2 == 0 then rgb(255, 196, 40) else rgb(44, 32, 66))
+	end
+	local model, rolls = Props.roller(theme.roller or "boulder", CFrame.new(0, Props.ROLLER, z))
+	model:SetAttribute("Reach", width / 2 - Props.ROLLER - 1)
+	model:SetAttribute("Seconds", seconds)
+	model:SetAttribute("Rolls", rolls)
+	model:SetAttribute("Home", model.WorldPivot)
+	model:AddTag("Roller")
+	Props.keep(model)
+end
+
 -- Starts a fresh folder of scenery in a lane, replacing what was there.
 local function begin(base: CFrame, parent: Folder, name: string?): Folder
 	local old = parent:FindFirstChild(name or "World")
@@ -248,10 +288,16 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			stretch(cursor, o.z)
 			cursor = to
 			table.insert(pits, { from = o.z, to = to })
-			local long, middle, planks = o.z - to, (o.z + to) / 2, o.width or 20
-			part("Road", Vector3.new(planks, 1, long), CFrame.new(0, -0.5, middle), rgb(170, 118, 74), Wood)
+			local long, middle, planks, x = o.z - to, (o.z + to) / 2, o.width or 20, o.x or 0
+			local metal = theme.bridge
+			part("Road", Vector3.new(planks, 1, long), CFrame.new(x, -0.5, middle), metal or rgb(170, 118, 74), if metal then Enum.Material.Metal else Wood)
 			for z = o.z - 4, to, -8 do
-				prop(Vector3.new(planks + 1, 0.12, 1), CFrame.new(0, 0.02, z), rgb(126, 84, 52), Wood)
+				prop(Vector3.new(planks + 1, 0.12, 1), CFrame.new(x, 0.02, z), if metal then metal:Lerp(Color3.new(0, 0, 0), 0.35) else rgb(126, 84, 52), if metal then Enum.Material.Metal else Wood)
+			end
+			if metal then
+				for _, side in { -0.5, 0.5 } do
+					prop(Vector3.new(0.7, 0.3, long), CFrame.new(x + side * planks, -0.1, middle), theme.edge, Enum.Material.Neon)
+				end
 			end
 			prop(Vector3.new(wide, 2, long), CFrame.new(across, -26, middle), theme.pit, theme.pitMaterial)
 			for _, z in { o.z, to } do
@@ -261,8 +307,8 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			local bank = wedge(Vector3.new(width, 4, 9), CFrame.new(0, -2.05, to + 4.5) * CFrame.Angles(0, math.pi, 0), theme.ground, theme.groundMaterial)
 			bank.Name = "Bank"
 			bank.CanCollide = true
-			for _, x in { LEFT, RIGHT } do
-				prop(Vector3.new(1, 26, long), CFrame.new(x, -13.2, middle), theme.soil or theme.ground, Enum.Material.Rock)
+			for _, side in { LEFT, RIGHT } do
+				prop(Vector3.new(1, 26, long), CFrame.new(side, -13.2, middle), theme.soil or theme.ground, Enum.Material.Rock)
 			end
 		end
 	end
@@ -303,7 +349,7 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 					prop(Vector3.new(3.4, 1.8, 1.8), CFrame.new(x, 0.9, z) * CFrame.Angles(0, math.pi / 2, 0), if (from - z) // 10 % 2 == 0 then theme.edge else Color3.new(1, 1, 1), Smooth, Enum.PartType.Cylinder)
 				end
 			else
-				part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, Enum.Material.Concrete)
+				part("Kerb", Vector3.new(1.5, 3, from - to), CFrame.new(x, 0.6, (from + to) / 2), theme.edge, if theme.lit then Enum.Material.Neon else Enum.Material.Concrete)
 			end
 			local wall = part("RoadEdge", Vector3.new(1.6, 60, from - to), CFrame.new(x, 30, (from + to) / 2), theme.edge)
 			wall.Transparency = 1
@@ -333,9 +379,14 @@ function World.build(index: number, base: CFrame, parent: Folder, owner: string)
 			sheet.CustomPhysicalProperties = PhysicalProperties.new(1, 0.04, 0, 100, 1)
 		elseif o.kind == "wave" then
 			swell(o.z, height, width - 1.6, theme)
+		elseif o.kind == "leftBarrier" or o.kind == "rightBarrier" then
+			barrier(if o.kind == "leftBarrier" then -1 else 1, o.z, o.width or 16, width, theme)
+		elseif o.kind == "roller" then
+			roller(o.z, o.seconds or 5, width, theme)
 		elseif o.kind ~= "bridge" then
 			-- A wide cylinder sunk into the road so only `height` studs show.
-			local radius = 4
+			-- Tall ones are rounder, or a boat that stops at one can't climb it again.
+			local radius = math.max(4, height / 0.3 - 2.2)
 			local across = if o.kind == "bump" then width - 1.6 else width / 2 - 0.8
 			local x = if o.kind == "leftBump" then -width / 4 elseif o.kind == "rightBump" then width / 4 else 0
 			part("Bump", Vector3.new(across, radius * 2, radius * 2), CFrame.new(x, height - radius, o.z), theme.hazard, if theme.sea then Wood else Smooth, Enum.PartType.Cylinder)

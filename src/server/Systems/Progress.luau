@@ -66,6 +66,7 @@ function Progress.send(player: Player)
 		fleet = profile.fleet,
 		ride = profile.ride,
 		boat = profile.boat,
+		rocket = profile.rocket,
 		safeRuns = profile.safeRuns,
 		runs = profile.runs,
 		stars = profile.stars,
@@ -95,12 +96,12 @@ function Progress.depot(player: Player): (number, number)
 end
 
 -- What this player drives, with their upgrades.
-function Progress.vehicle(player: Player, water: boolean): (Vehicles.Vehicle, Vehicles.Stats, boolean)
+function Progress.vehicle(player: Player, world: Levels.World): (Vehicles.Vehicle, Vehicles.Stats, boolean)
 	local profile = Data.get(player)
-	local fallback = if water then "raft" else "bicycle"
-	local vehicle = Vehicles.find(if not profile then fallback elseif water then profile.boat else profile.ride)
-	if not vehicle or (vehicle.water == true) ~= water then
-		vehicle = Vehicles.find(fallback)
+	local slot = Vehicles.slots[world]
+	local vehicle = Vehicles.find(if profile then (profile :: any)[slot.key] else slot.first)
+	if not vehicle or Vehicles.worldOf(vehicle) ~= world then
+		vehicle = Vehicles.find(slot.first)
 	end
 	assert(vehicle)
 	return vehicle, Vehicles.stats(vehicle, if profile then profile.upgrades else {}), profile ~= nil and profile.gold
@@ -200,20 +201,16 @@ local function refit(player: Player): boolean
 end
 
 local function chooseVehicle(player: Player, profile: Data.Profile, vehicle: Vehicles.Vehicle)
-	if vehicle.water then
-		profile.boat = vehicle.id
-	else
-		profile.ride = vehicle.id
-	end
+	(profile :: any)[Vehicles.slots[Vehicles.worldOf(vehicle)].key] = vehicle.id
 	Progress.send(player)
 	if not refit(player) then
 		Progress.notice(player, `{vehicle.name} is ready for your next run`)
 	end
 end
 
--- Boats are only any use once the first water level is open.
+-- Boats are only any use once the first level at sea is open, and so on.
 local function canUse(profile: Data.Profile, vehicle: Vehicles.Vehicle): boolean
-	return not vehicle.water or profile.level >= Levels.firstWater
+	return profile.level >= Levels.first[Vehicles.worldOf(vehicle)]
 end
 
 local function buyVehicle(player: Player, id: unknown)
@@ -222,7 +219,7 @@ local function buyVehicle(player: Player, id: unknown)
 		return
 	end
 	if not canUse(profile, vehicle) then
-		Progress.notice(player, "Reach the sea first")
+		Progress.notice(player, if vehicle.world == "space" then "Reach space first" else "Reach the sea first")
 		return
 	end
 	if profile.cash < vehicle.price then
