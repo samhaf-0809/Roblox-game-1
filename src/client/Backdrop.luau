@@ -89,29 +89,57 @@ local function rampart(from: Vector3, to: Vector3, wall: Themes.Wall, random: Ra
 	end
 end
 
--- Where the shared road runs into the wall at x: a stone mouth with nothing but black in it.
-local TUNNEL = 22 -- how high the mouth is
+-- Where the shared road runs into the wall at x: a stone arch over the road and both
+-- sidewalks, with nothing but black behind it.
+local MOUTH = Config.STREET_ROAD / 2 + Config.SIDEWALK -- from the middle to either side
+local SPRING, RISE = 10, 17 -- where the curve starts, and how much higher its top is
+local RADIUS = (MOUTH ^ 2 + RISE ^ 2) / (2 * RISE)
+local STRIPS, STONES = 20, 15
+local STONE = Color3.fromRGB(206, 198, 186)
+
 local function tunnel(x: number, theme: Themes.Theme)
-	local wide, wall = Config.STREET_ROAD, theme.wall
-	local over = 35 - TUNNEL
-	Props.part("Wall", Vector3.new(14, over, wide), CFrame.new(x - 7.6, TUNNEL + over / 2, MIDDLE), wall.color, wall.material)
+	local wall = theme.wall
+	local Concrete, Neon = Enum.Material.Concrete, Enum.Material.Neon
+	local wide, centre = MOUTH * 2, SPRING + RISE - RADIUS -- the height the curve turns about
+	local top = SPRING + RISE + 3
+
+	-- The wall over the arch. The stones hide the steps along its lower edge.
+	local strip = wide / STRIPS
+	for i = 1, STRIPS do
+		local z = -MOUTH + (i - 0.5) * strip
+		local near = math.max(0, math.abs(z) - strip / 2)
+		local low = centre + math.sqrt(RADIUS ^ 2 - near ^ 2) + 0.2
+		Props.part("Wall", Vector3.new(3, top - low, strip), CFrame.new(x - 2.1, (top + low) / 2, MIDDLE + z), wall.color, wall.material)
+	end
+	Props.part("Wall", Vector3.new(14, 35 - top, wide), CFrame.new(x - 7.6, (35 + top) / 2, MIDDLE), wall.color, wall.material)
 	if wall.top then
 		Props.prop(Vector3.new(15.6, 4, wide + 0.8), CFrame.new(x - 7.6, 35.6, MIDDLE), wall.top, wall.topMaterial)
 	end
-	local stone = Color3.fromRGB(206, 198, 186)
+
+	-- The stones: a post either side, then the curve, with a bigger one in the middle.
 	for _, side in { -1, 1 } do
-		Props.part("Wall", Vector3.new(4, TUNNEL, 4), CFrame.new(x - 1, TUNNEL / 2, MIDDLE + side * (wide / 2 + 1)), stone, Enum.Material.Concrete)
+		Props.part("Wall", Vector3.new(4, SPRING, 4.4), CFrame.new(x - 1, SPRING / 2, MIDDLE + side * (MOUTH + 2)), STONE, Concrete)
+		Props.part("Wall", Vector3.new(5, 1.6, 6), CFrame.new(x - 1, SPRING, MIDDLE + side * (MOUTH + 2)), STONE, Concrete)
 	end
-	Props.part("Wall", Vector3.new(5, 5, wide + 10), CFrame.new(x - 1, TUNNEL + 1.5, MIDDLE), stone, Enum.Material.Concrete)
+	local reach = math.asin(MOUTH / RADIUS)
+	for i = 1, STONES do
+		local key = i == (STONES + 1) / 2
+		local angle = reach * (2 * (i - 0.5) / STONES - 1)
+		local at = CFrame.new(x - 1, centre, MIDDLE) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, RADIUS + (if key then 2.8 else 2), 0)
+		local size = Vector3.new(if key then 5.4 else 4, if key then 6 else 4.4, (RADIUS + 4) * 2 * reach / STONES)
+		Props.part("Wall", size, at, STONE:Lerp(BLACK, if i % 2 == 0 then 0.1 else 0), Concrete)
+	end
+
 	-- Neon ignores the light, so black neon stays black. The thin sheets make it fade in.
-	Props.part("Wall", Vector3.new(1, TUNNEL, wide), CFrame.new(x - 12, TUNNEL / 2, MIDDLE), BLACK, Enum.Material.Neon)
+	Props.part("Wall", Vector3.new(1, top, wide), CFrame.new(x - 14, top / 2, MIDDLE), BLACK, Neon)
 	for _, side in { -1, 1 } do
-		Props.prop(Vector3.new(9, TUNNEL, 0.4), CFrame.new(x - 7.5, TUNNEL / 2, MIDDLE + side * (wide / 2 - 0.3)), BLACK, Enum.Material.Neon)
+		Props.prop(Vector3.new(11, top, 0.4), CFrame.new(x - 8.5, top / 2, MIDDLE + side * (MOUTH - 0.1)), BLACK, Neon)
+		Props.prop(Vector3.new(14, 1, Config.SIDEWALK), CFrame.new(x - 7, -0.15, MIDDLE + side * (MOUTH - Config.SIDEWALK / 2)), Color3.fromRGB(214, 206, 196), Enum.Material.Pavement)
 	end
-	Props.prop(Vector3.new(9, 0.4, wide), CFrame.new(x - 7.5, TUNNEL - 0.3, MIDDLE), BLACK, Enum.Material.Neon)
-	Props.prop(Vector3.new(12, 1, wide), CFrame.new(x - 6, -0.5, MIDDLE), Color3.fromRGB(40, 42, 50), Enum.Material.Asphalt)
-	for i = 1, 3 do
-		Props.prop(Vector3.new(0.1, TUNNEL, wide), CFrame.new(x - 3 - i * 1.6, TUNNEL / 2, MIDDLE), BLACK, Enum.Material.SmoothPlastic).Transparency = 0.5
+	Props.prop(Vector3.new(11, 0.4, wide), CFrame.new(x - 8.5, top - 0.2, MIDDLE), BLACK, Neon)
+	Props.prop(Vector3.new(14, 1, Config.STREET_ROAD), CFrame.new(x - 7, -0.5, MIDDLE), Color3.fromRGB(92, 96, 110), Enum.Material.Asphalt)
+	for i = 1, 5 do
+		Props.prop(Vector3.new(0.1, top - 0.6, wide - 0.8), CFrame.new(x - 2.6 - i * 1.7, top / 2 - 0.3, MIDDLE), BLACK, Enum.Material.SmoothPlastic).Transparency = 0.5
 	end
 end
 
@@ -128,7 +156,7 @@ local function build(theme: Themes.Theme)
 	end
 	local random = Random.new(5)
 	local out, past = Config.HILLS, 15 -- the walls go a little past each corner, so they close
-	local x1, x2, front = LEFT - out, RIGHT + out, MIDDLE - Config.STREET_ROAD / 2
+	local x1, x2, front = LEFT - out, RIGHT + out, MIDDLE - MOUTH
 	for _, side in Layout.sides do
 		Props.into(side, folder)
 		ground(x1 - 20, LEFT, STREET, END)
