@@ -195,16 +195,18 @@ end
 
 function Lanes.start(folder: Folder)
 	remotes = folder
-	for _, name in { "Players", "Moving", "Loose", "Wheels", "Held" } do
+	for _, name in { "Players", "Moving", "Loose", "Wheels", "Held", "Barrier" } do
 		PhysicsService:RegisterCollisionGroup(name)
 	end
-	for _, name in { "Default", "Players", "Moving", "Loose", "Wheels", "Held" } do
+	for _, name in { "Default", "Players", "Moving", "Loose", "Wheels", "Held", "Barrier" } do
 		PhysicsService:CollisionGroupSetCollidable("Held", name, false)
 	end
 	PhysicsService:CollisionGroupSetCollidable("Players", "Moving", false)
 	PhysicsService:CollisionGroupSetCollidable("Players", "Loose", false)
 	PhysicsService:CollisionGroupSetCollidable("Players", "Wheels", false)
 	PhysicsService:CollisionGroupSetCollidable("Loose", "Wheels", false)
+	-- Fat tyres grip a barrier and stop dead. Only the body meets it, and slides along.
+	PhysicsService:CollisionGroupSetCollidable("Barrier", "Wheels", false)
 	local holder = Instance.new("Folder")
 	holder.Name = "Lanes"
 	for index, pad in World.street(workspace) do

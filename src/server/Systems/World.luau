@@ -94,8 +94,11 @@ local function barrier(side: number, z: number, reach: number, width: number, th
 	local to = Vector3.new(side * (width / 2 - reach), 0, z - deep / 2)
 	local along = CFrame.lookAt((from + to) / 2, to)
 	local long = (to - from).Magnitude
-	-- What stops them is slippery and too tall to jump, like the edges of the road.
+	-- What stops them is slippery, and tall so there is no ledge to get stranded on. A
+	-- driver who jumps high enough goes over it all the same (see the player's Rollers.luau).
 	local wall = part("RoadEdge", Vector3.new(1.6, 40, long), along * CFrame.new(0, 20, 0), theme.hazard)
+	wall:AddTag("Barrier")
+	wall.CollisionGroup = "Barrier"
 	wall.Transparency = 1
 	wall.CanQuery = false
 	wall.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 1)

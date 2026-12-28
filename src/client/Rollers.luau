@@ -1,5 +1,5 @@
 --!strict
--- Moves the things that cross the roads. Every screen works out where they are from the
+-- Moves the things that cross the roads, and lets a high jump over the barriers. Every screen works out where they are from the
 -- shared clock, so nothing is sent, and whoever drives a vehicle also decides whether it
 -- was hit: their computer is the one moving it. Going straight through and giving one
 -- shove, instead of being solid, means nothing can ever be pinned against the kerb.
@@ -16,6 +16,8 @@ local KEEPS = 0.55 -- the share of its speed a vehicle has left,
 local ASIDE, UP = 17, 26 -- and how fast it is thrown sideways and up
 local TURNING = 0.5 -- how near the ends it starts turning round; higher is earlier and slower
 local SAFE_SECONDS = 1.5 -- before the same vehicle can be hit again
+local CLEARS = 3.2 -- how high the wheels must be to go over a barrier
+local NEAR = 2.5 -- studs from a barrier that still count as going over it
 
 local Rollers = {}
 
@@ -53,10 +55,41 @@ function Rollers.at(now: number, seconds: number): (number, number, number)
 	return math.sin(angle), if going >= 0 then 1 else -1, math.sin(math.clamp(going / TURNING, -1, 1) * math.pi / 2)
 end
 
+-- A barrier is only solid to a vehicle that is down on the road. One that comes in high
+-- enough passes over, and it stays open until they are well clear, so nothing ends up
+-- perched on top.
+local function barriers(chassis: BasePart)
+	local lowest = math.huge
+	for _, wheel in (chassis.Parent :: Instance):GetChildren() do
+		if wheel:IsA("BasePart") and wheel.Name == "Wheel" and wheel.CanCollide then
+			lowest = math.min(lowest, wheel.Position.Y - wheel.Size.Y / 2)
+		end
+	end
+	for _, tagged in CollectionService:GetTagged("Barrier") do
+		local wall = tagged :: BasePart
+		if (wall.Position - chassis.Position).Magnitude > 150 then
+			continue
+		end
+		local at = wall.CFrame:ToObjectSpace(chassis.CFrame)
+		local half = chassis.Size / 2
+		local across = math.abs(at.RightVector.X) * half.X + math.abs(at.LookVector.X) * half.Z
+		local along = math.abs(at.RightVector.Z) * half.X + math.abs(at.LookVector.Z) * half.Z
+		local over = math.abs(at.X) < wall.Size.X / 2 + across + NEAR and math.abs(at.Z) < wall.Size.Z / 2 + along + NEAR
+		local high = lowest - (wall.Position.Y - wall.Size.Y / 2) > CLEARS
+		local solid = not (high or (over and not wall.CanCollide))
+		if wall.CanCollide ~= solid then
+			wall.CanCollide = solid
+		end
+	end
+end
+
 local function step()
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local now = workspace:GetServerTimeNow()
 	local chassis = mine()
+	if chassis then
+		barriers(chassis)
+	end
 	for _, tagged in CollectionService:GetTagged("Roller") do
 		local model = tagged :: Model
 		local home = model:GetAttribute("Home") :: CFrame?

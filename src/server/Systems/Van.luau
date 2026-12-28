@@ -440,6 +440,12 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 			if not driving and not chassis.Anchored then
 				chassis.Anchored = true
 			end
+			-- Something fixed in place that still has speed carries whatever lies on it
+			-- along, like a conveyor belt. That happens if the driver gets out while rolling.
+			if chassis.Anchored and (chassis.AssemblyLinearVelocity.Magnitude > 0 or chassis.AssemblyAngularVelocity.Magnitude > 0) then
+				chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+				speed = 0
+			end
 		end,
 		setOff = function()
 			prompt.Enabled = false
