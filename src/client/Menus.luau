@@ -1,6 +1,7 @@
 --!strict
--- The Levels, Vehicles, Garage, Daily reward and Showroom menus. The book and the
--- admin panel have files of their own. One is open at a time.
+-- The Levels, Vehicles, Garage, Daily reward and Showroom menus. The book, the jobs, the
+-- Robux shop and the admin panel have files of their own. One is open at a time.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -11,6 +12,7 @@ local JobRules = require(Shared:WaitForChild("Jobs"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Rules = require(Shared:WaitForChild("ShowroomRules"))
 local Luck = require(Shared:WaitForChild("Luck"))
+local ShopItems = require(Shared:WaitForChild("Shop"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
@@ -19,6 +21,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local Jobs = require(script.Parent:WaitForChild("Jobs"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Lane = require(script.Parent:WaitForChild("Lane"))
+local Shop = require(script.Parent:WaitForChild("Shop"))
 
 export type Profile = {
 	cash: number,
@@ -38,9 +41,12 @@ export type Profile = {
 	showroom: Rules.Showroom,
 	book: { [string]: number },
 	jobs: JobRules.State,
+	passes: { [string]: boolean }, -- what they have from the Robux shop
+	starter: boolean,
 }
 
 local C = Kit.color
+local me = Players.LocalPlayer
 local SLIDE = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local Menus = {}
@@ -208,6 +214,14 @@ local function vehicles(holder: Instance, buy: (string) -> (), use: (string) -> 
 	for _, vehicle in Vehicles.list do
 		local world = Vehicles.worldOf(vehicle)
 		local card = Kit.card(worlds[world], 182, 342, place(world), vehicle.color)
+		local item = ShopItems.find(vehicle.pass)
+		if item then
+			-- Nobody sees these before the shop has something to sell.
+			card.Visible = ShopItems.isOpen() or me:GetAttribute("Admin") == true
+			me:GetAttributeChangedSignal("Admin"):Connect(function()
+				card.Visible = ShopItems.isOpen() or me:GetAttribute("Admin") == true
+			end)
+		end
 		Kit.icon(card, Icons.vehicle(vehicle), 138, UDim2.new(0.5, 0, 0, 68), vehicle.icon)
 		Kit.text(card, vehicle.name, 24, UDim2.new(1, -12, 0, 30), UDim2.fromOffset(6, 128))
 		Kit.text(card, vehicle.blurb, 15, UDim2.new(1, -16, 0, 38), UDim2.fromOffset(8, 157))
@@ -217,29 +231,49 @@ local function vehicles(holder: Instance, buy: (string) -> (), use: (string) -> 
 			fill.Size = UDim2.fromScale(gauge.value, 1)
 		end
 		local button = Kit.button(card, "", 26, UDim2.new(1, -24, 0, 50), UDim2.new(0, 12, 1, -62), C.green, function()
-			if current and Vehicles.owns(current.fleet, vehicle) then
+			if current and Vehicles.owns(current.fleet, vehicle, current.passes) then
 				use(vehicle.id)
+			elseif item then
+				Shop.buy(item)
 			else
 				buy(vehicle.id)
 			end
 		end)
-		table.insert(refreshers, function(profile)
+		local function refresh(profile: Profile)
 			current = profile
 			local locked = profile.level < Levels.first[world]
 			local using = (profile :: any)[Vehicles.slots[world].key] == vehicle.id
-			local owned = Vehicles.owns(profile.fleet, vehicle)
-			local ready = not owned and not locked and profile.cash >= vehicle.price
+			local owned = Vehicles.owns(profile.fleet, vehicle, profile.passes)
+			local ready = not owned and not item and not locked and profile.cash >= vehicle.price
 			if locked then
 				Kit.setButton(button, "LOCKED", C.red)
 			elseif owned then
 				Kit.setButton(button, if using then "IN USE" else "USE", if using then C.grey else C.green)
+			elseif item then
+				local text, color, on = Shop.offer(item, profile.level)
+				Kit.setButton(button, text, color)
+				button.Interactable = on
+				return
 			else
 				Kit.setButton(button, `${Kit.number(vehicle.price)}`, if ready then C.orange else C.grey)
 			end
 			Kit.pulse(button, ready)
 			button.Interactable = not locked and not (owned and using)
-		end)
+		end
+		table.insert(refreshers, refresh)
+		if item then
+			Shop.watch(function()
+				if current then
+					refresh(current)
+				end
+			end)
+		end
 	end
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if panel.Visible then
+			Shop.price()
+		end
+	end)
 end
 
 -- What a level of an upgrade gives. Percentages, because it fits every vehicle.
@@ -331,7 +365,7 @@ local function daily(holder: Instance, claim: () -> ())
 		local slot = if profile.streak > 0 then Daily.slot(profile.streak, count) else 0
 		nextDay = if profile.canClaim then 0 else slot % count + 1
 		for index, label in amounts do
-			label.Text = `+${Kit.number(Daily.reward(index, profile.level))}`
+			label.Text = `+${Kit.number(Daily.reward(index, profile.level) * (if profile.passes.vip then ShopItems.VIP_DAILY else 1))}`
 		end
 		for index, button in buttons do
 			local due = index == slot and profile.canClaim
@@ -457,6 +491,9 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	table.insert(refreshers, function(profile)
 		jobsRefresh(profile.jobs, profile.level)
 	end)
+	local shopPanel, shopRefresh = Shop.build(holder, Menus.close, actions.useVehicle)
+	panels.Shop = shopPanel
+	table.insert(refreshers, shopRefresh)
 	local adminPanel, adminRefresh = Admin.build(holder, Menus.close, actions.admin)
 	panels.Admin = adminPanel
 	table.insert(refreshers, adminRefresh)

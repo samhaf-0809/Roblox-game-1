@@ -10,9 +10,11 @@ local Daily = require(Shared:WaitForChild("Daily"))
 local Jobs = require(Shared:WaitForChild("Jobs"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Luck = require(Shared:WaitForChild("Luck"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Data = require(script.Parent:WaitForChild("Data"))
+local Passes = require(script.Parent:WaitForChild("Passes"))
 local Steps = require(script.Parent:WaitForChild("Steps"))
 
 local Progress = {}
@@ -126,6 +128,8 @@ function Progress.send(player: Player)
 		showroom = profile.showroom,
 		book = profile.book,
 		jobs = profile.jobs,
+		passes = Passes.of(player),
+		starter = profile.starter,
 	})
 end
 
@@ -157,10 +161,17 @@ function Progress.vehicle(player: Player, world: Levels.World): (Vehicles.Vehicl
 	local profile = Data.get(player)
 	local slot = Vehicles.slots[world]
 	local vehicle = Vehicles.find(if profile then (profile :: any)[slot.key] else slot.first)
-	if not vehicle or Vehicles.worldOf(vehicle) ~= world then
+	-- One that came with a pass goes when the pass does.
+	if not vehicle or Vehicles.worldOf(vehicle) ~= world or (vehicle.pass and not Passes.of(player)[vehicle.pass]) then
 		vehicle = Vehicles.find(slot.first)
+		for _, other in Vehicles.list do
+			if profile and vehicle and Vehicles.worldOf(other) == world and not other.pass and Vehicles.owns(profile.fleet, other, {}) then
+				vehicle = other -- the best of their own
+			end
+		end
 	end
 	assert(vehicle)
+	vehicle = Vehicles.grown(vehicle, Progress.level(player))
 	return vehicle, Vehicles.stats(vehicle, if profile then profile.upgrades else {}), profile ~= nil and profile.gold
 end
 
@@ -203,11 +214,18 @@ export type Run = {
 	counts: boolean, -- enough aboard to affect the streak
 }
 
--- Returns the streak bonus paid, the streak afterwards and the best run before this one.
-function Progress.recordRun(player: Player, run: Run): (number, number, number)
+-- What 2x Cash and VIP add on top of `amount`. It comes after the stars and the best run
+-- are worked out, so those can't be bought.
+local function passPay(player: Player, amount: number): number
+	return math.floor(amount * (Shop.pay(Passes.of(player)) - 1) + 0.5)
+end
+
+-- Returns the streak bonus paid, the streak afterwards, the best run before this one and
+-- what their passes added.
+function Progress.recordRun(player: Player, run: Run): (number, number, number, number)
 	local profile = Data.get(player)
 	if not profile then
-		return 0, 0, 0
+		return 0, 0, 0, 0
 	end
 	local extra = 0
 	if not run.safe then
@@ -220,27 +238,30 @@ function Progress.recordRun(player: Player, run: Run): (number, number, number)
 	local total = run.pay + run.reward + extra
 	local before = profile.best[key] or 0
 	profile.best[key] = math.max(before, total)
-	profile.cash += total
+	local passes = passPay(player, total)
+	profile.cash += total + passes
 	profile.runs += 1
 	profile.stars[key] = math.max(profile.stars[key] or 0, run.stars)
 	Steps.mark(player, "First payout")
 	Progress.send(player)
-	return extra, profile.safeRuns, before
+	return extra, profile.safeRuns, before, passes
 end
 
 -- A friend who rode along gets paid the same, but it isn't their own run. One ride
 -- with somebody far ahead would buy the whole early game, so there is a most they
--- can earn. Returns what they got, and that limit if it held them back.
-function Progress.payHelper(player: Player, amount: number): (number, number?)
+-- can earn. Returns what they got, that limit if it held them back, and what their own
+-- passes added.
+function Progress.payHelper(player: Player, amount: number): (number, number?, number)
 	local profile = Data.get(player)
 	if not profile then
-		return 0, nil
+		return 0, nil, 0
 	end
 	local most = Levels.list[Progress.level(player)].stars[3] * Config.HELP_CAP
 	local paid = math.min(amount, most)
-	profile.cash += paid
+	local passes = passPay(player, paid)
+	profile.cash += paid + passes
 	Progress.send(player)
-	return paid, if paid < amount then most else nil
+	return paid, if paid < amount then most else nil, passes
 end
 
 -- Abandoning a drive is as bad for the streak as losing something.
@@ -272,7 +293,7 @@ end
 
 local function buyVehicle(player: Player, id: unknown)
 	local profile, vehicle = Data.get(player), Vehicles.find(id)
-	if not profile or not vehicle or Vehicles.owns(profile.fleet, vehicle) then
+	if not profile or not vehicle or vehicle.pass or Vehicles.owns(profile.fleet, vehicle, {}) then
 		return
 	end
 	if not canUse(profile, vehicle) then
@@ -291,8 +312,27 @@ end
 
 local function useVehicle(player: Player, id: unknown)
 	local profile, vehicle = Data.get(player), Vehicles.find(id)
-	if profile and vehicle and Vehicles.owns(profile.fleet, vehicle) and canUse(profile, vehicle) then
+	if profile and vehicle and Vehicles.owns(profile.fleet, vehicle, Passes.of(player)) and canUse(profile, vehicle) then
 		chooseVehicle(player, profile, vehicle)
+	end
+end
+
+-- Straight into something they just bought. False if they can't go there yet.
+function Progress.ride(player: Player, id: string): boolean
+	local profile, vehicle = Data.get(player), Vehicles.find(id)
+	if not profile or not vehicle or not canUse(profile, vehicle) then
+		return false
+	end
+	Progress.notice(player, `The {vehicle.name} is yours!`)
+	chooseVehicle(player, profile, vehicle)
+	return true
+end
+
+-- What they have was changed from outside: tells their screen, and puts it on if it can.
+function Progress.dress(player: Player)
+	if Data.get(player) then
+		Progress.send(player)
+		refit(player)
 	end
 end
 
@@ -357,7 +397,7 @@ function Progress.claimDaily(player: Player, today: number): number?
 	end
 	local streak = Daily.nextStreak(profile.daily, today)
 	local slot = Daily.slot(streak, #Config.DAILY_REWARDS)
-	local reward = Daily.reward(slot, profile.level)
+	local reward = Daily.reward(slot, profile.level) * (if Passes.of(player).vip then Shop.VIP_DAILY else 1)
 	profile.daily = { day = today, streak = streak }
 	profile.cash += reward
 	if slot == #Config.DAILY_REWARDS and not profile.gold then
@@ -380,6 +420,10 @@ local function addPlayer(player: Player)
 	stats.Parent = player
 	if Data.load(player) then
 		Steps.join(player)
+		Passes.check(player)
+		if not Data.get(player) then
+			return -- left while Roblox was answering
+		end
 		Progress.send(player)
 		if Progress.joined then
 			Progress.joined(player)

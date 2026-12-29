@@ -60,8 +60,8 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 	local side = group(UDim2.fromOffset(190, 380), UDim2.fromOffset(2, 6), Vector2.zero, 0.58)
 	for index, tile in parts.tiles do
 		tile.Parent = side
-		-- A fifth row would be under the thumbstick, so the ninth (the owner's) goes up top.
-		tile.Position = if index > 8 then UDim2.fromOffset(196, 0) else UDim2.fromOffset((index - 1) % 2 * 98, (index - 1) // 2 * 98)
+		-- A fifth row would be under the thumbstick, so the shop and the owner's go up top.
+		tile.Position = if index > 8 then UDim2.fromOffset(196 + (index - 9) * 98, 0) else UDim2.fromOffset((index - 1) % 2 * 98, (index - 1) // 2 * 98)
 	end
 
 	-- The strip along the top.
@@ -167,6 +167,7 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 		local menu = gui:GetAttribute("MenuOpen") == true
 		parts.toast.Position = UDim2.new(0.5, if menu then 40 else -20, 0, if menu then 12 - STRIP else 6 + math.max(0, STRIP * (scale - 1)))
 		widest.MaxSize = Vector2.new(screen.X - 270 * scale, 60)
+		side.Position = UDim2.fromOffset(2, 6 + math.max(0, STRIP * (scale - 1))) -- the strip hangs lower on tablets
 		strip.Position = UDim2.fromOffset(left, -STRIP + (STRIP - STRIP * math.min(scale, 1)) / 2)
 		strip.Size = UDim2.fromOffset((screen.X - left - 2) / scale, STRIP)
 		local small = math.min(screen.X, screen.Y + STRIP) <= 500

@@ -55,6 +55,17 @@ local models: { [string]: { Piece } } = {
 		p("Block", 0.6, 0.55, 0.8, -1, 0.25, 0, GREY), p("Block", 0.6, 0.55, 0.8, 0, 0.25, 0, GREY), p("Block", 0.6, 0.55, 0.8, 1, 0.25, 0, GREY),
 		p("Block", 0.6, 0.55, 0.8, -1, -0.8, 0, GREY), p("Block", 0.95, 0.9, 0.86, 0.3, -0.85, 0, ORANGE),
 	},
+	crown = {
+		p("Cylinder", 0.9, 3.6, 3.6, 0, -1.1, 0, GOLD, 0, 0, 90), p("Cylinder", 0.35, 3.8, 3.8, 0, -1.6, 0, ORANGE, 0, 0, 90),
+		p("Block", 1.1, 2.2, 0.6, 0, 0.1, 1.4, GOLD, 0, 0, 45), p("Block", 1.1, 1.9, 0.6, -1.35, 0, 0.7, GOLD, 0, -50, 14), p("Block", 1.1, 1.9, 0.6, 1.35, 0, 0.7, GOLD, 0, 50, -14),
+		p("Ball", 0.85, 0.85, 0.85, 0, 1.35, 1.4, RED), p("Ball", 0.75, 0.75, 0.75, -1.7, 1.2, 0.7, SKY), p("Ball", 0.75, 0.75, 0.75, 1.7, 1.2, 0.7, LIME),
+		p("Ball", 0.7, 0.8, 0.5, 0, -1.05, 1.75, RED), p("Ball", 0.5, 0.6, 0.5, -1.05, -1.05, 1.45, SKY), p("Ball", 0.5, 0.6, 0.5, 1.05, -1.05, 1.45, SKY),
+	},
+	bag = {
+		p("Block", 3.4, 3, 1.8, 0, -0.7, 0, GREEN), p("Block", 3.44, 0.5, 1.84, 0, 0.75, 0, LIME),
+		p("Block", 0.35, 1.3, 0.35, -0.85, 1.4, 0, CREAM), p("Block", 0.35, 1.3, 0.35, 0.85, 1.4, 0, CREAM), p("Block", 2.05, 0.35, 0.35, 0, 2.05, 0, CREAM),
+		p("Block", 1.3, 1.3, 0.4, 0, -0.75, 0.85, WHITE, 0, 0, 15), p("Block", 0.5, 0.5, 0.5, 0, -0.75, 0.9, GREEN, 0, 0, 15),
+	},
 	map = {
 		p("Block", 1.5, 3, 0.25, -1.35, 0, 0, LIME, 0, 28), p("Block", 1.5, 3, 0.25, 0, 0, 0, CREAM, 0, -28), p("Block", 1.5, 3, 0.25, 1.35, 0, 0, LIME, 0, 28),
 		p("Block", 0.9, 0.3, 0.32, -1.35, -0.8, 0, BLUE, 0, 28, 20), p("Block", 0.9, 0.3, 0.32, 0, -0.3, 0, BLUE, 0, -28, 30),
@@ -227,6 +238,9 @@ function Icons.vehicle(vehicle: Vehicles.Vehicle): string
 		local turn = CFrame.Angles(0, -math.pi / 2, 0) -- its front faces -Z
 		local stats = Vehicles.stats(vehicle, {})
 		for _, piece in Body.pieces(vehicle, stats, false) do
+			if piece.clear >= 1 then
+				continue -- only there for cargo to bump into
+			end
 			table.insert(pieces, { shape = piece.shape.Name, size = piece.size, at = turn * piece.at, color = piece.color })
 		end
 		if not vehicle.floats then

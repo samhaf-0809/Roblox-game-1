@@ -30,6 +30,8 @@ export type Profile = {
 	jobs: Jobs.State, -- how far they are with this hour's, today's and this week's
 	showroom: Rules.Showroom, -- rare finds they kept
 	book: Book.Found, -- every kind of cargo they have delivered
+	starter: boolean, -- bought the starter pack
+	receipts: { [string]: number }, -- Robux purchases already handed over, and when
 }
 type Store = { UpdateAsync: (any, string, (any) -> any) -> any }
 
@@ -46,7 +48,7 @@ local real: { [Player]: Profile } = {} -- while testing, the save to keep instea
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { version = VERSION, layout = LAYOUT, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, jobs = Jobs.fresh(), showroom = { items = {}, held = 0, since = 0 }, book = {} }
+	return { version = VERSION, layout = LAYOUT, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, jobs = Jobs.fresh(), showroom = { items = {}, held = 0, since = 0 }, book = {}, starter = false, receipts = {} }
 end
 
 -- Moves what was saved by level number to where those levels are now. This has its own
@@ -134,16 +136,17 @@ function Data.claim(from: Store, key: string, owner: string, now: number): (Prof
 	return saved.profile, nil
 end
 
--- Writes a profile back, unless another server has taken it since.
+-- Writes a profile back, unless another server has taken it since. True once it is in.
 function Data.write(to: Store, key: string, owner: string, now: number, profile: Profile, release: boolean): boolean
-	return (retry(function()
+	local ok, saved = retry(function()
 		return to:UpdateAsync(key, function(old: any)
 			if old and old.owner and old.owner ~= owner then
 				return nil
 			end
 			return { owner = if release then nil else owner, time = now, profile = profile }
 		end)
-	end))
+	end)
+	return ok and saved ~= nil
 end
 
 local function keyOf(player: Player): string
@@ -204,6 +207,11 @@ function Data.test(player: Player)
 	end
 end
 
+-- The one that gets saved, whatever they are trying out.
+function Data.real(player: Player): Profile?
+	return real[player] or profiles[player]
+end
+
 function Data.isTesting(player: Player): boolean
 	return real[player] ~= nil
 end
@@ -222,15 +230,22 @@ function Data.reset(player: Player)
 	end
 end
 
-local function save(player: Player, release: boolean)
-	local profile = real[player] or profiles[player]
+local function save(player: Player, release: boolean): boolean
+	local profile = Data.real(player)
+	local kept = false
 	if profile and store then
 		Rules.settle(profile.showroom, os.time(), false) -- so the time since then counts as away
-		Data.write(store, keyOf(player), owner(), os.time(), profile, release)
+		kept = Data.write(store, keyOf(player), owner(), os.time(), profile, release)
 	end
 	if release then
 		profiles[player], real[player] = nil, nil
 	end
+	return kept
+end
+
+-- Without waiting for the next autosave. False if it couldn't be kept.
+function Data.saveNow(player: Player): boolean
+	return save(player, false)
 end
 
 function Data.start()

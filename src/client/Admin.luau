@@ -15,7 +15,7 @@ local Admin = {}
 
 type Choice = { text: string, ask: string, color: Color3? }
 
-local LEFT, WIDE, TALL = 118, 856, 51
+local LEFT, WIDE, TALL = 118, 856, 47
 
 -- Returns what to do whenever the profile changes.
 function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (Frame, (any) -> ())
@@ -68,6 +68,10 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	})
 	row("Event", C.blue, events)
 	row("Power-up", C.green, powers)
+	row("Robux shop", C.green, {
+		{ text = "2x Cash on/off", ask = "shop:double" }, { text = "VIP on/off", ask = "shop:vip" }, { text = "Give starter pack", ask = "shop:starter" },
+		{ text = "Trolley on/off", ask = "shop:trolley" }, { text = "Pirate on/off", ask = "shop:pirate" }, { text = "Rocket on/off", ask = "shop:hover" },
+	})
 	row("Save", C.orange, {
 		{ text = "Start as a new player", ask = "fresh" }, { text = "Daily reward ready", ask = "daily" }, { text = "Fill this book page", ask = "book:all" },
 		{ text = "Finish all jobs", ask = "jobs:done" }, { text = "New jobs", ask = "jobs:new" },

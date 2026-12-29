@@ -11,12 +11,14 @@ local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Jobs = require(Shared:WaitForChild("Jobs"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Powerups = require(Shared:WaitForChild("Powerups"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Cargo = require(script.Parent:WaitForChild("Cargo"))
 local Data = require(script.Parent:WaitForChild("Data"))
 local Events = require(script.Parent:WaitForChild("Events"))
 local Lanes = require(script.Parent:WaitForChild("Lanes"))
+local Passes = require(script.Parent:WaitForChild("Passes"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Showroom = require(script.Parent:WaitForChild("Showroom"))
 
@@ -58,7 +60,11 @@ local acts: { [string]: Act } = {
 		if not vehicle then
 			return
 		end
-		profile.fleet[vehicle.id] = true
+		if vehicle.pass and not Passes.of(player)[vehicle.pass] then
+			Passes.try(player, vehicle.pass)
+		elseif not vehicle.pass then
+			profile.fleet[vehicle.id] = true
+		end
 		local world = Vehicles.worldOf(vehicle);
 		(profile :: any)[Vehicles.slots[world].key] = vehicle.id
 		profile.level = math.max(profile.level, Levels.first[world])
@@ -130,7 +136,19 @@ local acts: { [string]: Act } = {
 			end
 		end
 	end,
+	-- Something from the Robux shop, without paying.
+	shop = function(player, profile, value)
+		local item = Shop.find(value)
+		if item and item.kind == "pass" then
+			Passes.try(player, item.key)
+		elseif item then
+			Shop.giveStarter(profile)
+			profile.starter = true
+			Progress.dress(player)
+		end
+	end,
 	fresh = function(player)
+		Passes.try(player, nil)
 		Data.reset(player)
 		Showroom.refresh(player)
 		goTo(player, 1)
@@ -146,6 +164,7 @@ local function restore(player: Player)
 		round.restart() -- first, so a test run can't pay into the real save
 	end
 	Data.restore(player)
+	Passes.try(player, nil)
 	player:SetAttribute("Testing", nil)
 	Showroom.refresh(player)
 	Progress.send(player)

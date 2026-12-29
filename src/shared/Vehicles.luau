@@ -35,7 +35,11 @@ export type Vehicle = {
 	seat: Vector3, -- X, height above the floor, and distance from the front
 	items: number, -- roughly how many things fit
 	bare: boolean?, -- no floor plate under the whole thing
+	covered: boolean?, -- its looks hide the floor plate, so that isn't drawn
+	pass: string?, -- comes with this pass from the Robux shop, and never for cash
+	small: Small?, -- what it starts as, if it grows with the levels its owner opens
 }
+export type Small = { length: number, topSpeed: number, acceleration: number, bonus: number, walls: number, items: number }
 export type Stats = Upgrades.Stats
 
 local rgb = Color3.fromRGB
@@ -73,6 +77,12 @@ Vehicles.list = {
 		axles = { { front = 4.6, x = 6.2, steers = true }, { back = 5, x = 6.2 } }, seat = Vector3.new(-1.9, 0.6, 7.9), items = 11,
 	},
 	{
+		id = "trolley", name = "Mega Trolley", icon = "🛒", blurb = "Grows with every land level you open.", price = 0, pass = "trolley", covered = true, color = rgb(255, 84, 176),
+		width = 10, length = 28.5, bedFrom = 7.6, topSpeed = 57, acceleration = 15, soft = 1.4, walls = 5, stretch = 1.1, wheel = 1.6, drop = 1.2,
+		axles = { { front = 3, x = 4.3, steers = true }, { back = 3, x = 4.3 } }, seat = Vector3.new(0, 1.1, 4.4), items = 13,
+		small = { length = 18, topSpeed = 39, acceleration = 12, bonus = 0.6, walls = 2.6, items = 6 },
+	},
+	{
 		id = "raft", name = "Log Raft", icon = "🪵", blurb = "Tiny. Big upgrades barely fit.", price = 0, world = "water", floats = true, color = rgb(196, 132, 76),
 		width = 7.6, length = 14, bedFrom = 5, topSpeed = 38, acceleration = 11, soft = 1, walls = 1.1, rise = 0.3, stretch = 0.25, wheel = 2.2,
 		axles = { { front = 2.4, steers = true }, { back = 2.4 } }, seat = Vector3.new(0, 1.1, 3), items = 4,
@@ -93,6 +103,11 @@ Vehicles.list = {
 		axles = { { front = 3.4, steers = true }, { back = 15 }, { back = 5 } }, seat = Vector3.new(0, 1.2, 5.2), items = 14,
 	},
 	{
+		id = "pirate", name = "Pirate Ship", icon = "🏴‍☠️", blurb = "Deep hold, big sail. Arr!", price = 0, pass = "pirate", covered = true, world = "water", floats = true, color = rgb(150, 84, 44),
+		width = 12, length = 33, bedFrom = 11, topSpeed = 62, acceleration = 14, soft = 1.65, walls = 3.4, stretch = 1.3, wheel = 2.2,
+		axles = { { front = 3.4, steers = true }, { back = 16 }, { back = 5 } }, seat = Vector3.new(0, 2.7, 6.4), items = 13,
+	},
+	{
 		id = "buggy", name = "Moon Buggy", icon = "🛞", blurb = "Free with every rocket. Tiny boot.", price = 0, world = "space", color = rgb(196, 204, 224),
 		width = 7.8, length = 17, bedFrom = 7.6, topSpeed = 46, acceleration = 13, soft = 1.35, walls = 1.6, rise = 0.4, stretch = 0.3, wheel = 2,
 		axles = { { front = 3, x = 4.6, steers = true }, { back = 3, x = 4.6 } }, seat = Vector3.new(0, 0.9, 5), items = 5,
@@ -107,6 +122,11 @@ Vehicles.list = {
 		width = 11.6, length = 36, bedFrom = 10, topSpeed = 66, acceleration = 16, soft = 1.8, walls = 4, stretch = 1.3, wheel = 2.2,
 		axles = { { front = 3.4, steers = true }, { back = 18 }, { back = 5 } }, seat = Vector3.new(0, 1.4, 6), items = 16,
 	},
+	{
+		id = "hover", name = "Hover Rocket", icon = "🚀", blurb = "Floats on four glowing rings.", price = 0, pass = "hover", covered = true, world = "space", floats = true, color = rgb(24, 190, 200),
+		width = 10.8, length = 32, bedFrom = 11.4, topSpeed = 71, acceleration = 18, soft = 1.6, walls = 3.4, stretch = 1.2, wheel = 2.2,
+		axles = { { front = 3.4, steers = true }, { back = 16 }, { back = 5 } }, seat = Vector3.new(0, 0.9, 8.2), items = 12,
+	},
 } :: { Vehicle }
 
 function Vehicles.find(id: unknown): Vehicle?
@@ -118,7 +138,11 @@ function Vehicles.find(id: unknown): Vehicle?
 	return nil
 end
 
-function Vehicles.owns(fleet: { [string]: boolean }, vehicle: Vehicle): boolean
+-- `passes` are the ones from the Robux shop they have right now.
+function Vehicles.owns(fleet: { [string]: boolean }, vehicle: Vehicle, passes: { [string]: boolean }): boolean
+	if vehicle.pass then
+		return passes[vehicle.pass] == true
+	end
 	return vehicle.price == 0 or fleet[vehicle.id] == true
 end
 
@@ -141,13 +165,41 @@ function Vehicles.nextFor(fleet: { [string]: boolean }, level: number): Vehicle?
 		local world = Levels.worlds[index].id
 		if level >= Levels.first[world] then
 			for _, vehicle in Vehicles.list do
-				if Vehicles.worldOf(vehicle) == world and not Vehicles.owns(fleet, vehicle) then
+				if Vehicles.worldOf(vehicle) == world and not vehicle.pass and not Vehicles.owns(fleet, vehicle, {}) then
 					return vehicle
 				end
 			end
 		end
 	end
 	return nil
+end
+
+-- A vehicle that grows, the size it is for someone whose furthest level is `level`. Full
+-- size once every level of its world is open.
+local sizes: { [string]: Vehicle } = {}
+function Vehicles.grown(vehicle: Vehicle, level: number): Vehicle
+	local small = vehicle.small
+	if not small then
+		return vehicle
+	end
+	local world = Vehicles.worldOf(vehicle)
+	local first, last = Levels.first[world], Levels.first[world]
+	while Levels.list[last + 1] and Levels.worldOf(last + 1) == world do
+		last += 1
+	end
+	local at = math.clamp(level, first, last)
+	local key = `{vehicle.id}{at}`
+	if not sizes[key] then
+		local part = (at - first) / (last - first)
+		local new = table.clone(vehicle)
+		for name, start in small :: any do
+			local full = (vehicle :: any)[name] or 1;
+			(new :: any)[name] = start + (full - start) * part
+		end
+		new.items = math.floor(new.items + 0.5)
+		sizes[key] = new
+	end
+	return sizes[key]
 end
 
 -- Garage upgrades carry over: they improve whatever you drive.

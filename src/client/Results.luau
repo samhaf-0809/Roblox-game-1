@@ -33,6 +33,7 @@ export type Result = {
 	order: string,
 	reward: number, -- 0 if the order wasn't met
 	extra: number, -- streak bonus
+	passes: number?, -- what 2x Cash and VIP added to all of that
 	streak: number,
 	helped: string?, -- whose run it was, if you rode along
 	most: number?, -- the most you can earn riding along, if this run paid more
@@ -70,7 +71,8 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	shown += 1
 	local mine = shown
 	content:ClearAllChildren()
-	local total = result.pay + result.reward + result.extra
+	local total = result.pay + result.reward + result.extra -- what records and stars go by
+	local passes = result.passes or 0
 	local title = panel:FindFirstChild("Title", true) :: TextLabel
 	local best = result.helped == nil and result.best > 0 and total > result.best
 	local spotless = true
@@ -131,9 +133,9 @@ function Results.show(result: Result, profile: Menus.Profile?)
 	-- Right: stars, pay and what to do next.
 	local row = Kit.stars(content, 0, 72, UDim2.fromOffset(566, -8))
 	local pay = Kit.text(content, "$0", 62, UDim2.fromOffset(400, 56), UDim2.fromOffset(362, 66), Color3.fromRGB(150, 255, 70))
-	local sum = if Kit.phone then string.format("Road $%s + cargo $%s x%.2f", Kit.number(result.trip), Kit.number(result.value), result.times)
+	local sum = if Kit.phone or passes > 0 then string.format("Road $%s + cargo $%s x%.2f", Kit.number(result.trip), Kit.number(result.value), result.times)
 		else string.format("$%s on the way + $%s cargo x%.2f speed (%.1fs)", Kit.number(result.trip), Kit.number(result.value), result.times, result.seconds)
-	Kit.text(content, sum .. (if result.power then `, all x{result.power}` else "") .. (if result.bookPay then `, book +{math.round((result.bookPay - 1) * 100)}%` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
+	Kit.text(content, sum .. (if result.power then `, all x{result.power}` else "") .. (if result.bookPay then `, book +{math.round((result.bookPay - 1) * 100)}%` else "") .. (if passes > 0 then `, passes +${Kit.number(passes)}` else ""), 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, if result.event then 116 else 122))
 	local event = EventKinds.find(result.event)
 	if event then
 		Kit.text(content, `{event.icon} {event.name}: everything x{event.pay}`, 19, UDim2.fromOffset(400, 24), UDim2.fromOffset(362, 137), event.color:Lerp(C.white, 0.35))
@@ -216,7 +218,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		counter.Changed:Connect(function(value)
 			pay.Text = `${Kit.number(value)}`
 		end)
-		TweenService:Create(counter, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = total + result.bookCash }):Play()
+		TweenService:Create(counter, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = total + passes + result.bookCash }):Play()
 		if total + result.bookCash > 0 then
 			Kit.play("cash")
 		end

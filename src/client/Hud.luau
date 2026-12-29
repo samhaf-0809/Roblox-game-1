@@ -10,6 +10,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local Luck = require(Shared:WaitForChild("Luck"))
+local ShopItems = require(Shared:WaitForChild("Shop"))
 local Vehicles = require(Shared:WaitForChild("Vehicles"))
 local Book = require(script.Parent:WaitForChild("Book"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -324,8 +325,14 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 		Menus.open("Admin")
 	end, { Position = UDim2.fromOffset(400, 100) })
 	table.insert(tiles, Kit.tile(side, "Invite", "friends", 90, C.green, actions.invite, { Position = UDim2.fromOffset(300, 100) }))
+	local shop = Kit.tile(side, "Shop", "bag", 90, C.green, function()
+		Menus.open("Shop")
+	end, { Position = UDim2.fromOffset(400, 0) })
+	table.insert(tiles, shop)
 	table.insert(tiles, admin)
 	local function showAdmin()
+		-- Until something is for sale only the owner sees the shop.
+		shop.Visible = ShopItems.isOpen() or me:GetAttribute("Admin") == true
 		admin.Visible = me:GetAttribute("Admin") == true
 	end
 	me:GetAttributeChangedSignal("Admin"):Connect(showAdmin)

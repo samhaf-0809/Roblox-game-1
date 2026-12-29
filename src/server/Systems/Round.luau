@@ -265,13 +265,13 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			stars = if stars >= 2 then 1 else 0,
 			safe = if safe and #list >= Config.STREAK_ITEMS then 1 else 0,
 		})
-		local extra, streak, best = Progress.recordRun(owner, {
+		local extra, streak, best, passes = Progress.recordRun(owner, {
 			level = level, pay = pay, reward = reward, stars = stars,
 			safe = safe, counts = #list >= Config.STREAK_ITEMS,
 		})
 		local result = {
 			level = level, crashed = crashed, items = list, value = value, times = times, seconds = seconds, trip = trip,
-			best = best, pay = pay, stars = stars, order = wanted.text, reward = reward, extra = extra, streak = streak,
+			best = best, pay = pay, stars = stars, order = wanted.text, reward = reward, extra = extra, streak = streak, passes = passes,
 			event = if lucky and boost > 1 then lucky.id else nil,
 			power = if powerPay > 1 then powerPay else nil,
 			bookPay = if bookPay > 1 then bookPay else nil, -- what finished pages add
@@ -289,9 +289,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				share.helped, share.extra, share.streak, share.best = owner.DisplayName, 0, 0, 0
 				share.bookCount, share.bookCash = 0, 0
 				Progress.job(friend, delivered)
-				local paid, most = Progress.payHelper(friend, pay + reward)
+				local paid, most, more = Progress.payHelper(friend, pay + reward)
 				share.reward = math.min(reward, paid)
-				share.pay, share.most = paid - share.reward, most
+				share.pay, share.most, share.passes = paid - share.reward, most, more
 				results:FireClient(friend, share)
 			end
 		end
@@ -426,7 +426,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				return true
 			end
 			local vehicle = Progress.vehicle(owner, Levels.worldOf(level))
-			if vehicle ~= current.vehicle then
+			if vehicle.id ~= current.vehicle.id then
 				-- A different vehicle needs a different load, so start again.
 				if phase == "Driving" then
 					return false

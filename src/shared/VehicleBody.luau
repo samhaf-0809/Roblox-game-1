@@ -45,6 +45,9 @@ local PAINT: { [string]: { Color3 } } = {
 	buggy = { rgb(236, 240, 248), rgb(255, 150, 50) },
 	shuttle = { rgb(248, 250, 255), rgb(236, 50, 70) },
 	freighter = { rgb(116, 84, 226), rgb(66, 46, 140) },
+	trolley = { rgb(214, 222, 234), rgb(255, 54, 84) },
+	pirate = { rgb(150, 88, 46), rgb(96, 52, 30) },
+	hover = { rgb(18, 150, 176), rgb(255, 122, 36) },
 }
 
 -- Walls round the cargo space, with a light rail along the top.
@@ -466,6 +469,179 @@ local LOOK: { [string]: (Build) -> () } = {
 			b.trim(Vector3.one, v(x * 3, TOP + 0.6, front - 1), lamp, Neon, Ball)
 			b.trim(v(0.25, 3, 0.25), v(x * 3.6, TOP + 8, b.bed - 1.4), chrome, Metal)
 			b.trim(Vector3.one * 0.8, v(x * 3.6, TOP + 9.6, b.bed - 1.4), tail, Neon, Ball)
+		end
+	end,
+
+	-- A shopping trolley pulled along by its handle, with whoever drives in the baby seat.
+	trolley = function(b)
+		local W, front = b.W, b.front
+		local wire, red = b.paint, b.dark
+		local tall = b.wall
+		-- What cargo bumps into can't be seen. The wires can.
+		for _, x in { -1, 1 } do
+			b.solid("Side", v(0.4, tall, b.bedLong), v(x * (W / 2 - 0.2), TOP + tall / 2, b.bedMid), wire).clear = 1
+		end
+		b.solid("Tailgate", v(W, tall, 0.4), v(0, TOP + tall / 2, b.back - 0.2), wire).clear = 1
+		b.solid("CrateFront", v(W, tall, 0.4), v(0, TOP + tall / 2, b.bed + 0.2), wire).clear = 1
+		local rows, posts = math.max(2, math.floor(tall / 1.3)), math.max(6, math.floor(b.bedLong / 2))
+		for i = 0, rows do
+			local y, thick = TOP + tall * i / rows, if i == rows then 0.5 else 0.24
+			local color = if i == rows then red else wire
+			for _, x in { -1, 1 } do
+				b.trim(v(thick, thick, b.bedLong), v(x * (W / 2 - 0.2), y, b.bedMid), color, Metal)
+			end
+			for _, z in { b.bed + 0.2, b.back - 0.2 } do
+				b.trim(v(W, thick, thick), v(0, y, z), color, Metal)
+			end
+		end
+		for i = 0, posts do
+			for _, x in { -1, 1 } do
+				b.trim(v(0.22, tall, 0.22), v(x * (W / 2 - 0.2), TOP + tall / 2, b.bed + 0.2 + (b.bedLong - 0.4) * i / posts), wire, Metal)
+			end
+		end
+		for i = 1, 4 do
+			for _, z in { b.bed + 0.2, b.back - 0.2 } do
+				b.trim(v(0.22, tall, 0.22), v((i - 2.5) * W / 5, TOP + tall / 2, z), wire, Metal)
+			end
+		end
+		b.trim(v(W * 0.62, math.min(1.9, tall * 0.6), 0.16), v(0, TOP + tall * 0.5, b.back + 0.06), red)
+		b.trim(v(W * 0.5, math.min(0.8, tall * 0.26), 0.2), v(0, TOP + tall * 0.5, b.back + 0.08), cream)
+
+		-- The baby seat, and the big red handle in front of it.
+		b.solid("Stool", v(3.4, 1, 2.6), v(0, TOP + 0.5, front + 4.6), red)
+		b.solid("SeatBack", v(3.4, 2.6, 0.4), v(0, TOP + 1.8, front + 6.1), red)
+		local grip = v(0, TOP + 3.1, front + 0.5)
+		for _, x in { -1, 1 } do
+			b.bar(v(x * (W / 2 - 0.4), TOP + tall, b.bed + 0.2), v(x * (W / 2 - 0.4), grip.Y, grip.Z), 0.42, wire, Metal)
+			b.bar(v(x * (W / 2 - 0.4), TOP, front + 2.6), v(x * (W / 2 - 0.4), grip.Y, grip.Z), 0.42, wire, Metal)
+			b.trim(Vector3.one * 1.1, v(x * (W / 2 - 0.3), grip.Y, grip.Z), ink, Smooth, Ball)
+			b.trim(Vector3.one, v(x * 3, TOP + 0.2, front - 0.1), lamp, Neon, Ball)
+			b.trim(v(0.9, 0.7, 0.2), v(x * (W / 2 - 1), TOP + 0.4, b.back + 0.1), tail, Neon)
+		end
+		b.trim(v(W - 0.6, 0.95, 0.95), grip, red, Smooth, Cylinder)
+		b.trim(v(1.7, 1, 1), grip, cream, Smooth, Cylinder)
+		-- The coin slot.
+		b.trim(v(1.2, 1.5, 0.8), v(W / 2 - 1.9, grip.Y + 0.1, grip.Z + 0.2), rgb(255, 204, 34))
+		b.trim(v(0.12, 0.9, 0.5), v(W / 2 - 1.9, grip.Y + 0.9, grip.Z + 0.2), GOLD, Metal)
+
+		-- The frame, down to a fork over each wheel.
+		b.trim(v(W, 0.9, b.L), v(0, 0.02, 0), rgb(150, 160, 178), Metal)
+		for _, x in { -1, 1 } do
+			b.bar(v(x * 3.4, -0.9, front + 1), v(x * 3.4, -0.9, b.back - 1), 0.5, red)
+			for _, z in { front + 3, b.back - 3 } do
+				b.trim(v(1.8, 0.4, 2), v(x * 4.3, -0.75, z), wire, Metal)
+			end
+		end
+	end,
+
+	pirate = function(b)
+		local W, front = b.W, b.front
+		local gold, sail = rgb(255, 200, 60), rgb(40, 34, 46)
+		walls(b, b.paint, gold, Planks)
+		planks(b)
+		-- The hull, getting narrower towards the bow, with a gold line along it.
+		b.trim(v(W, 2.4, b.L - 2), v(0, -1.6, 1), b.dark, Wood)
+		local nose = W / math.sqrt(2)
+		b.trim(v(nose, 3.6, nose), CFrame.new(0, TOP + 1.2, front + 1.6) * CFrame.Angles(0, math.pi / 4, 0), b.paint, Planks)
+		b.trim(v(nose + 0.25, 0.45, nose + 0.25), CFrame.new(0, TOP + 2.9, front + 1.6) * CFrame.Angles(0, math.pi / 4, 0), gold)
+		b.trim(v(nose - 0.8, 0.3, nose - 0.8), CFrame.new(0, TOP + 3.05, front + 1.6) * CFrame.Angles(0, math.pi / 4, 0), plank, Planks)
+		b.trim(v(nose, 2.4, nose), CFrame.new(0, -1.6, front + 2) * CFrame.Angles(0, math.pi / 4, 0), b.dark, Wood)
+		b.bar(v(0, TOP + 2.8, front - 4), v(0, TOP + 5.4, front - 11), 0.7, b.dark, Wood)
+		b.trim(Vector3.one * 1.1, v(0, TOP + 5.5, front - 11.2), gold, Smooth, Ball)
+		-- A skull on the bow.
+		b.trim(Vector3.one * 2.4, v(0, TOP + 1.8, front - 4.7), cream, Smooth, Ball)
+		b.trim(v(1.3, 1, 1.2), v(0, TOP + 0.6, front - 5), cream)
+		-- The captain's deck, with a ship's wheel.
+		b.solid("House", v(W - 1.2, 1.9, 7.4), v(0, TOP + 0.95, b.bed - 4.4), b.dark, Planks)
+		b.solid("CabBack", v(W - 0.6, 3.6, 0.5), v(0, TOP + 1.8, b.bed - 0.3), b.paint, Planks)
+		b.trim(v(0.5, 2, 0.5), v(0, TOP + 2.8, front + 4), b.dark, Wood)
+		b.trim(v(0.3, 2.6, 2.6), CFrame.new(0, TOP + 3.8, front + 3.8) * CFrame.Angles(0, math.pi / 2, 0), gold, Wood, Cylinder)
+		b.trim(v(0.36, 1.8, 1.8), CFrame.new(0, TOP + 3.8, front + 3.8) * CFrame.Angles(0, math.pi / 2, 0), b.dark, Wood, Cylinder)
+		for i = 0, 3 do
+			b.trim(v(0.25, 3.8, 0.25), CFrame.new(0, TOP + 3.8, front + 3.8) * CFrame.Angles(0, 0, i * math.pi / 4), gold, Wood)
+		end
+		for _, x in { -1, 1 } do
+			b.solid("Gunwale", v(0.5, 2.8, 9.4), v(x * (W / 2 - 0.25), TOP + 1.4, front + 6.2), b.paint, Planks)
+			b.trim(v(0.7, 0.4, 9.4), v(x * (W / 2 - 0.25), TOP + 2.9, front + 6.2), gold)
+			b.trim(v(0.2, 0.5, b.L - 3), v(x * (W / 2 + 0.05), TOP - 0.1, 1), gold)
+			b.trim(Vector3.one * 0.7, v(x * 0.5, TOP + 1.95, front - 5.6), ink, Smooth, Ball) -- the skull's eyes
+			-- Cannons out of the sides, and a lantern at each back corner.
+			for i = 0, 2 do
+				local z = b.bed + 2.5 + i * (b.bedLong - 5) / 2
+				b.trim(v(0.3, 1.7, 1.7), v(x * (W / 2 + 0.05), TOP + 1.2, z), gold)
+				b.trim(v(2.6, 1, 1), v(x * (W / 2 + 0.9), TOP + 1.2, z), ink, Metal, Cylinder)
+				b.trim(v(0.5, 1.3, 1.3), v(x * (W / 2 + 2.1), TOP + 1.2, z), ink, Metal, Cylinder)
+			end
+			b.trim(v(0.3, 2.4, 0.3), v(x * (W / 2 - 0.3), TOP + b.wall + 1.2, b.back - 0.3), b.dark, Wood)
+			b.trim(v(1, 1.3, 1), v(x * (W / 2 - 0.3), TOP + b.wall + 2.8, b.back - 0.3), lamp, Neon)
+			b.trim(v(1.3, 0.3, 1.3), v(x * (W / 2 - 0.3), TOP + b.wall + 3.6, b.back - 0.3), gold)
+			-- Ropes up to the crow's nest.
+			b.bar(v(x * (W / 2 - 0.3), TOP + 3, b.bed - 0.6), v(0, TOP + 14.4, b.bed - 0.8), 0.16, rgb(226, 206, 160), Fabric)
+		end
+		-- The mast, with a skull and crossbones on the sail. High, so the road shows underneath.
+		local mast = b.bed - 0.8
+		b.trim(v(0.9, 17, 0.9), v(0, TOP + 8.5, mast), b.dark, Wood)
+		b.trim(v(W + 1.6, 0.6, 0.6), v(0, TOP + 14, mast - 0.5), b.dark, Wood)
+		b.trim(v(W, 0.5, 0.5), v(0, TOP + 7.6, mast - 0.7), b.dark, Wood)
+		b.trim(v(W + 0.4, 6, 0.3), v(0, TOP + 10.8, mast - 0.8), sail, Fabric)
+		for _, side in { -1, 1 } do
+			local at = mast - 0.8 + side * 0.25
+			b.trim(v(0.2, 2.8, 2.8), CFrame.new(0, TOP + 11.6, at) * CFrame.Angles(0, math.pi / 2, 0), cream, Smooth, Cylinder)
+			b.trim(v(1.5, 1, 0.16), v(0, TOP + 10.1, at), cream)
+			for _, x in { -1, 1 } do
+				b.trim(v(0.2, 0.8, 0.8), CFrame.new(x * 0.6, TOP + 11.5, at + side * 0.06) * CFrame.Angles(0, math.pi / 2, 0), sail, Smooth, Cylinder)
+				b.trim(v(5, 0.45, 0.14), CFrame.new(0, TOP + 9.4, at) * CFrame.Angles(0, 0, x * 0.4), cream)
+			end
+		end
+		b.trim(v(1.2, 2.8, 2.8), CFrame.new(0, TOP + 15, mast) * CFrame.Angles(0, 0, math.pi / 2), b.paint, Planks, Cylinder)
+		b.trim(v(0.12, 1.5, 2.8), v(0, TOP + 17.2, mast + 1.6), rgb(236, 44, 60), Fabric)
+	end,
+
+	-- A rocket on its side, held up by four glowing rings.
+	hover = function(b)
+		local W, front, L = b.W, b.front, b.L
+		local cream2, glow = rgb(255, 246, 226), rgb(90, 240, 255)
+		local flat = CFrame.Angles(0, math.pi / 2, 0) -- a cylinder along the rocket
+		walls(b, b.paint, cream2)
+		planks(b)
+		b.trim(v(L - 6, W * 0.62, W * 0.62), CFrame.new(0, -0.9, 2) * flat, b.paint, Smooth, Cylinder)
+		-- The nose, round and getting narrower, with an orange tip.
+		for i = 0, 11 do
+			local across = 9.6 * math.sqrt(1 - (i / 12.6) ^ 2)
+			b.trim(v(0.8, across, across), CFrame.new(0, TOP + 0.6, front + 3 - i * 0.66) * flat, if i >= 8 then b.dark elseif i < 2 then cream2 else b.paint, Smooth, Cylinder)
+		end
+		b.trim(Vector3.one * 2.4, v(0, TOP + 0.6, front - 4.6), b.dark, Smooth, Ball)
+		b.bar(v(0, TOP + 0.6, front - 5), v(0, TOP + 0.6, front - 8), 0.35, chrome, Metal)
+		b.trim(Vector3.one * 0.9, v(0, TOP + 0.6, front - 8.2), tail, Neon, Ball)
+		-- The cockpit, under a glass bubble.
+		b.solid("Dash", v(W - 1.4, 1.8, 0.8), v(0, TOP + 0.9, front + 4.6), ink)
+		b.solid("CabBack", v(W, 5, 0.6), v(0, TOP + 2.5, b.bed - 0.3), b.paint)
+		b.trim(v(W - 0.8, 0.5, 0.7), v(0, TOP + 5.1, b.bed - 0.3), cream2)
+		b.trim(v(W - 1.8, 7.4, 8.4), v(0, TOP + 1.8, front + 7.4), glassy, Glass, Ball).clear = 0.72
+		for _, x in { -1, 1 } do
+			b.solid("Gunwale", v(0.5, 1.9, b.bed - front - 3), v(x * (W / 2 - 0.25), TOP + 0.95, (b.bed + front + 3) / 2), b.paint)
+			b.trim(v(0.14, 0.7, L - 5), v(x * (W / 2 + 0.04), TOP + 0.7, 1.5), b.dark)
+			-- Portholes along the hold.
+			for i = 0, 2 do
+				local z = b.bed + 3 + i * (b.bedLong - 6) / 2
+				b.trim(v(0.3, 1.9, 1.9), v(x * (W / 2 + 0.05), TOP + b.wall * 0.62 + 0.3, z), cream2, Smooth, Cylinder)
+				b.trim(v(0.36, 1.3, 1.3), v(x * (W / 2 + 0.05), TOP + b.wall * 0.62 + 0.3, z), glow, Neon, Cylinder)
+			end
+			-- Swept fins, standing up and sticking out.
+			for i = 0, 3 do
+				b.trim(v(0.6, 1.4, 6.4 - i * 1.1), v(x * (W / 2 - 0.2), TOP + b.wall + 0.7 + i * 1.3, b.back - 2.4 + i * 0.75), if i == 3 then cream2 else b.dark)
+				b.trim(v(1.2, 0.6, 6.8 - i * 1.2), v(x * (W / 2 + 0.6 + i * 1.1), -0.4, b.back - 2.8 + i * 0.7), if i == 3 then cream2 else b.dark)
+			end
+			-- The rings it floats on.
+			for _, z in { front + 5, b.back - 7 } do
+				local at = CFrame.new(x * (W / 2 + 0.6), -1.9, z) * CFrame.Angles(0, 0, math.pi / 2)
+				b.bar(v(x * (W / 2 - 1), -0.6, z), v(x * (W / 2 + 0.6), -1.5, z), 0.9, cream2)
+				b.trim(v(0.9, 4.2, 4.2), at, cream2, Smooth, Cylinder)
+				b.trim(v(0.5, 3.6, 3.6), at + v(0, -0.35, 0), glow, Neon, Cylinder)
+			end
+			b.trim(v(1.6, 3, 3), CFrame.new(x * 2.6, -0.4, b.back + 0.6) * flat, ink, Metal, Cylinder)
+			b.trim(v(1.8, 2.2, 2.2), CFrame.new(x * 2.6, -0.4, b.back + 0.7) * flat, rgb(255, 190, 70), Neon, Cylinder)
+			b.trim(Vector3.one * 0.9, v(x * 3, TOP - 0.8, front + 0.4), lamp, Neon, Ball)
 		end
 	end,
 }

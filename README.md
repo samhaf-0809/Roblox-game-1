@@ -77,6 +77,7 @@ Where to change things, all in `src/shared`:
 - `Levels.luau`: roads and seas, cargo, prices and star targets. Saves keep levels by number, so putting one in the middle needs `moved` there and `relayout` in `server/Systems/Data.luau` brought up to date
 - `CargoCatalog.luau`: every item, its value and its shape
 - `Upgrades.luau`: what the garage sells
+- `shared/Shop.luau`: what the Robux shop sells, with the ids from the Creator Dashboard (0 until there is one; while all are 0 only the owner sees the shop). `server/Systems/Shop.luau` hands over what was bought, `server/Systems/Passes.luau` asks Roblox who has which pass (never saved), `client/Shop.luau` is the menu
 
 The account that owns the game gets an Admin button with controls for testing: cash, levels,
 vehicles, upgrades, rare cargo, events and power-ups. The first one used freezes the real

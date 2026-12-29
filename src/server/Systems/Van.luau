@@ -75,6 +75,8 @@ function Van.create(vehicle: Vehicles.Vehicle, stats: Vehicles.Stats, gold: bool
 		chassis.Transparency = 1
 		chassis.CanCollide = false
 		chassis.CanQuery = false
+	elseif vehicle.covered then
+		chassis.Transparency = 1
 	end
 	chassis.Parent = model
 	model.PrimaryPart = chassis
