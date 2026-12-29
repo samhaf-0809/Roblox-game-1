@@ -19,6 +19,7 @@ local Orders = require(script.Parent:WaitForChild("Orders"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Showroom = require(script.Parent:WaitForChild("Showroom"))
 local Steps = require(script.Parent:WaitForChild("Steps"))
+local Travel = require(script.Parent:WaitForChild("Travel"))
 local Van = require(script.Parent:WaitForChild("Van"))
 local World = require(script.Parent:WaitForChild("World"))
 
@@ -31,6 +32,7 @@ export type Round = {
 	power: (kind: Powerups.Kind) -> (), -- certain to be on the road next drive
 	bigAlone: () -> boolean, -- a big delivery one person can lift, for testing; false if it can't
 	grab: (player: Player, model: unknown) -> (),
+	holding: (player: Player) -> boolean,
 	aim: (player: Player, at: unknown) -> (),
 	drop: (player: Player, at: unknown) -> (),
 	forget: (player: Player) -> (),
@@ -61,6 +63,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local crew: { Player } = {} -- friends who were aboard as it set off
 	local event: EventKinds.Kind? = nil -- the timed event this run set off in
 	local madeAt, startedAt = 0, 0
+	local checkTravel: (Vector3, number, number) -> boolean
+	local speedBoost, invalidSince = 1, 0
 	local swapAt = 0 -- when the depot next gets new things
 	local earned, speed, steppedAt = 0, 0, 0 -- the speed bonus so far, how fast they are going, and when that was
 	local banked, furthest = 0, 0 -- cash earned on the way, and how far that was
@@ -116,9 +120,16 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			van.destroy()
 		end
 		local vehicle, stats, gold = Progress.vehicle(owner, Levels.worldOf(level))
-		local made = Van.create(vehicle, stats, gold, base, lane, owner, mayRide, cargo.handTo)
+		local made = Van.create(vehicle, stats, gold, base, lane, owner, mayRide, function(driver)
+			local current = van
+			if current then
+				cargo.handTo(driver, current.contains)
+			end
+		end)
 		van = made
 		madeAt = os.clock()
+		checkTravel = Travel.new(stats.topSpeed, madeAt)
+		speedBoost, invalidSince = 1, 0
 		cargo.setBed(made.bed)
 		show("TopSpeed", stats.topSpeed)
 		show("Vehicle", vehicle.id)
@@ -382,6 +393,19 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			return
 		end
 		local position = base:PointToObjectSpace(current.chassis.Position)
+		local sampled = os.clock()
+		if not checkTravel(position, sampled, speedBoost) then
+			-- Allow a replication correction before cancelling the run. An invalid
+			-- sample must never reach finish(), even as a crash with trip pay.
+			if invalidSince == 0 then
+				invalidSince = sampled
+			elseif sampled - invalidSince >= 2 then
+				Progress.notice(owner, "Lost track of the vehicle. Returning to the depot.")
+				reset()
+			end
+			return
+		end
+		invalidSince = 0
 		-- Cargo being dragged could shove the van about, so it is fixed in place
 		-- while packing. It gets a second to settle on its springs first.
 		if phase == "Packing" and os.clock() - madeAt > 1 then
@@ -440,6 +464,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				Progress.job(owner, { power = 1 })
 				Progress.send(owner)
 				current.boost(ahead.kind.speed)
+				speedBoost = ahead.kind.speed
 				show("Power", ahead.kind.name)
 				Progress.notice(owner, `{ahead.kind.name} for the rest of this run!`);
 				(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients("power", base:PointToWorldSpace(Vector3.new(ahead.x, 5, ahead.z)))
@@ -552,6 +577,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				show("Mate", if friend then nil else player.UserId)
 			end
 		end,
+		holding = cargo.holding,
 		aim = cargo.aim,
 		drop = function(player: Player, at: unknown)
 			local big = cargo.big()

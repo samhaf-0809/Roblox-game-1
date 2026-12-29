@@ -288,10 +288,11 @@ export type Cargo = {
 	bestWaiting: () -> Item?, -- the priciest rare find nobody has picked up yet
 	showLabels: (aboard: { Item }) -> (),
 	setBed: (new: Bed) -> (),
-	handTo: (driver: Player) -> (),
+	handTo: (driver: Player, contains: (Vector3) -> boolean) -> (),
 	depart: (driver: Player?, loaded: { Item }) -> (),
 	risks: (dt: number, contains: (Vector3) -> boolean) -> (),
 	grab: (player: Player, model: unknown, guest: boolean) -> Item?, -- returns it if it needs a second person
+	holding: (player: Player) -> boolean,
 	aim: (player: Player, at: unknown) -> (), -- where the second person is pointing
 	drop: (player: Player, at: unknown) -> (),
 	forget: (player: Player) -> (),
@@ -305,6 +306,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 	local items: { Item } = {}
 	local held: { [Player]: Item } = {}
+	local departed = false
 	local random = Random.new()
 	local dry, lastSeed, certain = 0, 0, false -- runs since the last rare find
 	local dull = 0 -- swaps since the last one
@@ -312,6 +314,17 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 	local function hit(item: Item)
 		effect(item.def.noise or item.def.risk or "thud", item.part.Position)
+	end
+
+	-- Validate both explicit drops and the replicated pose used on disconnect.
+	local function depotPose(at: CFrame): boolean
+		local p = base:PointToObjectSpace(at.Position)
+		return math.abs(p.X) < Config.LANE_SPACING / 2 and p.Z >= Config.START_Z - 10
+			and p.Z <= Config.STREET_Z and p.Y >= 0 and p.Y <= 60
+			and math.abs(at.RightVector.Magnitude - 1) < 0.01
+			and math.abs(at.UpVector.Magnitude - 1) < 0.01
+			and at.RightVector:Cross(at.UpVector):Dot(-at.LookVector) > 0.99
+			and math.abs(at.LookVector.Magnitude - 1) < 0.01
 	end
 
 	-- Puts it down at `where`, or just above whatever is already there.
@@ -339,6 +352,10 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		params.FilterDescendantsInstances = ignore
 		params.RespectCanCollide = true
 		local at = where or part.CFrame
+		if not depotPose(at) then
+			-- These targets were captured by the server before handing over physics.
+			at = CFrame.new(item.hold.Position) * item.steady.CFrame.Rotation
+		end
 		for _ = 1, 60 do
 			if #workspace:GetPartBoundsInBox(at, part.Size - Vector3.one * 0.1, params) == 0 then
 				break
@@ -607,6 +624,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end,
 
 		clear = function()
+			departed = false
 			folder:ClearAllChildren()
 			table.clear(items)
 			table.clear(held)
@@ -621,7 +639,8 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		inside = function(contains: (Vector3) -> boolean): { Item }
 			local found = {}
 			for _, item in items do
-				if item.part.Parent and not item.broken and contains(item.part.Position) then
+				if (not departed or item.loaded) and item.part.Parent and not item.broken
+					and item.part.CollisionGroup == "Loose" and contains(item.part.Position) then
 					table.insert(found, item)
 				end
 			end
@@ -687,9 +706,10 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 		-- The driver's computer moves the van, so it has to move the cargo as well,
 		-- from the same moment. Split between two computers they shove each other.
-		handTo = function(driver: Player)
+		handTo = function(driver: Player, contains: (Vector3) -> boolean)
 			for _, item in items do
-				if item.part.CollisionGroup == "Loose" and item.part:CanSetNetworkOwnership() then
+				if item.part.CollisionGroup == "Loose" and (not departed or item.loaded)
+					and contains(item.part.Position) and item.part:CanSetNetworkOwnership() then
 					item.part:SetNetworkOwner(driver)
 				end
 			end
@@ -697,11 +717,15 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 		-- Packing is over: nothing can be picked up, and what is aboard counts.
 		depart = function(driver: Player?, loaded: { Item })
+			departed = true
 			for player in table.clone(held) do
 				release(player)
 			end
 			for _, item in items do
 				item.detector.Enabled = false
+				if item.part.CollisionGroup == "Loose" and not table.find(loaded, item) and item.part:CanSetNetworkOwnership() then
+					item.part:SetNetworkOwner(nil)
+				end
 				item.label.Text = ""
 				item.label.Visible = true
 			end
@@ -762,10 +786,15 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			end
 		end,
 
+		holding = function(player: Player): boolean
+			return held[player] ~= nil
+		end,
+
 		grab = function(player: Player, model: unknown, guest: boolean): Item?
 			for _, item in items do
 				local part = item.part
-				if item.model ~= model or not item.detector.Enabled or not (guest or may(player)) or not near(player, part.Position) then
+				if item.model ~= model or not item.detector.Enabled or not (guest or may(player))
+					or not near(player, part.Position) or not depotPose(part.CFrame) then
 					continue
 				end
 				local taken = part:GetAttribute("Holder") ~= nil
@@ -811,7 +840,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		drop = function(player: Player, at: unknown)
 			local item = held[player]
 			local leads = item ~= nil and item.part:GetAttribute("Holder") == player.UserId
-			release(player, if leads and typeof(at) == "CFrame" and near(player, at.Position) and at.Rotation == at.Rotation then at:Orthonormalize() else nil)
+			release(player, if leads and typeof(at) == "CFrame" and near(player, at.Position) and depotPose(at) then at:Orthonormalize() else nil)
 		end,
 
 		forget = function(player: Player)

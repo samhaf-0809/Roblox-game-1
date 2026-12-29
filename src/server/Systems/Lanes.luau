@@ -27,6 +27,7 @@ type Lane = {
 local Lanes = {}
 
 local lanes: { Lane } = {}
+local carrying: { [Player]: Lane } = {}
 local remotes: Folder
 local ready: { Player } = {} -- everyone whose save has loaded, in order of arrival
 local friends: { [Player]: { [Player]: boolean } } = {}
@@ -103,6 +104,7 @@ local function assign()
 end
 
 local function leave(player: Player)
+	carrying[player] = nil
 	local index = table.find(ready, player)
 	if index then
 		table.remove(ready, index)
@@ -252,26 +254,36 @@ function Lanes.start(folder: Folder)
 			lane.round.pick(bought)
 		end
 	end
-	-- No wait between these: a drop that was ignored would leave the thing in the air.
-	Progress.listen("GrabCargo", 0, function(player, model)
+	-- Route a drag to its actual lane. Never throttle the matching release.
+	Progress.listen("GrabCargo", 0.05, function(player, model)
+		if typeof(model) ~= "Instance" or not model:IsA("Model") or not model.Parent then
+			return
+		end
+		local previous = carrying[player]
+		if previous and previous.round and previous.round.holding(player) then
+			return
+		end
 		for _, lane in lanes do
-			if lane.round then
+			if lane.round and model.Parent.Parent == lane.folder then
 				lane.round.grab(player, model)
+				if lane.round.holding(player) then
+					carrying[player] = lane
+				end
+				return
 			end
 		end
 	end)
 	Progress.listen("AimCargo", 0.03, function(player, at)
-		for _, lane in lanes do
-			if lane.round then
-				lane.round.aim(player, at)
-			end
+		local lane = carrying[player]
+		if lane and lane.round then
+			lane.round.aim(player, at)
 		end
 	end)
 	Progress.listen("DropCargo", 0, function(player, at)
-		for _, lane in lanes do
-			if lane.round then
-				lane.round.drop(player, at)
-			end
+		local lane = carrying[player]
+		carrying[player] = nil
+		if lane and lane.round then
+			lane.round.drop(player, at)
 		end
 	end)
 	Progress.listen("RestartRun", 1, function(player)
