@@ -11,7 +11,8 @@ cross from side to side: being hit costs speed and gives the load a jolt. Every 
 builds up as you drive and is kept even after a crash, and the further you get the
 more it pays. Runs with nothing lost build a streak that pays extra, and there is a
 7-day daily reward that grows with your furthest level. Three hourly, three daily and three
-weekly jobs pay extra.
+weekly jobs pay extra: somebody stands by your depot to hand them out, with a "!" overhead
+when there is cash to collect.
 
 Driving fast multiplies what the cargo pays. It starts at x1, climbs with your speed on every
 stretch of road and drops while you crawl. Each vehicle is judged against its own top speed, the

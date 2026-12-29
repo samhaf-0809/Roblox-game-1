@@ -18,6 +18,7 @@ local Carry = require(script:WaitForChild("Carry"))
 local Effects = require(script:WaitForChild("Effects"))
 local Guide = require(script:WaitForChild("Guide"))
 local Hud = require(script:WaitForChild("Hud"))
+local JobGiver = require(script:WaitForChild("JobGiver"))
 local Kit = require(script:WaitForChild("Kit"))
 local Lane = require(script:WaitForChild("Lane"))
 local Menus = require(script:WaitForChild("Menus"))
@@ -141,6 +142,11 @@ Menus.start(gui, {
 Effects.start(Hud.setSpeed)
 Showroom.start()
 Rollers.start()
+JobGiver.start(function()
+	if Menus.openName ~= "Jobs" then
+		Menus.open("Jobs")
+	end
+end, Hud.notice)
 local function fall()
 	workspace.Gravity = Gravity.on(Lane.get("Level"), workspace:GetAttribute("Event"))
 end
@@ -161,6 +167,7 @@ remote("Profile").OnClientEvent:Connect(function(profile: Menus.Profile)
 	latest = profile
 	Menus.refresh(profile) -- the book first, so the HUD knows if it has anything new
 	Hud.setProfile(profile)
+	JobGiver.setProfile(profile)
 	NewTags.setBook(profile.book)
 	Guide.setProfile(profile)
 	if not greeted then
