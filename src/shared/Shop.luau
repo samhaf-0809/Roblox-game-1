@@ -18,12 +18,12 @@ export type Item = {
 }
 
 Shop.list = {
-	{ key = "double", kind = "pass", id = 0, robux = 199, name = "2x Cash", blurb = "Double pay from every delivery, forever" },
-	{ key = "vip", kind = "pass", id = 0, robux = 149, name = "VIP", blurb = "+20% delivery pay, double daily rewards and a VIP crown" },
-	{ key = "starter", kind = "product", id = 0, robux = 49, name = "Starter Pack", blurb = "Pickup, plus 2 levels of Engine, Suspension and Longer bed" },
-	{ key = "trolley", kind = "pass", id = 0, robux = 149, name = "Mega Trolley", blurb = "Grows with every land level you open", vehicle = "trolley" },
-	{ key = "pirate", kind = "pass", id = 0, robux = 249, name = "Pirate Ship", blurb = "The second best ride at sea", vehicle = "pirate" },
-	{ key = "hover", kind = "pass", id = 0, robux = 349, name = "Hover Rocket", blurb = "The second best ride in space", vehicle = "hover" },
+	{ key = "double", kind = "pass", id = 2134742897, robux = 199, name = "2x Cash", blurb = "Double pay from every delivery, forever" },
+	{ key = "vip", kind = "pass", id = 2134629083, robux = 149, name = "VIP", blurb = "+20% delivery pay, double daily rewards and a VIP crown" },
+	{ key = "starter", kind = "product", id = 3754875952, robux = 49, name = "Starter Pack", blurb = "Pickup, plus 2 levels of Engine, Suspension and Longer bed" },
+	{ key = "trolley", kind = "pass", id = 2134912669, robux = 149, name = "Mega Trolley", blurb = "Grows with every land level you open", vehicle = "trolley" },
+	{ key = "pirate", kind = "pass", id = 2134635205, robux = 249, name = "Pirate Ship", blurb = "The second best ride at sea", vehicle = "pirate" },
+	{ key = "hover", kind = "pass", id = 2134852727, robux = 349, name = "Hover Rocket", blurb = "The second best ride in space", vehicle = "hover" },
 } :: { Item }
 
 Shop.VIP_PAY = 1.2
