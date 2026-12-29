@@ -2,6 +2,7 @@
 -- Loads and saves player profiles. One server owns a profile at a time, so
 -- hopping servers can't duplicate or lose anything.
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -46,6 +47,8 @@ Data.saving = true -- false when progress can't be kept (an unpublished place)
 local profiles: { [Player]: Profile } = {}
 local real: { [Player]: Profile } = {} -- while testing, the save to keep instead
 local store: Store? = nil
+type Session = { id: string, writing: boolean, closing: boolean }
+local sessions: { [Player]: Session } = {}
 
 local function fresh(): Profile
 	return { version = VERSION, layout = LAYOUT, cash = 0, runs = 0, gold = false, level = 1, upgrades = {}, fleet = {}, ride = "bicycle", boat = "raft", rocket = "buggy", safeRuns = 0, stars = {}, best = {}, daily = { day = 0, streak = 0 }, jobs = Jobs.fresh(), showroom = { items = {}, held = 0, since = 0 }, book = {}, starter = false, receipts = {} }
@@ -136,26 +139,22 @@ function Data.claim(from: Store, key: string, owner: string, now: number): (Prof
 	return saved.profile, nil
 end
 
--- Writes a profile back, unless another server has taken it since. True once it is in.
-function Data.write(to: Store, key: string, owner: string, now: number, profile: Profile, release: boolean): boolean
+-- Only claim can take an unlocked record. The second result distinguishes lost
+-- ownership from a temporary store failure.
+function Data.write(to: Store, key: string, owner: string, now: number, profile: Profile, release: boolean): (boolean, boolean)
 	local ok, saved = retry(function()
 		return to:UpdateAsync(key, function(old: any)
-			if old and old.owner and old.owner ~= owner then
+			if not old or old.owner ~= owner then
 				return nil
 			end
 			return { owner = if release then nil else owner, time = now, profile = profile }
 		end)
 	end)
-	return ok and saved ~= nil
+	return ok and saved ~= nil, ok and saved == nil
 end
 
 local function keyOf(player: Player): string
 	return `player_{player.UserId}`
-end
-
--- Studio gives every session an empty JobId.
-local function owner(): string
-	return if game.JobId ~= "" then game.JobId else "studio"
 end
 
 function Data.get(player: Player): Profile?
@@ -167,14 +166,20 @@ function Data.load(player: Player): Profile?
 		profiles[player] = fresh()
 		return profiles[player]
 	end
+	-- A rejoin on this very server must not reuse the previous claim.
+	local id = HttpService:GenerateGUID(false)
 	for attempt = 1, 5 do
-		local profile, problem = Data.claim(store, keyOf(player), owner(), os.time())
+		if not player.Parent then
+			return nil
+		end
+		local profile, problem = Data.claim(store, keyOf(player), id, os.time())
 		if profile then
 			if not player.Parent then
-				Data.write(store, keyOf(player), owner(), os.time(), profile, true)
+				Data.write(store, keyOf(player), id, os.time(), profile, true)
 				return nil
 			end
 			Rules.settle(profile.showroom, os.time(), true) -- everything since the last save was time away
+			sessions[player] = { id = id, writing = false, closing = false }
 			profiles[player] = profile
 			return profile
 		end
@@ -231,14 +236,51 @@ function Data.reset(player: Player)
 end
 
 local function save(player: Player, release: boolean): boolean
-	local profile = Data.real(player)
-	local kept = false
-	if profile and store then
-		Rules.settle(profile.showroom, os.time(), false) -- so the time since then counts as away
-		kept = Data.write(store, keyOf(player), owner(), os.time(), profile, release)
+	local session, target = sessions[player], store
+	if not session or not target then
+		if release then
+			profiles[player], real[player] = nil, nil
+		end
+		return false
 	end
+	-- PlayerRemoving and BindToClose may overlap. Wait for the first release.
+	if session.closing then
+		while release and sessions[player] == session do
+			task.wait()
+		end
+		return false
+	end
+	session.closing = release
+	while session.writing do
+		task.wait()
+	end
+	local profile = Data.real(player)
+	if not profile or sessions[player] ~= session or (session.closing and not release) then
+		return false
+	end
+	session.writing = true
+	Rules.settle(profile.showroom, os.time(), false)
+	local snapshot = copy(profile)
+	local kept, lost = Data.write(target, keyOf(player), session.id, os.time(), snapshot, release)
 	if release then
-		profiles[player], real[player] = nil, nil
+		-- Keep the final snapshot during short outages. Never retry a lost claim.
+		for attempt = 1, 3 do
+			if kept or lost then
+				break
+			end
+			task.wait(attempt * 2)
+			kept, lost = Data.write(target, keyOf(player), session.id, os.time(), snapshot, true)
+		end
+		if not kept then
+			warn(`Final save unconfirmed for {keyOf(player)}`)
+		end
+	end
+	session.writing = false
+	if release or lost then
+		sessions[player], profiles[player], real[player] = nil, nil, nil
+		if lost and player.Parent and not release then
+			player:Kick("Your save session ended. Please rejoin to protect your progress.")
+		end
 	end
 	return kept
 end
@@ -276,7 +318,7 @@ function Data.start()
 	end)
 	game:BindToClose(function()
 		local waiting = 0
-		for player in profiles do
+		for player in table.clone(profiles) do
 			waiting += 1
 			task.spawn(function()
 				save(player, true)
