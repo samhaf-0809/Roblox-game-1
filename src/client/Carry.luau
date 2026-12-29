@@ -115,7 +115,9 @@ local function put(load: Load)
 		load.sent = true
 		load.askedAt = os.clock()
 		drop:FireServer(load.down)
-		load.part.CollisionGroup = "Loose" -- as the server will; until then it couldn't be picked up again
+		if load.part.CollisionGroup == "Held" then
+			load.part.CollisionGroup = "Loose" -- as the server will; until then it couldn't be picked up again
+		end
 	end
 end
 
@@ -132,13 +134,21 @@ local function step(dt: number)
 	for part, load in loads do
 		if not part:IsDescendantOf(workspace) or (part:GetAttribute("Drops") or 0) > load.drops then
 			loads[part] = nil -- gone, or put down
+		elseif part:GetAttribute("Helper") == me.UserId and part:GetAttribute("Holder") ~= me.UserId then
+			-- Both grabbed it at once and the other one was first, so this is the helping end.
+			loads[part] = nil
+			if current == load then
+				current, helping = nil, load
+			elseif not load.sent then
+				drop:FireServer()
+			end
 		elseif part:GetAttribute("Holder") ~= me.UserId and os.clock() - load.askedAt > PATIENCE then
 			part.CFrame = load.home -- the server said no
 			loads[part] = nil
 		elseif part:GetAttribute("Big") and not part:GetAttribute("Helper") then
 			if load.down then -- gave up before anyone took the other end
-				drop:FireServer()
-				loads[part] = nil
+				load.down = part.CFrame
+				put(load)
 			end
 		else
 			local goal = load.down or target(load)
@@ -232,6 +242,8 @@ function Carry.start()
 			elseif helping and helping.part == part then
 				helping = nil
 				drop:FireServer()
+			elseif part:GetAttribute("Holder") == me.UserId and not loads[part] then
+				drop:FireServer() -- the other one let go just as this one took hold
 			end
 		end)
 	end

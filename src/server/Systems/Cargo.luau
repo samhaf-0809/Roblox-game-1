@@ -413,7 +413,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		local size = def.size * (if rare then rare.scale else 1)
 		local model, part = buildModel(name, def, rare)
 		part.Anchored = true
-		model:PivotTo(base * CFrame.new(spot + Vector3.yAxis * (size.Y / 2 + 0.1)))
+		model:PivotTo(base * CFrame.new(spot + Vector3.yAxis * (size.Y / 2 + 0.1)) * CFrame.Angles(0, if def.big then math.pi else 0, 0)) -- big ones face whoever walks up
 		local middle = Instance.new("Attachment")
 		middle.Parent = part
 		local hold = Instance.new("AlignPosition")
