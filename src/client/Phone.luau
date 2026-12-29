@@ -57,7 +57,7 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 		return frame
 	end
 
-	local side = group(UDim2.fromOffset(190, 380), UDim2.fromOffset(2, 6), Vector2.zero, 0.58)
+	local side = group(UDim2.fromOffset(190, 380), UDim2.fromOffset(2, 6), Vector2.zero, 0.50)
 	for index, tile in parts.tiles do
 		tile.Parent = side
 		-- A fifth row would be under the thumbstick, so the shop and the owner's go up top.
