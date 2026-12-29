@@ -61,6 +61,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local van: Van.Van? = nil
 	local order: Orders.Order? = nil
 	local crew: { Player } = {} -- friends who were aboard as it set off
+	local packedCount = 0
 	local event: EventKinds.Kind? = nil -- the timed event this run set off in
 	local madeAt, startedAt = 0, 0
 	local checkTravel: (Vector3, number, number) -> boolean
@@ -91,6 +92,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 
 	local function setPhase(new: string)
 		phase = new
+		if new ~= "Driving" then
+			Data.setMissingCargo(owner, false)
+		end
 		show("Phase", new)
 	end
 
@@ -112,7 +116,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 
 	-- Whoever helped get the big delivery aboard can ride along and get paid, friend or not.
 	local function mayRide(player: Player): boolean
-		return may(player) or (player == mate and bigAboard())
+		return player ~= owner and (may(player) or (player == mate and bigAboard()))
 	end
 
 	local function newVan(): (Vehicles.Vehicle, Vehicles.Stats)
@@ -365,7 +369,11 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		}
 		local results = remotes:FindFirstChild("Result") :: RemoteEvent
 		results:FireClient(owner, result)
+		local arrivedCrew = current.riders()
 		for _, friend in crew do
+			if not table.find(arrivedCrew, friend) then
+				continue
+			end
 			if friend.Parent and Data.isTesting(owner) then
 				Progress.notice(friend, `{owner.DisplayName} is testing, so that run doesn't pay`)
 			elseif friend.Parent then
@@ -439,7 +447,13 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				event = Events.current()
 				bookPay = Progress.bookPay(owner)
 				current.setOff()
-				crew = current.riders()
+				packedCount = #loaded
+				table.clear(crew)
+				for _, rider in current.riders() do
+					if mayRide(rider) and not table.find(crew, rider) then
+						table.insert(crew, rider)
+					end
+				end
 				cargo.depart(if current.seat.Occupant then owner else nil, loaded)
 				setPhase("Driving")
 				Steps.mark(owner, "Set off")
@@ -455,6 +469,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			end
 			return
 		end
+		Data.setMissingCargo(owner, #loaded < packedCount)
 		local ahead = pickup
 		if ahead and position.Z - current.chassis.Size.Z / 2 <= ahead.z then
 			pickup = nil

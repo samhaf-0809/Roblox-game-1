@@ -82,6 +82,15 @@ assert(data._save(player, true), "failed to recover after outage")
 assert(record.profile.cash == 300 and not record.owner)
 
 local third = assert(data.load(player))
+third.safeRuns = 4
+data.setMissingCargo(player, true)
+assert(data.saveNow(player) and record.profile.safeRuns == 4)
+data.setMissingCargo(player, false)
+assert(data._save(player, true) and record.profile.safeRuns == 4)
+assert(data.load(player))
+data.setMissingCargo(player, true)
+assert(data._save(player, true) and record.profile.safeRuns == 0)
+third = assert(data.load(player))
 local previous = record.owner
 assert(data.claim(mock, key, "other", record.time + 181))
 assert(not data.write(mock, key, previous, os.time(), third, false))

@@ -47,7 +47,7 @@ Data.saving = true -- false when progress can't be kept (an unpublished place)
 local profiles: { [Player]: Profile } = {}
 local real: { [Player]: Profile } = {} -- while testing, the save to keep instead
 local store: Store? = nil
-type Session = { id: string, writing: boolean, closing: boolean }
+type Session = { id: string, writing: boolean, closing: boolean, missingCargo: boolean }
 local sessions: { [Player]: Session } = {}
 
 local function fresh(): Profile
@@ -179,7 +179,7 @@ function Data.load(player: Player): Profile?
 				return nil
 			end
 			Rules.settle(profile.showroom, os.time(), true) -- everything since the last save was time away
-			sessions[player] = { id = id, writing = false, closing = false }
+			sessions[player] = { id = id, writing = false, closing = false, missingCargo = false }
 			profiles[player] = profile
 			return profile
 		end
@@ -235,6 +235,15 @@ function Data.reset(player: Player)
 	end
 end
 
+-- A disconnect with all cargo intact keeps the streak. Track the last
+-- observed load separately so a momentary bounce never changes live pay.
+function Data.setMissingCargo(player: Player, missing: boolean)
+	local session = sessions[player]
+	if session and not real[player] and not session.closing then
+		session.missingCargo = missing
+	end
+end
+
 local function save(player: Player, release: boolean): boolean
 	local session, target = sessions[player], store
 	if not session or not target then
@@ -261,6 +270,9 @@ local function save(player: Player, release: boolean): boolean
 	session.writing = true
 	Rules.settle(profile.showroom, os.time(), false)
 	local snapshot = copy(profile)
+	if release and session.missingCargo then
+		snapshot.safeRuns = 0
+	end
 	local kept, lost = Data.write(target, keyOf(player), session.id, os.time(), snapshot, release)
 	if release then
 		-- Keep the final snapshot during short outages. Never retry a lost claim.

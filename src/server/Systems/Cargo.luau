@@ -20,7 +20,6 @@ export type Item = {
 	detector: DragDetector,
 	hold: AlignPosition, -- carries it while somebody has hold of it
 	steady: AlignOrientation,
-	loaded: boolean, -- was in the van when it set off
 	broken: boolean,
 	danger: number, -- 0 to 100: cracks in glass, heat in a bomb
 	velocity: Vector3,
@@ -306,7 +305,9 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 	local items: { Item } = {}
 	local held: { [Player]: Item } = {}
-	local departed = false
+	-- Nil while packing. During a drive, only this fixed list can earn money
+	-- or needs per-frame physics checks.
+	local manifest: { Item }? = nil
 	local random = Random.new()
 	local dry, lastSeed, certain = 0, 0, false -- runs since the last rare find
 	local dull = 0 -- swaps since the last one
@@ -459,7 +460,6 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			detector = Instance.new("DragDetector"),
 			hold = hold,
 			steady = steady,
-			loaded = false,
 			broken = false,
 			danger = 0,
 			velocity = Vector3.zero,
@@ -507,9 +507,9 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		blast.Position = centre
 		blast.Parent = workspace
 		hit(bomb)
-		for _, item in items do
+		for _, item in manifest or {} do
 			local offset = item.part.Position - centre
-			if item ~= bomb and item.loaded and offset.Magnitude < 22 then
+			if item ~= bomb and item.part.Parent and offset.Magnitude < 22 then
 				local flat = Vector3.new(offset.X, 0, offset.Z)
 				local away = if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis
 				kick(item.part, away * random:NextNumber(14, 26) + Vector3.yAxis * random:NextNumber(38, 54))
@@ -624,13 +624,14 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end,
 
 		clear = function()
-			departed = false
+			manifest = nil
 			folder:ClearAllChildren()
 			table.clear(items)
 			table.clear(held)
 		end,
 
 		destroy = function()
+			manifest = nil
 			table.clear(items)
 			table.clear(held)
 			folder:Destroy()
@@ -638,8 +639,8 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 		inside = function(contains: (Vector3) -> boolean): { Item }
 			local found = {}
-			for _, item in items do
-				if (not departed or item.loaded) and item.part.Parent and not item.broken
+			for _, item in manifest or items do
+				if item.part.Parent and not item.broken
 					and item.part.CollisionGroup == "Loose" and contains(item.part.Position) then
 					table.insert(found, item)
 				end
@@ -648,13 +649,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		end,
 
 		loadedItems = function(): { Item }
-			local loaded = {}
-			for _, item in items do
-				if item.loaded then
-					table.insert(loaded, item)
-				end
-			end
-			return loaded
+			return manifest or {}
 		end,
 
 		big = function(): Item?
@@ -707,8 +702,8 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		-- The driver's computer moves the van, so it has to move the cargo as well,
 		-- from the same moment. Split between two computers they shove each other.
 		handTo = function(driver: Player, contains: (Vector3) -> boolean)
-			for _, item in items do
-				if item.part.CollisionGroup == "Loose" and (not departed or item.loaded)
+			for _, item in manifest or items do
+				if item.part.CollisionGroup == "Loose"
 					and contains(item.part.Position) and item.part:CanSetNetworkOwnership() then
 					item.part:SetNetworkOwner(driver)
 				end
@@ -717,7 +712,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 		-- Packing is over: nothing can be picked up, and what is aboard counts.
 		depart = function(driver: Player?, loaded: { Item })
-			departed = true
+			manifest = table.clone(loaded)
 			for player in table.clone(held) do
 				release(player)
 			end
@@ -730,8 +725,10 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 				item.label.Visible = true
 			end
 			for _, item in loaded do
-				item.loaded = true
-				ballast(item, parent:GetAttribute("Level"), true)
+				local level = parent:GetAttribute("Level")
+				if level and Levels.list[level].gravity then
+					ballast(item, level, true)
+				end
 				item.velocity = item.part.AssemblyLinearVelocity
 				item.nextHop = os.clock() + random:NextNumber(Config.CHICKEN_HOP_SECONDS[1], Config.CHICKEN_HOP_SECONDS[2])
 				if item.part:CanSetNetworkOwnership() then
@@ -742,14 +739,21 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 		-- Runs every frame while driving.
 		risks = function(dt: number, contains: (Vector3) -> boolean)
+			if not manifest then
+				return
+			end
 			local now = os.clock()
 			local level = parent:GetAttribute("Level")
-			for _, item in items do
-				if item.loaded and item.part.Parent then
+			local lowGravity = level and Levels.list[level].gravity
+			for _, item in manifest do
+				if not item.part.Parent then
+					continue
+				end
+				if lowGravity then
 					ballast(item, level, contains(item.part.Position))
 				end
 				local risk = item.def.risk
-				if not risk or not item.loaded or item.broken then
+				if not risk or item.broken then
 					continue
 				end
 				local velocity = item.part.AssemblyLinearVelocity
