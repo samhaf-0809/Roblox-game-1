@@ -116,7 +116,7 @@ function Hud.setProfile(profile: Menus.Profile)
 	end
 	local part = if price > 0 then math.clamp(profile.cash / price, 0, 1) else 1
 	goalName.Text = if price > 0 then `Next: {name}` else "You own everything!"
-	goalPrice.Text = if price == 0 then "MAX" elseif part == 1 then "READY!" else `${Kit.number(profile.cash)} / ${Kit.number(price)}`
+	goalPrice.Text = if price == 0 then "MAX" elseif part == 1 then "READY!" else (if Kit.phone then "" else `${Kit.number(profile.cash)} / `) .. `${Kit.number(price)}`
 	goalFill.BackgroundColor3 = if part == 1 then C.green else C.blue
 	TweenService:Create(goalFill, TweenInfo.new(0.5), { Size = UDim2.fromScale(part, 1) }):Play()
 end
@@ -287,7 +287,7 @@ local function events(gui: ScreenGui): { [string]: any }
 			clock.Text = text
 			waiting.Text = `Next event {text}`
 			local swapIn = math.ceil((Lane.get("SwapAt") or 0) - workspace:GetServerTimeNow())
-			swap.Visible = Lane.get("Phase") == "Packing" and swapIn >= 0
+			swap.Visible = Lane.get("Phase") == "Packing" and swapIn >= 0 and (swapIn <= 5 or not Kit.phone)
 			swap.Text = `New cargo in {swapIn}`
 			swap.TextColor3 = if swapIn <= 5 then C.white else C.yellow
 			task.wait(0.25)
@@ -303,7 +303,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	local side = Kit.box(gui, UDim2.fromOffset(290, 250), UDim2.new(0, 14, 0.54, 0), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) })
 	Kit.fit(gui, side, 960, 600)
 	local tiles = {}
-	for index, menu in { { "Levels", "map", C.green }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Book", "book", C.red }, { "Daily", "gift", C.blue }, { "Jobs", "clipboard", C.orange }, { "Showroom", "stand", C.pink } } do
+	for index, menu in { { "Levels", "map", Color3.fromRGB(24, 176, 196) }, { "Garage", "wrench", C.orange }, { "Vehicles", "van", C.purple }, { "Book", "book", C.red }, { "Daily", "gift", C.blue }, { "Jobs", "clipboard", Color3.fromRGB(196, 110, 50) }, { "Showroom", "stand", C.pink } } do
 		local name = menu[1] :: string
 		local tile = Kit.tile(side, name, menu[2] :: string, 90, menu[3] :: Color3, function()
 			Menus.open(name)
@@ -324,7 +324,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 	local admin = Kit.tile(side, "Admin", "wrench", 90, C.red, function()
 		Menus.open("Admin")
 	end, { Position = UDim2.fromOffset(400, 100) })
-	table.insert(tiles, Kit.tile(side, "Invite", "friends", 90, C.green, actions.invite, { Position = UDim2.fromOffset(300, 100) }))
+	table.insert(tiles, Kit.tile(side, "Invite", "friends", 90, C.yellow, actions.invite, { Position = UDim2.fromOffset(300, 100) }))
 	local shop = Kit.tile(side, "Shop", "bag", 90, C.green, function()
 		Menus.open("Shop")
 	end, { Position = UDim2.fromOffset(400, 0) })
