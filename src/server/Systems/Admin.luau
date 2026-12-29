@@ -3,6 +3,7 @@
 -- save, so nothing done here is ever kept: it comes back on leaving, or when asked.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Book = require(Shared:WaitForChild("Book"))
@@ -28,6 +29,10 @@ local MOST_CASH = 1e12
 
 -- The client only hides the button. This is what keeps everyone else out.
 function Admin.allowed(userId: number): boolean
+	-- Local place files have no creator ID.
+	if RunService:IsStudio() and game.PlaceId == 0 and game.CreatorId == 0 then
+		return userId == 46829248
+	end
 	return game.CreatorType == Enum.CreatorType.User and userId == game.CreatorId
 end
 
