@@ -19,7 +19,7 @@ local tr,ln='',-1 local c c=game:GetService('RunService').Heartbeat:Connect(func
 def race(specs,walls=None,seed=1,limit=58):
     sp=[s.split(',') for s in specs]
     S("workspace:SetAttribute('Bots','') workspace:SetAttribute('Bots','%s') task.wait(1.4)"%','.join(a+':'+b for a,b,*_ in sp))
-    wall={'bicycle':1.9,'saloon':2.0,'pickup':2.6,'van':5.8,'truck':5.2,'raft':1.1,'speedboat':2.4,'ship':3,'monster':4.4,'hovercraft':3.2,'buggy':1.6,'shuttle':2.8,'freighter':4,'trolley':5,'pirate':3.4,'hover':3.4}
+    wall={'bicycle':1.9,'saloon':2.0,'pickup':2.6,'van':5.8,'truck':5.2,'raft':1.1,'speedboat':2.4,'ship':3,'monster':4.95,'hovercraft':3.6,'buggy':1.6,'shuttle':2.8,'freighter':4,'trolley':5.05,'pirate':3.4,'hover':3.4}
     code=''
     for i,(a,b,t) in enumerate(sp):
         f=FILL.replace('SITBOT',SITBOT.replace('Lane1','LaneN')).replace('LaneN','Lane%d'%(i+2)).replace('WALL',str((walls or 0)+wall[a])).replace('SEED',str(seed*10+i))

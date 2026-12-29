@@ -168,7 +168,7 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 		tools.Position = UDim2.new(1, if small then -105 else -182, 1, if small then -20 else -90)
 		dial.Position = UDim2.new(1, if small then -14 else -65, 1, if small then -98 else -220)
 		-- The shop shares the speedometer's spot: one shows while packing, the other while driving.
-		shopSide.Position = dial.Position
+		shopSide.Position = dial.Position - UDim2.fromOffset(0, 8) -- clear of the buttons under it
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)

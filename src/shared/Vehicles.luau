@@ -73,13 +73,13 @@ Vehicles.list = {
 	},
 	{
 		id = "monster", name = "Monster Truck", icon = "👹", blurb = "Huge wheels. Bumps? What bumps?", price = 130000, color = rgb(140, 220, 30),
-		width = 9.4, length = 31, bedFrom = 10.2, topSpeed = 62, bonus = 1.2, acceleration = 17, soft = 1.45, walls = 4.95, stretch = 1.1, wheel = 4, drop = 1.7, fat = 2.6, steady = 2,
-		axles = { { front = 4.6, x = 6.2, steers = true }, { back = 5, x = 6.2 } }, seat = Vector3.new(-1.9, 0.6, 7.9), items = 13,
+		width = 9.8, length = 32.6, bedFrom = 10.2, topSpeed = 62, bonus = 1.6, acceleration = 17, soft = 1.45, walls = 4.95, stretch = 1.1, wheel = 4, drop = 1.7, fat = 2.6, steady = 2.5,
+		axles = { { front = 4.6, x = 6.2, steers = true }, { back = 5, x = 6.2 } }, seat = Vector3.new(-1.9, 0.6, 7.9), items = 15,
 	},
 	{
 		id = "trolley", name = "Mega Trolley", icon = "🛒", blurb = "Grows with every land level you open.", price = 0, pass = "trolley", covered = true, color = rgb(255, 84, 176),
-		width = 10, length = 27.9, bedFrom = 7.6, topSpeed = 57, bonus = 1.1, acceleration = 15, soft = 1.4, walls = 5.05, stretch = 1.1, wheel = 1.6, drop = 1.2,
-		axles = { { front = 3, x = 4.3, steers = true }, { back = 3, x = 4.3 } }, seat = Vector3.new(0, 1.1, 4.4), items = 13,
+		width = 10, length = 29.1, bedFrom = 7.6, topSpeed = 57, bonus = 1.3, acceleration = 15, soft = 1.4, walls = 5.05, stretch = 1.1, wheel = 1.6, drop = 1.2,
+		axles = { { front = 3, x = 4.3, steers = true }, { back = 3, x = 4.3 } }, seat = Vector3.new(0, 1.1, 4.4), items = 14,
 		small = { length = 18, topSpeed = 39, acceleration = 12, bonus = 0.6, walls = 2.6, items = 6 },
 	},
 	{
@@ -99,12 +99,12 @@ Vehicles.list = {
 	},
 	{
 		id = "hovercraft", name = "Hovercraft", icon = "💨", blurb = "As big as a ship, and much faster.", price = 10000000, world = "water", floats = true, color = rgb(255, 150, 40),
-		width = 12.4, length = 32, bedFrom = 9.2, topSpeed = 68, bonus = 1.1, acceleration = 16, soft = 1.7, walls = 3.2, stretch = 1.3, wheel = 2.2,
+		width = 12.4, length = 33.4, bedFrom = 9.2, topSpeed = 68, bonus = 1.5, acceleration = 16, soft = 1.75, walls = 3.6, stretch = 1.3, wheel = 2.2,
 		axles = { { front = 3.4, steers = true }, { back = 15 }, { back = 5 } }, seat = Vector3.new(0, 1.2, 5.2), items = 14,
 	},
 	{
 		id = "pirate", name = "Pirate Ship", icon = "🏴‍☠️", blurb = "Deep hold, big sail. Arr!", price = 0, pass = "pirate", covered = true, world = "water", floats = true, color = rgb(150, 84, 44),
-		width = 12, length = 34.3, bedFrom = 11, topSpeed = 64, bonus = 1.05, acceleration = 14, soft = 1.65, walls = 3.2, stretch = 1.3, wheel = 2.2,
+		width = 12, length = 34.3, bedFrom = 11, topSpeed = 64, bonus = 1.15, acceleration = 14, soft = 1.65, walls = 3.4, stretch = 1.3, wheel = 2.2,
 		axles = { { front = 3.4, steers = true }, { back = 16 }, { back = 5 } }, seat = Vector3.new(0, 2.7, 6.4), items = 13,
 	},
 	{

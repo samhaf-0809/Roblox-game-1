@@ -16,7 +16,7 @@ local me = Players.LocalPlayer
 local rgb = Color3.fromRGB
 
 -- In lane coordinates: by the near corner of the depot, a few steps from where you arrive.
-local SPOT = Vector3.new(22, 0.35, 31)
+local SPOT = Vector3.new(17, 0.35, 30)
 local FACING = Vector3.new(0, 0.35, 36) -- the spawn pad
 
 local JobGiver = {}
@@ -57,7 +57,7 @@ local function build(open: () -> ()): Model
 		part("Line", Vector3.new(0.65, 0.09, 0.02), Vector3.new(1.3, 2.95 - row * 0.3, -0.76), C.ink)
 	end
 	model.PrimaryPart = torso
-	model.WorldPivot = CFrame.new() -- between the feet
+	torso.PivotOffset = CFrame.new(0, -3, 0) -- between the feet
 
 	local tag = Kit.make("BillboardGui", { Size = UDim2.fromScale(5, 3.6), StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0), MaxDistance = 120 }, torso) :: BillboardGui
 	mark = Kit.box(tag, UDim2.fromScale(0.34, 0.47), UDim2.fromScale(0.5, 0), C.red, { AnchorPoint = Vector2.new(0.5, 0), SizeConstraint = Enum.SizeConstraint.RelativeXY, Visible = false })
