@@ -56,8 +56,12 @@ Menus.openName = nil :: string?
 local panels: { [string]: Frame } = {}
 local refreshers: { (Profile) -> () } = {}
 local shade: Frame
+export type Offer = { index: number, name: string, rare: string?, cost: number, slot: number?, oldName: string?, oldRare: string?, oldValue: number? }
+local replacement: Offer? = nil
+local refreshTrade: () -> ()
 
 function Menus.close()
+	replacement = nil
 	if Menus.openName then
 		panels[Menus.openName].Visible = false
 		Menus.openName = nil
@@ -75,6 +79,12 @@ function Menus.open(name: string)
 	shade.Visible = true
 	panels[name].Visible = true
 	Kit.rise(panels[name])
+end
+
+function Menus.replace(offer: Offer)
+	Menus.open("Showroom")
+	replacement = offer
+	refreshTrade()
 end
 
 function Menus.isUnlocked(profile: Profile, index: number): boolean
@@ -426,13 +436,14 @@ local function daily(holder: Instance, claim: () -> ())
 end
 
 -- The rare finds you kept, what they earn, and what's waiting.
-local function showroom(holder: Instance, sell: (number) -> (), collect: () -> ())
+local function showroom(holder: Instance, sell: (number) -> (), collect: () -> (), replace: (Offer) -> ())
 	local panel, content = Kit.panel(holder, "Showroom", "stand", C.pink, 830, 500, Menus.close)
 	panels.Showroom = panel
 	local cards = Kit.box(content, UDim2.new(1, 0, 0, 324), UDim2.new(), C.ink, { BackgroundTransparency = 1 })
 	local line = Kit.text(content, "", 23, UDim2.fromOffset(490, 52), UDim2.fromOffset(4, 340), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 	local button = Kit.button(content, "COLLECT", 27, UDim2.fromOffset(280, 54), UDim2.new(1, -284, 0, 338), C.green, collect)
 	local current: Rules.Showroom? = nil
+	local buttons: { [number]: TextButton } = {}
 	local function count()
 		if not current then
 			return
@@ -441,9 +452,33 @@ local function showroom(holder: Instance, sell: (number) -> (), collect: () -> (
 		local waiting = math.floor(Rules.waiting(current.held, rate, current.since, workspace:GetServerTimeNow()))
 		local full = rate > 0 and waiting >= math.floor(rate * Config.SHOW_HOURS * 60)
 		line.Text = if #current.items == 0 then "Deliver a rare find, then press KEEP" elseif full then "Full! Collect to start earning again" else `Earning ${Kit.number(rate)} a minute, half while you're away`
+		if replacement then
+			line.Text = `Swap one for {replacement.rare} {replacement.name} (${Kit.number(replacement.cost)})`
+		end
 		Kit.setButton(button, `COLLECT ${Kit.number(waiting)}`, if waiting > 0 then C.green else C.grey)
 		button.Interactable = waiting > 0
 	end
+	refreshTrade = function()
+		if not current then
+			return
+		end
+		for slot, control in buttons do
+			local value = current.items[slot].value
+			if replacement then
+				local net = value - replacement.cost
+				Kit.setButton(control, `SWAP {if net < 0 then "-" else "+"}${Kit.number(math.abs(net))}`, C.orange)
+			else
+				Kit.setButton(control, `SELL ${Kit.number(value)}`, C.red)
+			end
+		end
+		count()
+	end
+	panel:GetPropertyChangedSignal("Visible"):Connect(refreshTrade)
+	me:GetAttributeChangedSignal("Kept"):Connect(function()
+		if replacement then
+			Menus.close()
+		end
+	end)
 	local shown = ""
 	table.insert(refreshers, function(profile)
 		current = profile.showroom
@@ -457,6 +492,7 @@ local function showroom(holder: Instance, sell: (number) -> (), collect: () -> (
 		end
 		shown = now
 		cards:ClearAllChildren()
+		table.clear(buttons)
 		-- Most valuable first. The server knows each by its place in its own list.
 		local order: { number } = {}
 		for index in profile.showroom.items do
@@ -476,13 +512,20 @@ local function showroom(holder: Instance, sell: (number) -> (), collect: () -> (
 				Kit.text(card, string.upper(piece.rare), 19, UDim2.fromOffset(136, 24), UDim2.fromOffset(112, 8), C.yellow)
 				Kit.text(card, piece.name, 20, UDim2.fromOffset(136, 28), UDim2.fromOffset(112, 32))
 				Kit.text(card, `+${Kit.number(piece.value * Config.SHOW_RATE)} a min`, 17, UDim2.fromOffset(136, 24), UDim2.fromOffset(112, 62), Color3.fromRGB(170, 255, 90))
-				Kit.button(card, `SELL ${Kit.number(piece.value)}`, 18, UDim2.fromOffset(130, 40), UDim2.fromOffset(114, 98), C.red, function()
-					sell(choice)
+				buttons[choice] = Kit.button(card, `SELL ${Kit.number(piece.value)}`, 18, UDim2.fromOffset(130, 40), UDim2.fromOffset(114, 98), C.red, function()
+					if replacement then
+						local offer = table.clone(replacement)
+						offer.slot, offer.oldName, offer.oldRare, offer.oldValue = choice, piece.name, piece.rare, piece.value
+						replace(offer)
+					else
+						sell(choice)
+					end
 				end)
 			else
 				Kit.text(card, "EMPTY", 26, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0.5, -20), Color3.fromRGB(196, 198, 212))
 			end
 		end
+		refreshTrade()
 	end)
 	task.spawn(function()
 		while true do
@@ -500,7 +543,7 @@ function Menus.refresh(profile: Profile)
 	end
 end
 
-function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), claimJob: (string) -> (), sell: (number) -> (), collect: () -> (), admin: (string) -> () })
+function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: (number) -> (), buy: (string) -> (), buyVehicle: (string) -> (), useVehicle: (string) -> (), claim: () -> (), claimJob: (string) -> (), sell: (number) -> (), replace: (Offer) -> (), collect: () -> (), admin: (string) -> () })
 	shade = Kit.box(gui, UDim2.new(1, 0, 1, 200), UDim2.fromOffset(0, -100), C.ink, { BackgroundTransparency = 0.5, Visible = false, ZIndex = 5 })
 	local holder = Kit.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.ink, { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
 	shade:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -523,7 +566,7 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	vehicles(holder, actions.buyVehicle, use)
 	garage(holder, actions.buy)
 	daily(holder, actions.claim)
-	showroom(holder, actions.sell, actions.collect)
+	showroom(holder, actions.sell, actions.collect, actions.replace)
 	local bookPanel, bookRefresh = Book.build(holder, Menus.close)
 	panels.Book = bookPanel
 	table.insert(refreshers, bookRefresh)

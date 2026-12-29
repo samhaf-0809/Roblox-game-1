@@ -44,7 +44,7 @@ local Results = {}
 
 local panel: Frame
 local content: Frame
-type Actions = { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> (), keep: (number) -> (), full: () -> boolean }
+type Actions = { again: () -> (), buyLevel: (number) -> (), buy: (string) -> (), open: (string) -> (), keep: (Menus.Offer) -> (), full: () -> boolean }
 local actions: Actions
 local shown = 0
 
@@ -108,9 +108,11 @@ function Results.show(result: Result, profile: Menus.Profile?)
 			local cost = item.cost
 			local keep
 			keep = Kit.button(list, `KEEP FOR ${Kit.number(cost)}: +${Kit.number(item.value * Config.SHOW_RATE)} A MIN`, 19, UDim2.new(1, -26, 0, 40), UDim2.new(), C.orange, function()
-				actions.keep(index)
+				local offer = { index = index, name = item.name, rare = item.rare, cost = cost }
 				if actions.full() then
-					actions.open("Showroom") -- once something is sold, this goes in by itself
+					Menus.replace(offer)
+				else
+					actions.keep(offer)
 				end
 			end, { LayoutOrder = index * 2 + 1 })
 			Kit.pulse(keep, true)

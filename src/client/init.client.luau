@@ -102,8 +102,8 @@ Results.start(gui, {
 		buyUpgrade:FireServer(id)
 	end,
 	open = Menus.open,
-	keep = function(index: number)
-		keepFind:FireServer(index)
+	keep = function(offer: Menus.Offer)
+		keepFind:FireServer(offer)
 	end,
 	full = function(): boolean
 		return latest ~= nil and #latest.showroom.items >= Config.SHOW_SLOTS
@@ -131,6 +131,9 @@ Menus.start(gui, {
 	end,
 	sell = function(index: number)
 		sellFind:FireServer(index)
+	end,
+	replace = function(offer: Menus.Offer)
+		keepFind:FireServer(offer)
 	end,
 	collect = function()
 		collectShowroom:FireServer()

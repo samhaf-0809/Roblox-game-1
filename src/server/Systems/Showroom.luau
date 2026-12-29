@@ -18,7 +18,6 @@ local Showroom = {}
 
 local rooms: { [Player]: { folder: Folder, base: CFrame } } = {}
 local offers: { [Player]: { [number]: Find } } = {} -- what they may keep from their last run
-local waiting: { [Player]: number } = {} -- the one to put in as soon as there is a space
 
 -- Banks what has been earned so far, before anything about it changes.
 local function settle(show: Rules.Showroom)
@@ -96,7 +95,7 @@ end
 
 -- Their profile was swapped for another one.
 function Showroom.refresh(player: Player)
-	offers[player], waiting[player] = nil, nil
+	offers[player] = nil
 	show(player)
 end
 
@@ -106,38 +105,59 @@ function Showroom.close(player: Player)
 	if built then
 		built:Destroy()
 	end
-	rooms[player], offers[player], waiting[player] = nil, nil, nil
+	rooms[player], offers[player] = nil, nil
 end
 
 -- What a run brought in, by its place in the results.
 function Showroom.offer(player: Player, finds: { [number]: Find })
-	offers[player], waiting[player] = finds, nil
+	offers[player] = finds
 	player:SetAttribute("Kept", "") -- the results screen reads which ones went in
 end
 
-local function keep(player: Player, choice: unknown)
-	local profile = Data.get(player)
-	local find = if typeof(choice) == "number" and offers[player] then offers[player][choice] else nil
-	if not profile or not find then
+-- A replacement is one explicit transaction. No pending purchase survives
+-- closing the showroom, and a failed trade never sells the original piece.
+local function keep(player: Player, request: unknown)
+	if typeof(request) ~= "table" then
 		return
 	end
-	if #profile.showroom.items >= Config.SHOW_SLOTS then
-		waiting[player] = choice :: number
-		local short = find.cost - profile.cash
-		Progress.notice(player, if short > 0 then `Your showroom is full, and you need ${short} more to keep that` else `Full! Sell one and the {find.piece.rare} {find.piece.name} takes its place`)
-	elseif profile.cash < find.cost then
-		waiting[player] = nil
-		Progress.notice(player, `You need ${find.cost - profile.cash} more to keep that`)
-	else
-		offers[player][choice :: number], waiting[player] = nil, nil
-		player:SetAttribute("Kept", `{player:GetAttribute("Kept") or ""}[{choice}]`)
-		settle(profile.showroom)
-		profile.cash -= find.cost
-		table.insert(profile.showroom.items, find.piece)
-		Progress.notice(player, `The {find.piece.rare} {find.piece.name} is in your showroom!`)
-		Progress.send(player)
-		show(player)
+	local args = request :: { [string]: any }
+	local choice = args.index
+	local profile = Data.get(player)
+	local find = if typeof(choice) == "number" and offers[player] then offers[player][choice] else nil
+	if not profile or not find or find.piece.name ~= args.name or find.piece.rare ~= args.rare or find.cost ~= args.cost then
+		return
 	end
+	local items = profile.showroom.items
+	local slot = args.slot
+	local credit = 0
+	if slot ~= nil then
+		local old = if typeof(slot) == "number" then items[slot] else nil
+		if #items ~= Config.SHOW_SLOTS or not old or old.name ~= args.oldName or old.rare ~= args.oldRare or old.value ~= args.oldValue then
+			Progress.notice(player, "Your showroom changed. Choose again.")
+			return
+		end
+		credit = old.value
+	elseif #items >= Config.SHOW_SLOTS then
+		Progress.notice(player, "Your showroom is full. Choose a piece to replace.")
+		return
+	end
+	local short = find.cost - profile.cash - credit
+	if short > 0 then
+		Progress.notice(player, `You need ${short} more to keep that`)
+		return
+	end
+	settle(profile.showroom)
+	offers[player][choice] = nil
+	profile.cash += credit - find.cost
+	if slot then
+		items[slot] = find.piece
+	else
+		table.insert(items, find.piece)
+	end
+	player:SetAttribute("Kept", `{player:GetAttribute("Kept") or ""}[{choice}]`)
+	Progress.notice(player, `The {find.piece.rare} {find.piece.name} is in your showroom!`)
+	Progress.send(player)
+	show(player)
 end
 
 local function sell(player: Player, choice: unknown)
@@ -149,9 +169,6 @@ local function sell(player: Player, choice: unknown)
 		profile.cash += piece.value
 		Progress.send(player)
 		show(player)
-		if waiting[player] then
-			keep(player, waiting[player])
-		end
 	end
 end
 
