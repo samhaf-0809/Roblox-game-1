@@ -12,28 +12,15 @@ local Progress = require(script.Parent:WaitForChild("Progress"))
 
 local Shop = {}
 
-local RECEIPTS = 50 -- how many of the latest ones a save remembers
-
--- Writes a receipt into a save with whatever it paid for. False if it was in there already.
+-- Keep every starter receipt with its grant. An old unresolved purchase may
+-- be retried long after newer purchases. Unknown products must stay pending.
 function Shop.give(profile: Data.Profile, item: Items.Item, receipt: string, now: number): boolean
-	if profile.receipts[receipt] then
+	if item.key ~= "starter" or receipt == "" or profile.receipts[receipt] then
 		return false
 	end
-	if item.key == "starter" then
-		Items.giveStarter(profile)
-		profile.starter = true
-	end
+	Items.giveStarter(profile)
+	profile.starter = true
 	profile.receipts[receipt] = now
-	local count, oldest = 0, receipt
-	for id, when in profile.receipts do
-		count += 1
-		if when < profile.receipts[oldest] then
-			oldest = id
-		end
-	end
-	if count > RECEIPTS then
-		profile.receipts[oldest] = nil
-	end
 	return true
 end
 
@@ -43,7 +30,8 @@ local function receive(receipt: { [string]: any }): Enum.ProductPurchaseDecision
 	local later = Enum.ProductPurchaseDecision.NotProcessedYet
 	local item = Items.byId("product", receipt.ProductId)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
-	if not item or not player then
+	local id = receipt.PurchaseId
+	if not item or item.key ~= "starter" or not player or typeof(id) ~= "string" or id == "" then
 		return later
 	end
 	-- They may still be loading.
@@ -52,22 +40,29 @@ local function receive(receipt: { [string]: any }): Enum.ProductPurchaseDecision
 		task.wait(0.5)
 	end
 	local profile = Data.real(player)
-	if not profile then
+	if not profile or not player.Parent then
 		return later
 	end
-	local id = tostring(receipt.PurchaseId)
 	local new = Shop.give(profile, item, id, os.time())
 	local playing = Data.get(player)
-	if playing and playing ~= profile then
+	if new and playing and playing ~= profile then
 		Shop.give(playing, item, id, os.time()) -- the owner, trying things out on a copy
 	end
-	if new then
+	-- Even a duplicate in memory may be waiting for its first successful save.
+	if not Data.saveNow(player) then
+		if new and player.Parent and Data.get(player) == playing then
+			Progress.send(player)
+			Progress.notice(player, "Your pack is available. Saving the purchase is still pending.")
+		end
+		return later
+	end
+	if new and player.Parent and Data.get(player) == playing then
 		Progress.dress(player)
-		if item.key ~= "starter" or not Progress.ride(player, Items.STARTER.vehicle) then
+		if not Progress.ride(player, Items.STARTER.vehicle) then
 			Progress.notice(player, `Thank you! The {item.name} is yours`)
 		end
 	end
-	return if Data.saveNow(player) then Enum.ProductPurchaseDecision.PurchaseGranted else later
+	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
 -- A crown and "VIP" over their head, for everyone to see.
