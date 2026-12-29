@@ -1,5 +1,6 @@
 --!strict
 -- The owner's test controls. The server checks who is asking, not this.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -69,6 +70,7 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	row("Event", C.blue, events)
 	row("Power-up", C.green, powers)
 	row("Robux shop", C.green, {
+		{ text = "", ask = "passes" },
 		{ text = "2x Cash on/off", ask = "shop:double" }, { text = "VIP on/off", ask = "shop:vip" }, { text = "Give starter pack", ask = "shop:starter" },
 		{ text = "Trolley on/off", ask = "shop:trolley" }, { text = "Pirate on/off", ask = "shop:pirate" }, { text = "Rocket on/off", ask = "shop:hover" },
 	})
@@ -77,6 +79,14 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 		{ text = "Finish all jobs", ask = "jobs:done" }, { text = "New jobs", ask = "jobs:new" },
 		{ text = "Put my real save back", ask = "restore", color = C.red },
 	})
+
+	local me = Players.LocalPlayer
+	local function passes()
+		local off = me:GetAttribute("PassesOff") == true
+		Kit.setButton(owned.passes, if off then "My passes: OFF" else "My passes: ON", if off then C.red else C.blue)
+	end
+	me:GetAttributeChangedSignal("PassesOff"):Connect(passes)
+	passes()
 
 	return panel, function(profile)
 		for _, def in Upgrades.list do

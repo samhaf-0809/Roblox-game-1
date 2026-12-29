@@ -16,10 +16,11 @@ local SURE = 300 -- Roblox can take a while to agree that something was just bou
 local has: { [Player]: { [string]: boolean } } = {}
 local bought: { [Player]: { [string]: number } } = {}
 local trying: { [Player]: { [string]: boolean } } = {} -- switched on by the owner's test controls
+local ignoring: { [Player]: boolean } = {} -- the owner is playing as if they had bought none
 
 -- By key, with only the ones they have in it.
 function Passes.of(player: Player): { [string]: boolean }
-	local all = table.clone(has[player] or {})
+	local all = if ignoring[player] then {} else table.clone(has[player] or {})
 	for key in trying[player] or {} do
 		all[key] = true
 	end
@@ -77,6 +78,16 @@ function Passes.try(player: Player, key: string?)
 	end
 end
 
+-- For testing only: plays on without the passes they really have, until asked again or
+-- they leave. What they own isn't touched, so nothing here can lose or save anything.
+function Passes.ignore(player: Player)
+	ignoring[player] = if ignoring[player] then nil else true
+	player:SetAttribute("PassesOff", ignoring[player]) -- the button says so
+	if Passes.changed then
+		Passes.changed(player)
+	end
+end
+
 function Passes.start(thanks: (Player, Shop.Item) -> ())
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: any, id: number, paid: boolean)
 		local item = Shop.byId("pass", id)
@@ -91,7 +102,7 @@ function Passes.start(thanks: (Player, Shop.Item) -> ())
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		has[player], bought[player], trying[player] = nil, nil, nil
+		has[player], bought[player], trying[player], ignoring[player] = nil, nil, nil, nil
 	end)
 	task.spawn(function()
 		while true do

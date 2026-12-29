@@ -87,6 +87,8 @@ Where to change things, all in `src/shared`:
 The account that owns the game gets an Admin button with controls for testing: cash, levels,
 vehicles, upgrades, rare cargo, events and power-ups. The first one used freezes the real
 save, which comes back on leaving or with "Put my real save back". The server checks who asks.
+"My passes" plays without the Robux passes the owner really has, until pressed again or they
+leave. It doesn't freeze the save, and doesn't touch what they own.
 
 Progress only saves in a published place. In an unpublished copy the game runs
 normally but forgets everything when you stop.

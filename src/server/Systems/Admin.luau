@@ -190,6 +190,11 @@ function Admin.run(player: Player, userId: number, request: unknown): boolean
 	if name == "restore" then
 		restore(player)
 		return true
+	elseif name == "passes" and Data.get(player) then
+		-- Before the save is put aside: this is for playing the real game at a normal speed.
+		Passes.ignore(player)
+		Progress.notice(player, if player:GetAttribute("PassesOff") then "Your passes are OFF until you leave" else "Your passes are back ON")
+		return true
 	end
 	local act = if name then acts[name] else nil
 	if not act or not Data.get(player) then

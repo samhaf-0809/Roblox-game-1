@@ -1,6 +1,7 @@
 --!strict
--- The Levels, Vehicles, Garage, Daily reward and Showroom menus. The book, the jobs, the
--- Robux shop and the admin panel have files of their own. One is open at a time.
+-- The Levels, Vehicles, Garage, Daily reward and Showroom menus, and the wrong-vehicle
+-- pop-up. The book, the jobs, the Robux shop and the admin panel have files of their own.
+-- One is open at a time.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -276,6 +277,36 @@ local function vehicles(holder: Instance, buy: (string) -> (), use: (string) -> 
 	end)
 end
 
+-- What the pop-up says on a level of each world.
+local WRONG = {
+	land = { line = "can't drive on land!", kind = "land" },
+	water = { line = "can't go on water!", kind = "sea" },
+	space = { line = "can't fly in space!", kind = "space" },
+}
+
+-- Without this, using another world's vehicle looks as if nothing happened.
+local function wrongVehicle(holder: Instance): (Vehicles.Vehicle, string) -> ()
+	local panel, content = Kit.panel(holder, "Wrong vehicle!", "lock", C.red, 560, 380, Menus.close)
+	panels.WrongVehicle = panel
+	local picture: GuiObject? = nil
+	local line = Kit.text(content, "", 32, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 134), C.yellow)
+	local hint = Kit.text(content, "", 23, UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 180))
+	local button = Kit.button(content, "", 30, UDim2.fromOffset(340, 62), UDim2.new(0.5, -170, 0, 214), C.green, function()
+		Menus.open("Vehicles")
+	end)
+	return function(vehicle: Vehicles.Vehicle, world: string)
+		local words = (WRONG :: any)[world]
+		if picture then
+			picture:Destroy()
+		end
+		picture = Kit.icon(content, Icons.vehicle(vehicle), 134, UDim2.new(0.5, 0, 0, 66), vehicle.icon)
+		line.Text = `The {vehicle.name} {words.line}`
+		hint.Text = `Pick a {words.kind} vehicle for this level.`
+		Kit.setButton(button, `{string.upper(words.kind)} VEHICLES`, C.green)
+		Menus.open("WrongVehicle")
+	end
+end
+
 -- What a level of an upgrade gives. Percentages, because it fits every vehicle.
 local function effect(id: string, owned: number): string
 	local base, stats = Upgrades.stats({}), Upgrades.stats({ [id] = owned })
@@ -479,7 +510,17 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 		Kit.fit(gui, holder, 1080, 590)
 	end
 	levels(holder, actions.pick, actions.buyLevel)
-	vehicles(holder, actions.buyVehicle, actions.useVehicle)
+	local showWrong = wrongVehicle(holder)
+	local function use(id: string)
+		local vehicle = Vehicles.find(id)
+		local world = Levels.worldOf(Lane.own("Level") or 1)
+		if vehicle and Vehicles.worldOf(vehicle) ~= world then
+			showWrong(vehicle, world)
+		else
+			actions.useVehicle(id)
+		end
+	end
+	vehicles(holder, actions.buyVehicle, use)
 	garage(holder, actions.buy)
 	daily(holder, actions.claim)
 	showroom(holder, actions.sell, actions.collect)
@@ -491,7 +532,7 @@ function Menus.start(gui: ScreenGui, actions: { pick: (number) -> (), buyLevel: 
 	table.insert(refreshers, function(profile)
 		jobsRefresh(profile.jobs, profile.level)
 	end)
-	local shopPanel, shopRefresh = Shop.build(holder, Menus.close, actions.useVehicle)
+	local shopPanel, shopRefresh = Shop.build(holder, Menus.close, use)
 	panels.Shop = shopPanel
 	table.insert(refreshers, shopRefresh)
 	local adminPanel, adminRefresh = Admin.build(holder, Menus.close, actions.admin)
