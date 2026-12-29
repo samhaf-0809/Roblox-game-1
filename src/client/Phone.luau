@@ -16,7 +16,6 @@ export type Parts = {
 	streak: TextLabel,
 	packing: Frame,
 	goal: Frame,
-	chips: { { frame: Frame, value: TextLabel } },
 	load: TextLabel,
 	orders: { TextLabel },
 	driving: Frame,
@@ -28,10 +27,11 @@ export type Parts = {
 	earned: TextLabel,
 	power: TextLabel,
 	tools: Frame,
+	right: Frame,
 	dial: Frame,
 	helping: TextLabel,
 	toast: TextLabel,
-	pill: Frame,
+	pill: TextLabel,
 	waiting: TextLabel,
 	swap: TextLabel,
 	luck: Frame,
@@ -57,11 +57,10 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 		return frame
 	end
 
-	local side = group(UDim2.fromOffset(190, 380), UDim2.fromOffset(2, 6), Vector2.zero, 0.50)
-	for index, tile in parts.tiles do
+	-- Hud has already set the buttons out two across; the shop's side goes by the jump button.
+	local side = group(UDim2.fromOffset(190, 380), UDim2.fromOffset(2, 6), Vector2.zero, 0.58)
+	for _, tile in parts.tiles do
 		tile.Parent = side
-		-- A fifth row would be under the thumbstick, so the shop and the owner's go up top.
-		tile.Position = if index > 8 then UDim2.fromOffset(196 + (index - 9) * 98, 0) else UDim2.fromOffset((index - 1) % 2 * 98, (index - 1) // 2 * 98)
 	end
 
 	-- The strip along the top.
@@ -70,15 +69,7 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 		phase.Parent = strip
 	end
 	parts.goal.Size, parts.goal.Position = UDim2.new(1, -170, 0, 24), UDim2.fromOffset(4, 8)
-	for index, chip in parts.chips do
-		chip.frame.Size = UDim2.new(1 / 3, -60, 0, 17)
-		chip.frame.Position = UDim2.new((index - 1) / 3, 4 - (index - 1) * 56, 0, 38)
-		for _, stroke in chip.frame:GetChildren() do
-			if stroke:IsA("UIStroke") then
-				stroke.Thickness = 2
-			end
-		end
-	end
+	parts.load.Size, parts.load.Position = UDim2.new(1, -170, 0, 19), UDim2.fromOffset(4, 36)
 	local money = Kit.box(parts.packing, UDim2.fromOffset(250, 48), UDim2.new(1, 0, 0, 8), C.ink, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0) })
 	Kit.make("UIScale", { Scale = 0.62 }, money)
 	parts.cash.Parent = money
@@ -114,12 +105,8 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 			table.insert(lines, { label = label, phase = phase })
 		end
 	end
-	local pill = Kit.box(column, UDim2.fromOffset(142, 42), UDim2.new(), C.ink, clear)
-	pill.LayoutOrder = 1
-	Kit.make("UIScale", { Scale = 0.6 }, Kit.box(pill, UDim2.fromScale(1, 1), UDim2.new(), C.ink, { BackgroundTransparency = 1, Name = "Fit" }))
-	parts.pill.Parent = pill:FindFirstChild("Fit")
+	line(parts.pill, 1, 15, 18, nil, false)
 	line(parts.waiting, 2, 14, 17, nil, false)
-	line(parts.load, 3, 14, 17, "Packing")
 	line(parts.driveLoad, 3, 15, 18, "Driving")
 	line(parts.times, 4, 15, 18, "Driving")
 	line(parts.orders[1], 5, 14, 34, "Packing")
@@ -156,6 +143,13 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 	resize(parts.helping, 14, UDim2.fromOffset(300, 18))
 	parts.helping.Position = UDim2.new(0.5, 0, 1, -4)
 
+	-- The shop and the owner's button, side by side above the jump button.
+	local shopSide = group(parts.right.Size, UDim2.new(), Vector2.one, 0.58)
+	parts.right.Parent = shopSide
+	local fitted = parts.right:FindFirstChildOfClass("UIScale") :: UIScale
+	fitted:Destroy()
+	parts.right.Size, parts.right.Position, parts.right.AnchorPoint = UDim2.fromScale(1, 1), UDim2.new(), Vector2.zero
+
 	local function update()
 		local screen, free = gui.AbsoluteSize, GuiService.TopbarInset
 		local scale = math.clamp(math.min(screen.X / 734, screen.Y / 330), 0.75, 1.5)
@@ -173,6 +167,8 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 		local small = math.min(screen.X, screen.Y + STRIP) <= 500
 		tools.Position = UDim2.new(1, if small then -105 else -182, 1, if small then -20 else -90)
 		dial.Position = UDim2.new(1, if small then -14 else -65, 1, if small then -98 else -220)
+		-- The shop shares the speedometer's spot: one shows while packing, the other while driving.
+		shopSide.Position = dial.Position
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)
@@ -183,9 +179,9 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 		local phase = Lane.get("Phase")
 		local menu = gui:GetAttribute("MenuOpen") == true
 		side.Visible = phase ~= "Driving" and phase ~= "Results" and not menu
+		shopSide.Visible = side.Visible
 		column.Visible = phase ~= "Results" and not menu
 		tools.Visible, dial.Visible = not menu, not menu
-		pill.Visible = parts.pill.Visible
 		luck.Visible = parts.luck.Visible
 		for _, each in lines do
 			each.label.Visible = each.label.Text ~= "" and (each.phase == nil or each.phase == phase)
@@ -194,7 +190,6 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 	for _, each in lines do
 		each.label:GetPropertyChangedSignal("Text"):Connect(show)
 	end
-	parts.pill:GetPropertyChangedSignal("Visible"):Connect(show)
 	parts.luck:GetPropertyChangedSignal("Visible"):Connect(show)
 	Lane.changed:Connect(show)
 	gui:GetAttributeChangedSignal("MenuOpen"):Connect(show)
