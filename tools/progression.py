@@ -15,7 +15,7 @@ def rd(n,ref=None):
 def load(ref=None):
     cat=rd('CargoCatalog.luau',ref); V={}
     for m in re.finditer(r'\["([^"]+)"\] = (\{|present|\w+\()',cat):
-        s=cat[m.end():m.end()+400]; x=re.search(r'value = (\d+)',s); V[m.group(1)]=160 if m.group(2)=='present' else int(x.group(1))
+        s=cat[m.end():m.end()+400]; x=re.match(r'(\d+)',s) if m.group(2)=='big(' else re.search(r'value = (\d+)',s); V[m.group(1)]=160 if m.group(2)=='present' else int(x.group(1))
     lv=[]
     t=rd('Levels.luau',ref)
     for i,b in enumerate(t.split('\n\t\tname = "')[1:]):
@@ -25,7 +25,7 @@ def load(ref=None):
     ve=[]
     for m in re.finditer(r'\{\n\t\tid = "(\w+)", name = "([^"]+)"(.*?)items = (\d+)',rd('Vehicles.luau',ref),re.S):
         b=m.group(3); g=lambda k,d=None:(lambda q:float(q.group(1)) if q else d)(re.search(r'\b'+k+r' = ([\d.]+)',b))
-        w=re.search(r'world = "(\w+)"',b); ve.append(dict(id=m.group(1),name=m.group(2),price=g('price'),speed=g('topSpeed'),bonus=g('bonus',1),stretch=g('stretch'),soft=g('soft'),items=int(m.group(4)),world=w.group(1) if w else 'land'))
+        w=re.search(r'world = "(\w+)"',b); ve.append(dict(id=m.group(1),name=m.group(2),price=g('price'),speed=g('topSpeed'),bonus=g('bonus',1),stretch=g('stretch'),soft=g('soft'),items=int(m.group(4)),paid=' pass = ' in b,world=w.group(1) if w else 'land'))
     up=[dict(id=a,max=int(b),cost=float(c),growth=float(d)) for a,b,c,d in re.findall(r'id = "(\w+)".*?max = (\d+), cost = ([\d.]+), growth = ([\d.]+)',rd('Upgrades.luau',ref))]
     late=re.search(r'local LATE = (\d+)',rd('Upgrades.luau',ref)); hour=2.25 if 'HOURLY' in rd('Jobs.luau',ref) else 0 # first-star targets the hourly jobs pay
     return dict(V=V,lv=lv,ve=ve,up=up,hour=hour,**({'late':int(late.group(1))} if late else {}))
@@ -62,15 +62,15 @@ def side(G,S,b):
     items=min(6,S['mins']/15); val=b[5]*4.6*.7
     show=items*val*.02*G.get('show',1)*(1+.5*480/60*.6)*.85
     return jobs,show
-def sim(G,skill=.85,share=.25,show=False):
-    S=dict(level=1,own={v['id'] for v in G['ve'] if not v['price']},u={x['id']:0 for x in G['up']},mins=0.,skill=skill); cash=0; rows=[]; last=0; seen=set()
+def sim(G,skill=.85,share=.25,show=False,paid=()):
+    S=dict(level=1,own={v['id'] for v in G['ve'] if not v['price'] and not v['paid']}|set(paid),u={x['id']:0 for x in G['up']},mins=0.,skill=skill); cash=0; rows=[]; last=0; seen=set()
     first={w:next(i+1 for i,l in enumerate(G['lv']) if l['world']==w) for w in('land','water','space')}
     price=lambda x:round(x['cost']*x['growth']**min(S['u'][x['id']],EASY[x['id']])*G.get('late',x['growth'])**max(0,S['u'][x['id']]-EASY[x['id']])/10)*10
     while True:
         opt=[]
         if S['level']<len(G['lv']): l=G['lv'][S['level']]; opt.append((l['price'],'level',l['name'],None))
         for v in G['ve']:
-            if v['id'] not in S['own'] and S['level']>=first[v['world']]: opt.append((v['price'],'vehicle',v['name'],v['id']))
+            if v['id'] not in S['own'] and not v['paid'] and S['level']>=first[v['world']]: opt.append((v['price'],'vehicle',v['name'],v['id']))
         ups=[(price(x),'up',x['id'],None) for x in G['up'] if S['u'][x['id']]<x['max']]
         if not opt and not ups: break
         if opt:
