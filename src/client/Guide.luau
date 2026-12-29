@@ -155,9 +155,11 @@ function Guide.start(gui: ScreenGui)
 	if Kit.phone then
 		holder.AnchorPoint = Vector2.new(0.5, 0)
 		local function place()
-			holder.Position = UDim2.new(0.5, -20, 0, if gui.AbsoluteSize.Y > 450 then 40 else 4)
+			local offset = gui:GetAttribute("GuideOffset")
+			holder.Position = UDim2.new(0.5, if offset then 0 else -20, 0, offset or (if gui.AbsoluteSize.Y > 450 then 40 else 4))
 		end
 		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		gui:GetAttributeChangedSignal("GuideOffset"):Connect(place)
 		place()
 	end
 	banner = Kit.box(holder, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), C.blue, { AnchorPoint = Vector2.new(0.5, 0.5), Visible = false })

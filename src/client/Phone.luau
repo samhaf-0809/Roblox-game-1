@@ -157,13 +157,20 @@ function Phone.lay(gui: ScreenGui, parts: Parts)
 			each.scale.Scale = scale * each.by
 		end
 		local left = math.max(free.Min.X, 0) + 8
+		-- On portrait phones the Roblox controls can leave less room than
+		-- the cash counter alone needs. Give progress a full-width row.
+		local narrow = screen.X - left < 380 * scale
+		local below = if narrow then math.ceil(STRIP * scale) + 4 else math.max(0, STRIP * (scale - 1))
 		-- Over the strip while a menu is open, so it never hides the menu's title.
 		local menu = gui:GetAttribute("MenuOpen") == true
-		parts.toast.Position = UDim2.new(0.5, if menu then 40 else -20, 0, if menu then 12 - STRIP else 6 + math.max(0, STRIP * (scale - 1)))
-		widest.MaxSize = Vector2.new(screen.X - 270 * scale, 60)
-		side.Position = UDim2.fromOffset(2, 6 + math.max(0, STRIP * (scale - 1))) -- the strip hangs lower on tablets
-		strip.Position = UDim2.fromOffset(left, -STRIP + (STRIP - STRIP * math.min(scale, 1)) / 2)
-		strip.Size = UDim2.fromOffset((screen.X - left - 2) / scale, STRIP)
+		parts.toast.Position = if narrow then UDim2.new(0.5, 0, 0, below) else UDim2.new(0.5, if menu then 40 else -20, 0, if menu then 12 - STRIP else 6 + below)
+		widest.MaxSize = Vector2.new(if narrow then screen.X - 16 else screen.X - 270 * scale, 60)
+		local offset = if narrow then below + 44 else below
+		side.Position = UDim2.fromOffset(2, 6 + offset)
+		column.Position = UDim2.new(1, -2, 0, 6 + (if narrow then offset else 0))
+		strip.Position = if narrow then UDim2.fromOffset(4, 0) else UDim2.fromOffset(left, -STRIP + (STRIP - STRIP * math.min(scale, 1)) / 2)
+		strip.Size = UDim2.fromOffset((screen.X - strip.Position.X.Offset - 4) / scale, STRIP)
+		gui:SetAttribute("GuideOffset", if narrow then below + 4 else nil)
 		local small = math.min(screen.X, screen.Y + STRIP) <= 500
 		tools.Position = UDim2.new(1, if small then -105 else -182, 1, if small then -20 else -90)
 		dial.Position = UDim2.new(1, if small then -14 else -65, 1, if small then -98 else -220)
