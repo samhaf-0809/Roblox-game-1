@@ -143,12 +143,9 @@ local acts: { [string]: Act } = {
 			end
 		end
 	end,
-	-- Something from the Robux shop, without paying.
+	-- The starter pack, without paying. It goes in the save, so only while testing.
 	shop = function(player, profile, value)
-		local item = Shop.find(value)
-		if item and item.kind == "pass" then
-			Passes.try(player, item.key)
-		elseif item then
+		if value == "starter" then
 			Shop.giveStarter(profile)
 			profile.starter = true
 			Progress.dress(player)
@@ -193,7 +190,13 @@ function Admin.run(player: Player, userId: number, request: unknown): boolean
 	elseif name == "passes" and Data.get(player) then
 		-- Before the save is put aside: this is for playing the real game at a normal speed.
 		Passes.ignore(player)
-		Progress.notice(player, if player:GetAttribute("PassesOff") then "Your passes are OFF until you leave" else "Your passes are back ON")
+		Progress.notice(player, if next(Passes.of(player)) then "Your passes are back ON" else "Your passes are OFF until you leave")
+		return true
+	end
+	-- Nor do these: nothing about them is saved.
+	local item = if name == "shop" then Shop.find(value) else nil
+	if item and item.kind == "pass" and Data.get(player) then
+		Passes.try(player, item.key)
 		return true
 	end
 	local act = if name then acts[name] else nil

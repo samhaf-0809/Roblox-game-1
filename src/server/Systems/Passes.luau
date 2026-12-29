@@ -15,14 +15,14 @@ local SURE = 300 -- Roblox can take a while to agree that something was just bou
 
 local has: { [Player]: { [string]: boolean } } = {}
 local bought: { [Player]: { [string]: number } } = {}
-local trying: { [Player]: { [string]: boolean } } = {} -- switched on by the owner's test controls
+local trying: { [Player]: { [string]: boolean } } = {} -- switched on or off by the owner's test controls
 local ignoring: { [Player]: boolean } = {} -- the owner is playing as if they had bought none
 
 -- By key, with only the ones they have in it.
 function Passes.of(player: Player): { [string]: boolean }
 	local all = if ignoring[player] then {} else table.clone(has[player] or {})
-	for key in trying[player] or {} do
-		all[key] = true
+	for key, on in trying[player] or {} do
+		all[key] = if on then true else nil :: any
 	end
 	return all
 end
@@ -64,11 +64,12 @@ function Passes.check(player: Player)
 	end
 end
 
--- For testing only: switches one on or off without buying it. No key switches them all off.
+-- For testing only: switches one on or off, whether or not they own it. No key puts them
+-- all back. Only remembered here, so it can't change what they own or what is saved.
 function Passes.try(player: Player, key: string?)
 	if key then
 		local mine = trying[player] or {}
-		mine[key] = if mine[key] then nil else true
+		mine[key] = not Passes.of(player)[key]
 		trying[player] = mine
 	else
 		trying[player] = nil
@@ -78,11 +79,11 @@ function Passes.try(player: Player, key: string?)
 	end
 end
 
--- For testing only: plays on without the passes they really have, until asked again or
--- they leave. What they own isn't touched, so nothing here can lose or save anything.
+-- For testing only: if any are on, plays on without them until asked again or they leave.
+-- If none are, puts back the ones they really have. What they own isn't touched.
 function Passes.ignore(player: Player)
-	ignoring[player] = if ignoring[player] then nil else true
-	player:SetAttribute("PassesOff", ignoring[player]) -- the button says so
+	ignoring[player] = if next(Passes.of(player)) then true else nil
+	trying[player] = nil
 	if Passes.changed then
 		Passes.changed(player)
 	end

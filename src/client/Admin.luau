@@ -1,6 +1,5 @@
 --!strict
 -- The owner's test controls. The server checks who is asking, not this.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -17,6 +16,7 @@ local Admin = {}
 type Choice = { text: string, ask: string, color: Color3? }
 
 local LEFT, WIDE, TALL = 118, 856, 47
+local PASSES = { double = "2x Cash", vip = "VIP", trolley = "Trolley", pirate = "Pirate", hover = "Rocket" }
 
 -- Returns what to do whenever the profile changes.
 function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (Frame, (any) -> ())
@@ -71,8 +71,8 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	row("Power-up", C.green, powers)
 	row("Robux shop", C.green, {
 		{ text = "", ask = "passes" },
-		{ text = "2x Cash on/off", ask = "shop:double" }, { text = "VIP on/off", ask = "shop:vip" }, { text = "Give starter pack", ask = "shop:starter" },
-		{ text = "Trolley on/off", ask = "shop:trolley" }, { text = "Pirate on/off", ask = "shop:pirate" }, { text = "Rocket on/off", ask = "shop:hover" },
+		{ text = "", ask = "shop:double" }, { text = "", ask = "shop:vip" }, { text = "", ask = "shop:trolley" },
+		{ text = "", ask = "shop:pirate" }, { text = "", ask = "shop:hover" }, { text = "Give starter pack", ask = "shop:starter", color = C.blue },
 	})
 	row("Save", C.orange, {
 		{ text = "Start as a new player", ask = "fresh" }, { text = "Daily reward ready", ask = "daily" }, { text = "Fill this book page", ask = "book:all" },
@@ -80,15 +80,15 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 		{ text = "Put my real save back", ask = "restore", color = C.red },
 	})
 
-	local me = Players.LocalPlayer
-	local function passes()
-		local off = me:GetAttribute("PassesOff") == true
-		Kit.setButton(owned.passes, if off then "My passes: OFF" else "My passes: ON", if off then C.red else C.blue)
+	local function switch(ask: string, name: string, on: boolean)
+		Kit.setButton(owned[ask], `{name}: {if on then "ON" else "OFF"}`, if on then C.green else C.red)
 	end
-	me:GetAttributeChangedSignal("PassesOff"):Connect(passes)
-	passes()
 
 	return panel, function(profile)
+		switch("passes", "My passes", next(profile.passes) ~= nil)
+		for key, name in PASSES do
+			switch(`shop:{key}`, name, profile.passes[key] == true)
+		end
 		for _, def in Upgrades.list do
 			local button = owned[`upgrade:{def.id}`]
 			local count = profile.upgrades[def.id] or 0
