@@ -1,6 +1,6 @@
 import os
 from sz import *
-R=os.environ.get('PTV_SRC',r'C:\Users\swoo1\Documents\Roblox-game-1\src')
+R=os.environ.get('PTV_SRC',r'C:\Users\swoo1\Documents\Pack the Van\Roblox-game-1\src')
 out=E("local o={} for _,r in {game.ReplicatedStorage:FindFirstChild('Shared'),game.ServerScriptService:FindFirstChild('Server'),game.StarterPlayer.StarterPlayerScripts:FindFirstChild('Client')} do for _,x in r:GetDescendants() do if x:IsA('LuaSourceContainer') then local h=0 local s=x.Source:gsub('\\r','') for i=1,#s do h=(h*31+s:byte(i))%4294967291 end table.insert(o,x.Name..' '..#s..' '..h) end end if r:IsA('LuaSourceContainer') then local h=0 local s=r.Source:gsub('\\r','') for i=1,#s do h=(h*31+s:byte(i))%4294967291 end table.insert(o,r.Name..' '..#s..' '..h) end end return table.concat(o,'\\n')")
 got=sorted(str(out).replace('\\n','\n').split('\n')); want=[]
 for d,_,fs in os.walk(R):
