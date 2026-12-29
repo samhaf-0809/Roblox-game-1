@@ -37,6 +37,8 @@ export type Round = {
 	close: () -> (),
 }
 
+local FUMBLES = 5 -- times a stranger can let a big delivery drop before they have to wait for the next load
+
 local Round = {}
 
 local function worth(items: { Cargo.Item }): number
@@ -68,7 +70,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local powerPay = 1 -- what one they drove through does to the pay
 	local bookPay = 1 -- and what their collection book does
 	local alone = false -- testing big deliveries without a friend
-	local calledAt = -math.huge -- when somebody last needed a hand
+	local calledAt, announcedAt = -math.huge, -math.huge -- when friends, and everybody, last heard that a hand is needed
+	local mate: Player? = nil -- the stranger who helped with the big delivery
+	local fumbles: { [Player]: number } = {}
 	local run = 0 -- counts resets, so a late timer can tell its run is over
 	local cargo = Cargo.new(base, lane, may, function(kind, position)
 		(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients(kind, position)
@@ -97,12 +101,22 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 	end
 
+	local function bigAboard(): boolean
+		local big = cargo.big()
+		return big ~= nil and van ~= nil and van.contains(big.part.Position)
+	end
+
+	-- Whoever helped get the big delivery aboard can ride along and get paid, friend or not.
+	local function mayRide(player: Player): boolean
+		return may(player) or (player == mate and bigAboard())
+	end
+
 	local function newVan(): (Vehicles.Vehicle, Vehicles.Stats)
 		if van then
 			van.destroy()
 		end
 		local vehicle, stats, gold = Progress.vehicle(owner, Levels.worldOf(level))
-		local made = Van.create(vehicle, stats, gold, base, lane, owner, may, cargo.handTo)
+		local made = Van.create(vehicle, stats, gold, base, lane, owner, mayRide, cargo.handTo)
 		van = made
 		madeAt = os.clock()
 		cargo.setBed(made.bed)
@@ -123,24 +137,52 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 	end
 
-	-- Everyone but `player` who could take the other end of something.
-	local function hands(player: Player): { Player }
-		local found = {}
+	-- Friends hear every time somebody needs a hand. Everybody else only now and then, and
+	-- not while they are in a vehicle.
+	local function call(player: Player, thing: string)
+		if os.clock() - calledAt < 8 then
+			return
+		end
+		calledAt = os.clock()
+		local everybody = os.clock() - announcedAt > 60
+		if everybody then
+			announcedAt = os.clock()
+		end
+		Progress.notice(player, `It takes two to lift the {thing}! Keep holding it`)
 		for _, other in Players:GetPlayers() do
-			if other ~= player and may(other) then
-				table.insert(found, other)
+			local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+			if other == player then
+				continue
+			elseif may(other) then
+				Progress.notice(other, `{player.DisplayName} needs a hand with the {thing}!`)
+			elseif everybody and humanoid and not humanoid.SeatPart then
+				Progress.notice(other, `{player.DisplayName} needs a hand with the {thing}! Find {owner.DisplayName}'s lane to help`)
 			end
 		end
-		return found
 	end
 
-	-- A big delivery is only there while somebody is around to help with it.
+	-- Strangers may only take the second end of a big delivery, so they can't carry anything off.
+	local function mayAssist(player: Player, model: unknown): boolean
+		local big = cargo.big()
+		if not big or big.model ~= model then
+			return false
+		elseif (fumbles[player] or 0) >= FUMBLES then
+			Progress.notice(player, "You dropped it too often. You can help with the next load")
+			return false
+		elseif not big.part:GetAttribute("Holder") then
+			Progress.notice(player, `{owner.DisplayName} has to take hold of it first, then you can help`)
+			return false
+		end
+		return true
+	end
+
+	-- A big delivery is only there while there is somebody else to help with it.
 	local function offerBig()
 		local there = cargo.big()
-		local possible = alone or #hands(owner) > 0
+		local possible = alone or #Players:GetPlayers() > 1
 		if possible and not there then
 			local item = cargo.addBig(Levels.list[level].big, alone)
-			Progress.notice(owner, `BIG DELIVERY: {item.name}, worth ${item.value}! {if alone then "Test mode: lift it alone" else "Lift it with a friend"}`)
+			Progress.notice(owner, `BIG DELIVERY: {item.name}, worth ${item.value}! {if alone then "Test mode: lift it alone" else "It takes two to lift it"}`)
 		elseif there and not possible then
 			cargo.removeBig()
 		end
@@ -165,6 +207,9 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 
 	local function reset()
 		run += 1
+		mate = nil
+		table.clear(fumbles)
+		show("Mate", nil)
 		if phase == "Driving" then
 			Progress.breakStreak(owner)
 		end
@@ -493,17 +538,28 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			return true
 		end,
 		grab = function(player: Player, model: unknown)
-			local item = cargo.grab(player, model)
-			if item and os.clock() - calledAt > 8 then
-				calledAt = os.clock()
-				Progress.notice(player, `It takes two to lift the {string.lower(item.name)}! Keep holding it`)
-				for _, other in hands(player) do
-					Progress.notice(other, `{player.DisplayName} needs a hand with the {string.lower(item.name)}!`)
-				end
+			local friend = may(player)
+			if not friend and not mayAssist(player, model) then
+				return
+			end
+			local waiting = cargo.grab(player, model, not friend)
+			if waiting then
+				call(player, string.lower(waiting.name))
+			end
+			local big = cargo.big()
+			if big and big.model == model and big.part:GetAttribute("Helper") == player.UserId then
+				mate = if friend then nil else player
+				show("Mate", if friend then nil else player.UserId)
 			end
 		end,
 		aim = cargo.aim,
-		drop = cargo.drop,
+		drop = function(player: Player, at: unknown)
+			local big = cargo.big()
+			if big and big.part:GetAttribute("Helper") == player.UserId and not may(player) and not bigAboard() then
+				fumbles[player] = (fumbles[player] or 0) + 1
+			end
+			cargo.drop(player, at)
+		end,
 		forget = cargo.forget,
 		close = function()
 			run += 1

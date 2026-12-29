@@ -43,8 +43,9 @@ can walk along the street to another lane, and friends can load each other's veh
 ride along and get paid the same, up to two three-star runs of their own furthest level.
 Set the place's max players to 6.
 
-With a friend on the server, each level also has one big delivery waiting beside the vehicle
+With anybody else on the server, each level also has one big delivery waiting beside the vehicle
 (`big` in `Levels.luau`), worth the level's first star. Two people must hold it at once to lift it.
+The second can be a stranger, who may then ride along for the pay but can't touch anything else.
 Admin > New cargo > "Big, lift alone" lets one person try it.
 
 - `src/shared` goes in ReplicatedStorage as `Shared`

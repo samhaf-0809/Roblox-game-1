@@ -291,7 +291,7 @@ export type Cargo = {
 	handTo: (driver: Player) -> (),
 	depart: (driver: Player?, loaded: { Item }) -> (),
 	risks: (dt: number, contains: (Vector3) -> boolean) -> (),
-	grab: (player: Player, model: unknown) -> Item?, -- returns it if it needs a second person
+	grab: (player: Player, model: unknown, guest: boolean) -> Item?, -- returns it if it needs a second person
 	aim: (player: Player, at: unknown) -> (), -- where the second person is pointing
 	drop: (player: Player, at: unknown) -> (),
 	forget: (player: Player) -> (),
@@ -640,7 +640,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 		big = function(): Item?
 			for _, item in items do
-				if item.def.big then
+				if item.def.big and item.part.Parent then -- it may have been dropped off the edge of the world
 					return item
 				end
 			end
@@ -762,10 +762,10 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			end
 		end,
 
-		grab = function(player: Player, model: unknown): Item?
+		grab = function(player: Player, model: unknown, guest: boolean): Item?
 			for _, item in items do
 				local part = item.part
-				if item.model ~= model or not item.detector.Enabled or not may(player) or not near(player, part.Position) then
+				if item.model ~= model or not item.detector.Enabled or not (guest or may(player)) or not near(player, part.Position) then
 					continue
 				end
 				local taken = part:GetAttribute("Holder") ~= nil

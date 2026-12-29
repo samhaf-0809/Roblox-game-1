@@ -203,7 +203,7 @@ function Carry.start()
 			return
 		end
 		detector:SetPermissionPolicyFunction(function(player: Player?): boolean
-			return player == me and (lane:GetAttribute("Owner") == me.UserId or lane:GetAttribute(`Friend{me.UserId}`) == true)
+			return player == me and (lane:GetAttribute("Owner") == me.UserId or lane:GetAttribute(`Friend{me.UserId}`) == true or part:GetAttribute("Big") == true)
 		end)
 		detector:SetDragStyleFunction(function(): CFrame?
 			return nil -- `step` moves it

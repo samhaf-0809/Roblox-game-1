@@ -61,7 +61,7 @@ local function focus(): Instance?
 	local index = root and Layout.laneAt(root.Position)
 	if index then
 		local lane = folders[index]
-		if lane and (lane:GetAttribute("Owner") == me.UserId or lane:GetAttribute(`Friend{me.UserId}`)) then
+		if lane and (lane:GetAttribute("Owner") == me.UserId or lane:GetAttribute(`Friend{me.UserId}`) or lane:GetAttribute("Mate") == me.UserId) then
 			return lane
 		end
 	end
