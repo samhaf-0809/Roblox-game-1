@@ -64,7 +64,7 @@ function Admin.build(holder: Instance, close: () -> (), ask: (string) -> ()): (F
 	row("Upgrades", C.orange, upgrades)
 	row("New cargo", C.pink, {
 		{ text = "Swap now", ask = "depot:" }, { text = "With golden", ask = "depot:golden" }, { text = "With rainbow", ask = "depot:rainbow" },
-		{ text = "With giant", ask = "depot:giant" }, { text = "With all three", ask = "depot:giant rainbow golden" },
+		{ text = "With giant", ask = "depot:giant" }, { text = "With all three", ask = "depot:giant rainbow golden" }, { text = "Big, lift alone", ask = "depot:big" },
 	})
 	row("Event", C.blue, events)
 	row("Power-up", C.green, powers)

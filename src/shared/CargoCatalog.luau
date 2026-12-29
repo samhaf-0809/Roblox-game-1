@@ -13,6 +13,7 @@ export type Def = {
 	risk: ("glass" | "bomb" | "chicken")?, -- "chicken" hops about
 	noise: "squish"?, -- the sound it makes, if not the usual one for its risk
 	pieces: { Piece }?,
+	big: boolean?, -- takes two people to lift
 }
 
 local Block, Ball, Cylinder = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
@@ -67,6 +68,10 @@ local function parrot(): { Piece }
 		table.insert(pieces, box(v(0.37, 0.5, 1.5), v(side * 1.15, 0.5, 0.2), rgb(255, 206, 60)))
 	end
 	return pieces
+end
+
+local function big(value: number, pieces: { Piece }): Def
+	return { value = value, size = v(5, 5, 7), shape = Block, color = white, hidden = true, big = true, pieces = pieces }
 end
 
 local Catalog: { [string]: Def } = {
@@ -227,6 +232,63 @@ local Catalog: { [string]: Def } = {
 	["Cosmic crown"] = { value = 50000, size = v(3.4, 2.6, 3.4), shape = Block, color = gold, hidden = true, pieces = { can(3.4, 1.1, v(0, -0.7, 0), gold, Metal), can(2.6, 1.2, v(0, -0.6, 0), rgb(130, 60, 220)), box(v(0.7, 1.8, 0.4), v(0, 0.3, -1.5), gold, Metal), box(v(0.7, 1.8, 0.4), v(0, 0.3, 1.5), gold, Metal), box(v(0.4, 1.8, 0.7), v(-1.5, 0.3, 0), gold, Metal), box(v(0.4, 1.8, 0.7), v(1.5, 0.3, 0), gold, Metal), ball(0.7, v(0, 1, -1.5), rgb(255, 80, 200), Neon), ball(0.7, v(0, 1, 1.5), rgb(90, 230, 255), Neon), ball(0.7, v(-1.5, 1, 0), rgb(120, 255, 150), Neon), ball(0.7, v(1.5, 1, 0), rgb(120, 255, 150), Neon) } },
 	["Time machine"] = { value = 72000, size = v(3.4, 6, 3.4), shape = Block, color = rgb(50, 90, 220), pieces = { box(v(3.7, 0.5, 3.7), v(0, 2.8, 0), rgb(36, 60, 160)), box(v(3.7, 0.5, 3.7), v(0, -2.8, 0), rgb(36, 60, 160)), box(v(2.4, 1.2, 0.2), v(0, 1.5, -1.7), rgb(255, 240, 170), Neon), rod(1.6, 0.2, v(0, 0, 0), white), box(v(2.4, 2.6, 0.2), v(0, -0.8, -1.7), rgb(70, 120, 250)), ball(0.4, v(0.8, -0.6, -1.85), gold, Metal), ball(0.8, v(0, 3.1, 0), rgb(130, 240, 255), Neon) } },
 	["Pocket planet"] = { value = 53000, size = v(4.4, 3, 4.4), shape = Block, color = blue, hidden = true, risk = "glass", pieces = { ball(3, v(0, 0, 0), rgb(255, 150, 90)), can(4.4, 0.2, v(0, 0, 0), rgb(255, 226, 170)), ball(1.2, v(-0.6, 0.7, -0.8), rgb(230, 110, 70)), ball(1, v(0.7, -0.6, -0.9), rgb(230, 110, 70)) } },
+
+	-- Big deliveries: one for each level, all the same size so they go in anything.
+	-- They are worth as much as the level's first star.
+	["Hot tub"] = big(300, {
+		can(5, 2.6, v(0, -1.2, -1), rgb(150, 96, 58), Wood), can(5, 2.6, v(0, -1.2, 1), rgb(150, 96, 58), Wood), can(4.3, 0.2, v(0, 0.12, -1), rgb(90, 205, 250), Neon), can(4.3, 0.2, v(0, 0.12, 1), rgb(90, 205, 250), Neon),
+		ball(0.9, v(-1, 0.3, -1.4), white), ball(0.7, v(0.9, 0.3, 0.5), white), ball(0.8, v(-0.4, 0.3, 1.6), white), ball(1, v(1, 0.7, -1.5), gold), ball(0.6, v(1, 1.3, -1.8), gold), box(v(0.4, 0.2, 0.4), v(1, 1.25, -2.2), rgb(255, 130, 40)),
+	}),
+	["Prize cow"] = big(500, {
+		box(v(3, 2.6, 4.4), v(0, 0.2, 0.7), white), box(v(3.1, 1.3, 1.4), v(0, 0.8, 1.6), black), box(v(3.1, 1.2, 1), v(0, -0.2, -0.3), black), box(v(2.2, 2, 1.8), v(0, 1.4, -2.2), white), box(v(2.3, 0.9, 0.9), v(0, 0.8, -3), rgb(255, 170, 180)),
+		ball(0.4, v(-0.7, 1.8, -3.1), black), ball(0.4, v(0.7, 1.8, -3.1), black), box(v(4, 0.5, 0.6), v(0, 2, -1.8), black), box(v(0.7, 1.5, 0.7), v(-1.1, -1.75, -1), white), box(v(0.7, 1.5, 0.7), v(1.1, -1.75, -1), white),
+		box(v(0.7, 1.5, 0.7), v(-1.1, -1.75, 2.4), white), box(v(0.7, 1.5, 0.7), v(1.1, -1.75, 2.4), white), ball(1, v(0, 0.2, -3), blue),
+	}),
+	["Ice castle"] = big(900, {
+		box(v(4.6, 2.6, 6.6), v(0, -1.2, 0), rgb(176, 228, 255)), can(1.6, 4, v(-1.7, -0.5, -2.7), rgb(206, 240, 255)), can(1.6, 4, v(1.7, -0.5, -2.7), rgb(206, 240, 255)), can(1.6, 4, v(-1.7, -0.5, 2.7), rgb(206, 240, 255)), can(1.6, 4, v(1.7, -0.5, 2.7), rgb(206, 240, 255)),
+		can(2.2, 2, v(0, 1, 0), rgb(150, 214, 255)), can(1.2, 0.5, v(0, 2.2, 0), white), box(v(1.4, 1.7, 0.2), v(0, -1.6, -3.3), rgb(80, 150, 230)), can(1.7, 0.4, v(-1.7, 1.6, -2.7), white), can(1.7, 0.4, v(1.7, 1.6, -2.7), white), can(1.7, 0.4, v(-1.7, 1.6, 2.7), white), can(1.7, 0.4, v(1.7, 1.6, 2.7), white),
+	}),
+	["Stagecoach"] = big(2800, {
+		box(v(3.4, 2.8, 4), v(0, 0.4, 0.5), red), box(v(3.8, 0.4, 4.6), v(0, 2, 0.5), brown, Wood), box(v(3.5, 0.3, 4.1), v(0, 0.1, 0.5), gold), box(v(3.5, 1.2, 1.1), v(0, 1, 0.5), rgb(90, 200, 240)), box(v(3, 0.4, 2), v(0, -0.6, -2.4), brown, Wood), box(v(3, 1, 0.4), v(0, 0, -1.6), brown, Wood),
+		rod(2.4, 0.5, v(-2, -1.3, 2), gold), rod(2.4, 0.5, v(2, -1.3, 2), gold), rod(2, 0.5, v(-2, -1.5, -2), gold), rod(2, 0.5, v(2, -1.5, -2), gold), rod(0.8, 4.7, v(0, -1.3, 2), brown), rod(0.8, 4.7, v(0, -1.5, -2), brown),
+	}),
+	["Doomsday machine"] = big(8000, {
+		box(v(4.8, 1.2, 6.8), v(0, -1.9, 0), rgb(70, 76, 96), Metal), box(v(4, 2.4, 2), v(0, -0.2, 2), rgb(120, 70, 210)), box(v(3.2, 1.2, 0.2), v(0, 0, 0.95), rgb(80, 250, 190), Neon), can(2.2, 2.4, v(0, -0.2, -1.4), rgb(100, 108, 130), Metal), ball(2.2, v(0, 1.2, -1.4), rgb(255, 90, 60), Neon),
+		can(0.3, 1.2, v(-1.4, 1.6, 2), rgb(210, 216, 230), Metal), can(0.3, 1.2, v(1.4, 1.6, 2), rgb(210, 216, 230), Metal), ball(0.6, v(-1.4, 2.2, 2), rgb(255, 230, 80), Neon), ball(0.6, v(1.4, 2.2, 2), rgb(255, 230, 80), Neon), box(v(4.9, 0.4, 6.9), v(0, -1.9, 0), gold),
+	}),
+	["Submarine"] = big(15000, {
+		box(v(3.4, 3, 4.4), v(0, -0.6, 0), rgb(255, 206, 50)), ball(3.4, v(0, -0.6, -1.8), rgb(255, 206, 50)), ball(3.4, v(0, -0.6, 1.6), rgb(255, 206, 50)), can(1.8, 1.6, v(0, 1.4, 0.2), rgb(236, 170, 40)), can(0.35, 1, v(0, 2, 0.6), black), box(v(0.35, 0.35, 0.8), v(0, 2.3, 0.4), black),
+		rod(1.2, 3.6, v(0, -0.4, -1.1), white), rod(0.9, 3.7, v(0, -0.4, -1.1), rgb(90, 200, 240)), rod(1.2, 3.6, v(0, -0.4, 0.7), white), rod(0.9, 3.7, v(0, -0.4, 0.7), rgb(90, 200, 240)), box(v(3, 0.4, 0.4), v(0, -0.6, 3.2), red), box(v(0.4, 3, 0.4), v(0, -0.6, 3.2), red),
+	}),
+	["Baby whale"] = big(28000, {
+		ball(4.6, v(0, -0.2, -0.9), rgb(80, 140, 230)), box(v(3.4, 2.8, 3), v(0, -0.3, 0.9), rgb(80, 140, 230)), box(v(2, 1.6, 1.4), v(0, 0, 2.6), rgb(80, 140, 230)), box(v(4.6, 0.5, 1.4), v(0, 0.9, 2.8), rgb(60, 112, 200)), box(v(3.2, 0.9, 3.8), v(0, -2, -0.4), rgb(224, 236, 250)),
+		ball(0.7, v(-1.5, 0.5, -2.4), white), ball(0.7, v(1.5, 0.5, -2.4), white), ball(0.4, v(-1.6, 0.5, -2.7), black), ball(0.4, v(1.6, 0.5, -2.7), black), box(v(4.9, 0.4, 1.3), v(0, -1.2, -0.2), rgb(60, 112, 200)), can(0.4, 0.8, v(0, 2, -0.9), rgb(150, 225, 255), Neon),
+	}),
+	["Kraken statue"] = big(55000, {
+		box(v(4.8, 0.8, 6.8), v(0, -2.1, 0), rgb(110, 116, 132), Enum.Material.Slate), ball(3.6, v(0, 0.6, 0.4), rgb(236, 176, 60), Metal), ball(0.9, v(-0.9, 0.9, -1.2), white), ball(0.9, v(0.9, 0.9, -1.2), white), ball(0.5, v(-0.9, 0.9, -1.6), black), ball(0.5, v(0.9, 0.9, -1.6), black),
+		box(v(0.8, 0.8, 2.6), v(-1.6, -1.3, -1.8), gold, Metal), box(v(0.8, 0.8, 2.6), v(1.6, -1.3, -1.8), gold, Metal), box(v(0.8, 0.8, 2.6), v(-1.6, -1.3, 2), gold, Metal), box(v(0.8, 0.8, 2.6), v(1.6, -1.3, 2), gold, Metal), box(v(0.8, 1.8, 0.8), v(-1.6, -0.5, -2.8), gold, Metal), box(v(0.8, 1.8, 0.8), v(1.6, -0.5, -2.8), gold, Metal),
+	}),
+	["Storm machine"] = big(80000, {
+		box(v(4.8, 1.4, 6.8), v(0, -1.8, 0), rgb(76, 84, 130), Metal), can(1.6, 1.4, v(0, -0.4, 0), rgb(150, 160, 190), Metal), ball(2.6, v(-0.9, 1, -0.8), rgb(196, 204, 226)), ball(2.8, v(0.8, 1, 0.4), rgb(214, 220, 238)), ball(2.2, v(-0.6, 1, 1.4), rgb(180, 190, 216)),
+		box(v(0.5, 1.4, 0.3), v(-1.4, -0.6, -2), rgb(255, 226, 70), Neon), box(v(0.5, 1.2, 0.3), v(-1.1, -1, -2.2), rgb(255, 226, 70), Neon), box(v(0.5, 1.4, 0.3), v(1.5, -0.6, 2), rgb(255, 226, 70), Neon), box(v(3, 0.7, 0.2), v(0, -1.7, -3.4), rgb(80, 220, 255), Neon),
+	}),
+	["Space capsule"] = big(130000, {
+		can(4.8, 1, v(0, -1.9, 0), rgb(90, 96, 116), Metal), can(4.4, 1.4, v(0, -0.8, 0), white), can(3.4, 1.2, v(0, 0.5, 0), white), can(2.2, 1, v(0, 1.6, 0), rgb(255, 120, 50)), box(v(1.4, 1.4, 0.4), v(0, 0.1, -1.9), rgb(90, 200, 240)), can(4.5, 0.4, v(0, -1.3, 0), rgb(255, 120, 50)),
+		box(v(3, 0.25, 1.8), v(0, -0.6, 2.6), rgb(50, 90, 210)), box(v(3, 0.25, 1.8), v(0, -0.6, -2.6), rgb(50, 90, 210)),
+	}),
+	["Crashed saucer"] = big(220000, {
+		can(5, 0.8, v(0, -0.6, -1), rgb(180, 190, 214), Metal), can(5, 0.8, v(0, -0.6, 1), rgb(180, 190, 214), Metal), can(3.4, 0.8, v(0, -1.4, 0), rgb(120, 130, 160), Metal), can(3, 0.6, v(0, 0.1, 0), rgb(120, 130, 160), Metal), clear(ball(3, v(0, 0.8, 0), rgb(140, 255, 180), Glass), 0.45),
+		ball(1.2, v(0, 0.8, 0), rgb(110, 226, 110)), ball(0.3, v(-0.3, 1, -0.6), black), ball(0.3, v(0.3, 1, -0.6), black), ball(0.7, v(-1.8, -0.6, -2.2), rgb(255, 90, 160), Neon), ball(0.7, v(1.8, -0.6, -2.2), rgb(255, 226, 80), Neon), ball(0.7, v(-1.8, -0.6, 2.2), rgb(80, 230, 255), Neon), ball(0.7, v(1.8, -0.6, 2.2), rgb(255, 90, 160), Neon),
+		can(1, 0.8, v(0, -2.1, -1.6), rgb(90, 96, 116), Metal), can(1, 0.8, v(0, -2.1, 1.6), rgb(90, 96, 116), Metal),
+	}),
+	["King slime"] = big(400000, {
+		can(5, 1.6, v(0, -1.7, -0.9), rgb(110, 222, 68)), can(5, 1.6, v(0, -1.7, 0.9), rgb(110, 222, 68)), ball(4.4, v(0, -0.4, 0), rgb(130, 244, 84)), ball(0.9, v(-0.9, 0.1, -1.9), white), ball(0.9, v(0.9, 0.1, -1.9), white), ball(0.5, v(-0.9, 0.1, -2.3), black), ball(0.5, v(0.9, 0.1, -2.3), black), box(v(1.4, 0.3, 0.3), v(0, -0.8, -2.2), rgb(40, 90, 30)),
+		can(2.4, 0.6, v(0, 1.7, 0), gold, Metal), box(v(0.5, 0.8, 0.4), v(0, 2.1, -1), gold, Metal), box(v(0.5, 0.8, 0.4), v(-0.9, 2.1, 0.5), gold, Metal), box(v(0.5, 0.8, 0.4), v(0.9, 2.1, 0.5), gold, Metal),
+	}),
+	["Star engine"] = big(600000, {
+		box(v(4.8, 0.8, 6.8), v(0, -2.1, 0), rgb(50, 44, 80), Metal), can(3, 0.6, v(0, -1.4, 0), rgb(130, 60, 220)), ball(2.8, v(0, 0.3, 0), rgb(255, 226, 90), Neon), box(v(0.7, 4, 0.7), v(-2, -0.2, -2.6), rgb(130, 60, 220)), box(v(0.7, 4, 0.7), v(2, -0.2, -2.6), rgb(130, 60, 220)), box(v(0.7, 4, 0.7), v(-2, -0.2, 2.6), rgb(130, 60, 220)), box(v(0.7, 4, 0.7), v(2, -0.2, 2.6), rgb(130, 60, 220)),
+		box(v(4.8, 0.6, 0.8), v(0, 2, -2.6), gold, Metal), box(v(4.8, 0.6, 0.8), v(0, 2, 2.6), gold, Metal), rod(0.4, 4.6, v(0, 0.3, 0), rgb(90, 230, 255), Neon),
+	}),
 }
 
 return Catalog

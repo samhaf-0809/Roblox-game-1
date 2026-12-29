@@ -27,6 +27,7 @@ export type Level = {
 	stars: { number },
 	cargo: { string },
 	always: { string }, -- the level's signature item turns up every run
+	big: string, -- what two people can lift together
 	obstacles: { Obstacle },
 }
 
@@ -75,6 +76,7 @@ local list: { Level } = {
 		length = 650,
 		stars = { 300, 800, 1600 },
 		always = { "Fish tank" },
+		big = "Hot tub",
 		cargo = { "Sofa", "Fridge", "Telly", "Beach ball", "Bowling ball", "Washing machine", "Rolled rug", "Moving box", "Tall lamp" },
 		obstacles = {
 			bump(-80, 1), bump(-120, 1.4), left(-165, 1.8), right(-190, 1.8), ramp(-250, 4.5),
@@ -92,6 +94,7 @@ local list: { Level } = {
 		length = 750,
 		stars = { 500, 1300, 2400 },
 		always = { "Chicken" },
+		big = "Prize cow",
 		cargo = { "Hay bale", "Milk churn", "Pumpkin", "Egg crate", "Apple crate", "Scarecrow", "Barrel", "Beehive", "Rolled rug" },
 		obstacles = {
 			left(-80, 1.6), right(-100, 1.6), left(-120, 1.6), right(-140, 1.6), bump(-185, 1.8), ramp(-240, 5.5),
@@ -109,6 +112,7 @@ local list: { Level } = {
 		length = 850,
 		stars = { 900, 2200, 4200 },
 		always = { "Snow globe" },
+		big = "Ice castle",
 		cargo = { "Red present", "Blue present", "Ice swan", "Christmas tree", "Penguin", "Sled", "Barrel", "Giant snowball", "Fridge" },
 		obstacles = {
 			ice(-90, 60), bump(-180, 1.7), shutRight(-228, 16), ice(-270, 70), ramp(-370, 6), roller(-430, 5.5), bump(-465, 1.9), bump(-480, 1.9),
@@ -125,6 +129,7 @@ local list: { Level } = {
 		length = 950,
 		stars = { 2800, 6500, 11500 },
 		always = { "Dynamite" },
+		big = "Stagecoach",
 		cargo = { "Gold crate", "Cactus", "Dino egg", "Wagon wheel", "Safe", "Chicken", "Barrel", "Dino skull", "Water jug" },
 		obstacles = {
 			bump(-80, 1.7), bridge(-125, 75, 22), shutLeft(-245, 17), right(-292, 2.6), ramp(-345, 6.5), roller(-410, 5),
@@ -142,6 +147,7 @@ local list: { Level } = {
 		length = 1050,
 		stars = { 8000, 20000, 40000 },
 		always = { "Mini nuke", "Robo chicken" },
+		big = "Doomsday machine",
 		cargo = { "Disco ball", "Golden statue", "Arcade machine", "Lava lamp", "Piano", "Crystal", "Safe", "Dino egg", "Gold crate" },
 		obstacles = {
 			ramp(-80, 5.5), bridge(-130, 85, 20), shutRight(-250, 18), left(-295, 2.6), right(-320, 2.6), roller(-360, 4.6),
@@ -160,6 +166,7 @@ local list: { Level } = {
 		length = 900,
 		stars = { 15000, 38000, 78000 },
 		always = { "Rubber duck" },
+		big = "Submarine",
 		cargo = { "Treasure chest", "Anchor", "Fish crate", "Ship's wheel", "Shark tank", "Pearl", "Deckchair", "Cannon", "Barrel" },
 		obstacles = {
 			wave(-85, 1.8), wave(-125, 2), wave(-165, 2.2), shutLeft(-222, 16), right(-268, 2.4), ramp(-325, 5.5), wave(-405, 2.4), wave(-440, 2.4),
@@ -177,6 +184,7 @@ local list: { Level } = {
 		length = 1050,
 		stars = { 28000, 70000, 140000 },
 		always = { "Shark tank", "Octopus" },
+		big = "Baby whale",
 		cargo = { "Treasure chest", "Mermaid statue", "Diving helmet", "Giant clam", "Pearl", "Cannon", "Anchor", "Ship's wheel", "Rubber duck" },
 		obstacles = {
 			wave(-80, 1.9), left(-120, 2.7), right(-145, 2.7), roller(-185, 4.5), wave(-230, 2.6), wave(-268, 2.6), ramp(-335, 6.5), shutRight(-389, 18), wave(-460, 2.7),
@@ -195,6 +203,7 @@ local list: { Level } = {
 		length = 1120,
 		stars = { 55000, 150000, 300000 },
 		always = { "Parrot", "Powder keg" },
+		big = "Kraken statue",
 		cargo = { "Pirate hat", "Treasure map", "Crystal skull", "Ship in a bottle", "Pile of gold", "Pirate flag", "Cannon", "Treasure chest", "Mermaid statue" },
 		obstacles = {
 			wave(-80, 2.2), wave(-116, 2.5), wave(-152, 2.7), shutRight(-210, 19), roller(-258, 4.3), ramp(-308, 6.5), shutLeft(-362, 19), left(-425, 3), right(-452, 3),
@@ -214,6 +223,7 @@ local list: { Level } = {
 		length = 1200,
 		stars = { 80000, 210000, 420000 },
 		always = { "Lightning jar", "Sea mine" },
+		big = "Storm machine",
 		cargo = { "Mermaid statue", "Giant clam", "Golden trident", "Treasure chest", "Diving helmet", "Shark tank", "Octopus", "Pearl", "Cannon" },
 		obstacles = {
 			wave(-80, 2.5), wave(-118, 2.9), wave(-156, 3.3), shutLeft(-215, 20), wave(-268, 3.3), wave(-312, 3.7), roller(-355, 4), ramp(-405, 7), wave(-485, 3.3), wave(-523, 3.3),
@@ -233,6 +243,7 @@ local list: { Level } = {
 		length = 1050,
 		stars = { 130000, 340000, 700000 },
 		always = { "Little alien" },
+		big = "Space capsule",
 		cargo = { "Moon rock", "Moon cheese", "Space helmet", "Telescope", "Satellite", "Oxygen tank", "Moon flag", "Robot", "Jar of stars" },
 		obstacles = {
 			bump(-76, 1.3), bump(-90, 1.3), bridge(-130, 70, 20), shutRight(-255, 17), ramp(-310, 7), roller(-385, 4.5),
@@ -253,6 +264,7 @@ local list: { Level } = {
 		length = 1150,
 		stars = { 220000, 570000, 1150000 },
 		always = { "Martian egg", "Ray gun" },
+		big = "Crashed saucer",
 		cargo = { "Mars rover", "Red crystal", "Plasma ball", "Alien plant", "Satellite", "Robot", "Little alien", "Oxygen tank" },
 		obstacles = {
 			ramp(-85, 6), shutLeft(-139, 18), bridge(-195, 60, 18, 6), bridge(-302, 60, 18, -6), roller(-400, 4), bump(-440, 1.5), bump(-452, 1.5), bump(-464, 1.5),
@@ -273,6 +285,7 @@ local list: { Level } = {
 		length = 1200,
 		stars = { 400000, 1100000, 2300000 },
 		always = { "Baby slime", "Slime bomb" },
+		big = "King slime",
 		cargo = { "Slime jar", "Goo blaster", "Glowshroom", "Slime crown", "Alien frog", "Goo beaker", "Jelly fossil", "Alien plant", "Plasma ball" },
 		obstacles = {
 			ramp(-85, 6.5), shutRight(-139, 19), ice(-180, 60), left(-275, 3.3), right(-301, 3.3), bridge(-340, 60, 17, -6), roller(-440, 3.9), ice(-470, 70),
@@ -293,6 +306,7 @@ local list: { Level } = {
 		length = 1250,
 		stars = { 600000, 1700000, 3600000 },
 		always = { "Tiny black hole", "Unstable core" },
+		big = "Star engine",
 		cargo = { "Fallen star", "Cosmic crown", "Time machine", "Pocket planet", "Martian egg", "Mars rover", "Plasma ball", "Red crystal" },
 		obstacles = {
 			bridge(-80, 80, 18), roller(-198, 3.8), shutRight(-250, 20), ramp(-296, 5), bridge(-390, 45, 17, 6), bridge(-480, 45, 17, -6), bridge(-570, 45, 17, 6),

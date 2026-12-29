@@ -29,7 +29,9 @@ export type Round = {
 	restock: (sure: Cargo.Find?) -> boolean, -- new things at the depot right away; false if it can't
 	level: () -> number,
 	power: (kind: Powerups.Kind) -> (), -- certain to be on the road next drive
+	bigAlone: () -> boolean, -- a big delivery one person can lift, for testing; false if it can't
 	grab: (player: Player, model: unknown) -> (),
+	aim: (player: Player, at: unknown) -> (),
 	drop: (player: Player, at: unknown) -> (),
 	forget: (player: Player) -> (),
 	close: () -> (),
@@ -65,6 +67,8 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 	local caught = 0 -- how long the vehicle has been hung up on something
 	local powerPay = 1 -- what one they drove through does to the pay
 	local bookPay = 1 -- and what their collection book does
+	local alone = false -- testing big deliveries without a friend
+	local calledAt = -math.huge -- when somebody last needed a hand
 	local run = 0 -- counts resets, so a late timer can tell its run is over
 	local cargo = Cargo.new(base, lane, may, function(kind, position)
 		(remotes:FindFirstChild("Effect") :: RemoteEvent):FireAllClients(kind, position)
@@ -116,6 +120,29 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		end
 		if best then
 			Progress.notice(owner, `RARE FIND: {string.upper(best.rare :: string)} {best.name}, worth ${best.value}!`)
+		end
+	end
+
+	-- Everyone but `player` who could take the other end of something.
+	local function hands(player: Player): { Player }
+		local found = {}
+		for _, other in Players:GetPlayers() do
+			if other ~= player and may(other) then
+				table.insert(found, other)
+			end
+		end
+		return found
+	end
+
+	-- A big delivery is only there while somebody is around to help with it.
+	local function offerBig()
+		local there = cargo.big()
+		local possible = alone or #hands(owner) > 0
+		if possible and not there then
+			local item = cargo.addBig(Levels.list[level].big, alone)
+			Progress.notice(owner, `BIG DELIVERY: {item.name}, worth ${item.value}! {if alone then "Test mode: lift it alone" else "Lift it with a friend"}`)
+		elseif there and not possible then
+			cargo.removeBig()
 		end
 	end
 
@@ -243,6 +270,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 				name = item.name,
 				value = item.value,
 				rare = item.rare,
+				big = item.def.big,
 				new = fresh[item], -- first of its kind in the collection book
 				fate = if survived[item] then "safe" elseif item.broken then "broken" else "lost",
 				cost = cost,
@@ -328,6 +356,7 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 			if current.seat.Occupant then
 				Steps.mark(owner, "Got in")
 			end
+			offerBig()
 			local best = cargo.bestWaiting()
 			show("Rare", if best then `{string.upper(best.rare :: string)} {best.name}: ${best.value}` else nil)
 			if os.clock() >= swapAt then
@@ -455,7 +484,25 @@ function Round.new(lane: Folder, base: CFrame, owner: Player, remotes: Folder, m
 		power = function(kind: Powerups.Kind)
 			certain = kind
 		end,
-		grab = cargo.grab,
+		bigAlone = function(): boolean
+			if phase ~= "Packing" then
+				return false
+			end
+			alone = true
+			cargo.removeBig()
+			return true
+		end,
+		grab = function(player: Player, model: unknown)
+			local item = cargo.grab(player, model)
+			if item and os.clock() - calledAt > 8 then
+				calledAt = os.clock()
+				Progress.notice(player, `It takes two to lift the {string.lower(item.name)}! Keep holding it`)
+				for _, other in hands(player) do
+					Progress.notice(other, `{player.DisplayName} needs a hand with the {string.lower(item.name)}!`)
+				end
+			end
+		end,
+		aim = cargo.aim,
 		drop = cargo.drop,
 		forget = cargo.forget,
 		close = function()

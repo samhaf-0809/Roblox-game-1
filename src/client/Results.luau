@@ -17,7 +17,7 @@ local Menus = require(script.Parent:WaitForChild("Menus"))
 export type Result = {
 	level: number,
 	crashed: boolean,
-	items: { { name: string, value: number, rare: string?, new: boolean?, fate: string, cost: number? } },
+	items: { { name: string, value: number, rare: string?, big: boolean?, new: boolean?, fate: string, cost: number? } },
 	value: number,
 	times: number, -- what the speed multiplied the cargo by
 	seconds: number,
@@ -101,7 +101,7 @@ function Results.show(result: Result, profile: Menus.Profile?)
 		row.LayoutOrder = if item.cost and not result.helped then index * 2 else 1000 + index
 		Kit.round(row, 6)
 		Kit.outline(row, 3)
-		Kit.text(row, `{if safe then "✓" elseif item.fate == "broken" then "💥" else "×"}  {if item.new and not result.helped then "NEW! " else ""}{if item.rare then string.upper(item.rare) .. " " else ""}{item.name}`, 18, UDim2.new(1, -100, 1, -6), UDim2.fromOffset(10, 3), if item.rare then C.yellow else C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+		Kit.text(row, `{if safe then "✓" elseif item.fate == "broken" then "💥" else "×"}  {if item.new and not result.helped then "NEW! " else ""}{if item.big then "🤝 " elseif item.rare then string.upper(item.rare) .. " " else ""}{item.name}`, 18, UDim2.new(1, -100, 1, -6), UDim2.fromOffset(10, 3), if item.rare or item.big then C.yellow else C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 		Kit.text(row, if safe then `${Kit.number(item.value)}` else item.fate, 18, UDim2.new(0, 76, 1, -6), UDim2.new(1, -86, 0, 3), C.white, { TextXAlignment = Enum.TextXAlignment.Right })
 		-- A rare find can go in the showroom instead of being sold.
 		if item.cost and not result.helped then

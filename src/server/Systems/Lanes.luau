@@ -260,6 +260,13 @@ function Lanes.start(folder: Folder)
 			end
 		end
 	end)
+	Progress.listen("AimCargo", 0.03, function(player, at)
+		for _, lane in lanes do
+			if lane.round then
+				lane.round.aim(player, at)
+			end
+		end
+	end)
 	Progress.listen("DropCargo", 0, function(player, at)
 		for _, lane in lanes do
 			if lane.round then

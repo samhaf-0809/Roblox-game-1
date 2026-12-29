@@ -93,6 +93,13 @@ local acts: { [string]: Act } = {
 	end,
 	-- Swaps the depot now, with one find of these kinds in it ("giant golden").
 	depot = function(player, _, value)
+		if value == "big" then
+			local round = Lanes.roundOf(player)
+			if round and not round.bigAlone() then
+				Progress.notice(player, "Big deliveries only turn up while you're packing")
+			end
+			return
+		end
 		local kinds: { [string]: boolean } = {}
 		for _, kind in string.split(value, " ") do
 			kinds[kind] = true

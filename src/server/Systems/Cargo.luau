@@ -43,7 +43,7 @@ local function buildModel(name: string, def: Catalog.Def, rare: Find?): (Model, 
 	part.Color = def.color
 	part.Material = def.material or Enum.Material.SmoothPlastic
 	part.Transparency = if def.hidden then 1 else 0
-	part.CustomPhysicalProperties = PhysicalProperties.new(Config.CARGO_DENSITY / scale ^ 2, 0.5, 0.25)
+	part.CustomPhysicalProperties = PhysicalProperties.new(Config.CARGO_DENSITY / scale ^ 2 * (if def.big then 0.5 else 1), 0.5, 0.25)
 	part.Parent = model
 	model.PrimaryPart = part
 	for _, piece in def.pieces or {} do
@@ -113,7 +113,7 @@ end
 local RISK_ICON = { glass = "🔍", bomb = "💣", chicken = "🐔", squish = "🐾" }
 
 local function describe(item: Item)
-	local icon = if item.def.risk then RISK_ICON[item.def.noise or item.def.risk] .. " " else ""
+	local icon = if item.def.big then "🤝 " elseif item.def.risk then RISK_ICON[item.def.noise or item.def.risk] .. " " else ""
 	item.label.Text = `{if item.rare then string.upper(item.rare) .. " " else ""}{icon}{item.name}\n${item.value}`
 	item.label.TextColor3 = if item.rare then Color3.fromRGB(255, 224, 90) else Color3.new(1, 1, 1)
 end
@@ -140,8 +140,7 @@ local function addLabel(part: Part, size: Vector3): TextLabel
 end
 
 -- Marks a rare find waiting at the depot, so it stands out from ordinary cargo.
-local function spotlight(item: Item, find: Find)
-	local color = if find.rainbow then Color3.fromRGB(255, 90, 220) elseif find.golden then Color3.fromRGB(255, 205, 40) else Color3.fromRGB(80, 210, 255)
+local function spotlight(item: Item, color: Color3)
 	local tag = item.label.Parent :: BillboardGui
 	tag.Size = UDim2.fromScale(18, 4.8)
 	tag.StudsOffsetWorldSpace += Vector3.yAxis * 2
@@ -170,6 +169,7 @@ local function unmark(item: Item)
 	end
 end
 
+local BIG_SPOT = Vector3.new(15, 0, 14) -- where a big delivery waits, between the vehicle and the depot
 local REACH = 100 -- how far from themselves anyone can pick up or put down
 
 -- A different pick from the level's cargo each run.
@@ -282,13 +282,17 @@ export type Cargo = {
 	destroy: () -> (),
 	inside: (contains: (Vector3) -> boolean) -> { Item },
 	loadedItems: () -> { Item },
+	big: () -> Item?, -- the big delivery, wherever it is
+	addBig: (name: string, alone: boolean) -> Item, -- `alone` lets one person lift it, for testing
+	removeBig: () -> (), -- unless somebody has moved it
 	bestWaiting: () -> Item?, -- the priciest rare find nobody has picked up yet
 	showLabels: (aboard: { Item }) -> (),
 	setBed: (new: Bed) -> (),
 	handTo: (driver: Player) -> (),
 	depart: (driver: Player?, loaded: { Item }) -> (),
 	risks: (dt: number, contains: (Vector3) -> boolean) -> (),
-	grab: (player: Player, model: unknown) -> (),
+	grab: (player: Player, model: unknown) -> Item?, -- returns it if it needs a second person
+	aim: (player: Player, at: unknown) -> (), -- where the second person is pointing
 	drop: (player: Player, at: unknown) -> (),
 	forget: (player: Player) -> (),
 }
@@ -304,6 +308,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 	local random = Random.new()
 	local dry, lastSeed, certain = 0, 0, false -- runs since the last rare find
 	local dull = 0 -- swaps since the last one
+	local alone = false -- big things can be lifted by one person
 
 	local function hit(item: Item)
 		effect(item.def.noise or item.def.risk or "thud", item.part.Position)
@@ -344,7 +349,43 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 		part.CollisionGroup = "Loose"
 		part:SetAttribute("Holder", nil)
+		part:SetAttribute("Helper", nil)
+		part:SetAttribute("Aim", nil)
 		part:SetAttribute("Drops", (part:GetAttribute("Drops") or 0) + 1) -- tells whoever carried it to stop
+	end
+
+	-- Whatever this player has hold of goes down. With two carrying it, one is enough.
+	local function release(player: Player, where: CFrame?)
+		local item = held[player]
+		if not item then
+			return
+		end
+		for other, thing in table.clone(held) do
+			if thing == item then
+				held[other] = nil
+			end
+		end
+		if item.part.CollisionGroup == "Held" then
+			letGo(item, where)
+		else -- they were still waiting for somebody to take the other end
+			item.part:SetAttribute("Holder", nil)
+			item.part:SetAttribute("Drops", (item.part:GetAttribute("Drops") or 0) + 1)
+		end
+		if item.def.big then
+			describe(item)
+		end
+	end
+
+	local function lift(item: Item, player: Player)
+		local part = item.part
+		unmark(item)
+		-- Waiting cargo is fixed to the spot, which costs nothing to simulate.
+		part.Anchored = false
+		part.CollisionGroup = "Held" -- touches nothing, so it can't snag on a wall
+		item.hold.Position, item.steady.CFrame = part.Position, part.CFrame.Rotation
+		item.hold.Enabled, item.steady.Enabled = true, true
+		part:SetNetworkOwner(player)
+		part:SetAttribute("Holder", player.UserId)
 	end
 
 	local function near(player: Player, position: Vector3): boolean
@@ -367,12 +408,12 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		return Vector3.new(28 + (slot - 1) % 4 * 11.4, 0, -21.5 + (slot - 1) // 4 * 8.6)
 	end
 
-	local function place(name: string, rare: Find?, slot: number): Item
+	local function place(name: string, rare: Find?, spot: Vector3): Item
 		local def = Catalog[name]
 		local size = def.size * (if rare then rare.scale else 1)
 		local model, part = buildModel(name, def, rare)
 		part.Anchored = true
-		model:PivotTo(base * CFrame.new(slotAt(slot) + Vector3.yAxis * (size.Y / 2 + 0.1)))
+		model:PivotTo(base * CFrame.new(spot + Vector3.yAxis * (size.Y / 2 + 0.1)))
 		local middle = Instance.new("Attachment")
 		middle.Parent = part
 		local hold = Instance.new("AlignPosition")
@@ -411,10 +452,15 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 		describe(item)
 		makeDraggable(item)
 		if rare then
-			spotlight(item, rare)
+			spotlight(item, if rare.rainbow then Color3.fromRGB(255, 90, 220) elseif rare.golden then Color3.fromRGB(255, 205, 40) else Color3.fromRGB(80, 210, 255))
 		end
 		model:SetAttribute("Rare", item.rare)
-		model:AddTag("Cargo") -- each player's screen marks the ones missing from their book
+		if def.big then
+			part:SetAttribute("Big", true)
+			spotlight(item, Color3.fromRGB(120, 255, 90))
+		else
+			model:AddTag("Cargo") -- each player's screen marks the ones missing from their book
+		end
 		model.Parent = folder
 		table.insert(items, item)
 		return item
@@ -485,7 +531,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 				dull = 0
 			end
 			for index, name in names do
-				place(name, finds[index] :: Find?, index)
+				place(name, finds[index] :: Find?, slotAt(index))
 			end
 			return items
 		end,
@@ -500,7 +546,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			end
 			local staying: { Item }, aside: { Item } = {}, {}
 			for _, item in items do
-				if item == keep or carried[item] or contains(item.part.Position) then
+				if item == keep or item.def.big or carried[item] or contains(item.part.Position) then
 					table.insert(staying, item)
 				elseif not item.part.Anchored then
 					table.insert(aside, item)
@@ -539,7 +585,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 					if rare then
 						found = true
 					end
-					table.insert(fresh, place(name, rare, slot))
+					table.insert(fresh, place(name, rare, spot))
 					table.insert(places, slot)
 				end
 			end
@@ -549,7 +595,7 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 				local plain = fresh[pick]
 				table.remove(items, table.find(items, plain))
 				plain.model:Destroy()
-				fresh[pick] = place(plain.name, Cargo.roll(random, 1, true), places[pick])
+				fresh[pick] = place(plain.name, Cargo.roll(random, 1, true), slotAt(places[pick]))
 				found = true
 			end
 			if found then
@@ -592,6 +638,30 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			return loaded
 		end,
 
+		big = function(): Item?
+			for _, item in items do
+				if item.def.big then
+					return item
+				end
+			end
+			return nil
+		end,
+
+		addBig = function(name: string, byOne: boolean): Item
+			alone = byOne
+			return place(name, nil, BIG_SPOT)
+		end,
+
+		removeBig = function()
+			for index, item in items do
+				if item.def.big and item.part.Anchored and not item.part:GetAttribute("Holder") then
+					table.remove(items, index)
+					item.model:Destroy()
+					return
+				end
+			end
+		end,
+
 		-- Things already aboard don't need a price tag in the way.
 		bestWaiting = function(): Item?
 			local best: Item? = nil
@@ -627,10 +697,8 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 
 		-- Packing is over: nothing can be picked up, and what is aboard counts.
 		depart = function(driver: Player?, loaded: { Item })
-			local carried = table.clone(held)
-			table.clear(held)
-			for _, item in carried do
-				letGo(item)
+			for player in table.clone(held) do
+				release(player)
 			end
 			for _, item in items do
 				item.detector.Enabled = false
@@ -694,42 +762,60 @@ function Cargo.new(base: CFrame, parent: Instance, may: (Player) -> boolean, eff
 			end
 		end,
 
-		grab = function(player: Player, model: unknown)
+		grab = function(player: Player, model: unknown): Item?
 			for _, item in items do
 				local part = item.part
-				if item.model == model and item.detector.Enabled and not part:GetAttribute("Holder") and may(player) and near(player, part.Position) then
-					local before = held[player]
-					if before then
-						letGo(before)
-					end
-					held[player] = item
-					unmark(item)
-					-- Waiting cargo is fixed to the spot, which costs nothing to simulate.
-					part.Anchored = false
-					part.CollisionGroup = "Held" -- touches nothing, so it can't snag on a wall
-					item.hold.Position, item.steady.CFrame = part.Position, part.CFrame.Rotation
-					item.hold.Enabled, item.steady.Enabled = true, true
-					part:SetNetworkOwner(player)
-					part:SetAttribute("Holder", player.UserId)
-					return
+				if item.model ~= model or not item.detector.Enabled or not may(player) or not near(player, part.Position) then
+					continue
 				end
+				local taken = part:GetAttribute("Holder") ~= nil
+				if taken and (not item.def.big or part:GetAttribute("Helper") or held[player] == item) then
+					return nil
+				end
+				release(player)
+				if taken then
+					-- Somebody has one end already, so up it goes.
+					for other, thing in table.clone(held) do
+						if thing == item then
+							held[player] = item
+							part:SetAttribute("Helper", player.UserId)
+							describe(item)
+							lift(item, other)
+							break
+						end
+					end
+					return nil
+				end
+				held[player] = item
+				if item.def.big and not alone then
+					part:SetAttribute("Holder", player.UserId)
+					item.label.Text = `🤝 1 OF 2 LIFTING\nGrab the {string.lower(item.name)} too!`
+					return item
+				end
+				if item.def.big then
+					part:SetAttribute("Helper", player.UserId)
+				end
+				lift(item, player)
+				return nil
+			end
+			return nil
+		end,
+
+		aim = function(player: Player, at: unknown)
+			local item = held[player]
+			if item and item.part:GetAttribute("Helper") == player.UserId and typeof(at) == "Vector3" and near(player, at) then
+				item.part:SetAttribute("Aim", at)
 			end
 		end,
 
 		drop = function(player: Player, at: unknown)
 			local item = held[player]
-			if item then
-				held[player] = nil
-				letGo(item, if typeof(at) == "CFrame" and near(player, at.Position) and at.Rotation == at.Rotation then at:Orthonormalize() else nil)
-			end
+			local leads = item ~= nil and item.part:GetAttribute("Holder") == player.UserId
+			release(player, if leads and typeof(at) == "CFrame" and near(player, at.Position) and at.Rotation == at.Rotation then at:Orthonormalize() else nil)
 		end,
 
 		forget = function(player: Player)
-			local item = held[player]
-			held[player] = nil
-			if item then
-				letGo(item)
-			end
+			release(player)
 		end,
 	}
 end

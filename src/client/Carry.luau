@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local WALL = 0.9 -- how far in from the edge of a bed its walls reach
 local HOVER = 0.5 -- the gap under something being carried
 local QUICK = 25 -- how closely it follows; more is stiffer
+local HEAVY = 9 -- the same, for something two people are carrying
+local AIM_EVERY = 0.08 -- seconds between telling the server where the second of them points
 local SETTLE = 0.25 -- seconds it gets to arrive once let go of
 local PATIENCE = 2 -- seconds to wait for the server's answer
 
@@ -31,7 +33,10 @@ local Carry = {}
 local me = Players.LocalPlayer
 local loads: { [BasePart]: Load } = {}
 local current: Load? = nil
+local helping: Load? = nil -- somebody else's, when this player has the other end
+local aimedAt = 0
 local drop: RemoteEvent
+local aim: RemoteEvent
 
 -- How far a thing this size reaches from its middle along X, Y and Z when turned like this.
 local function reach(size: Vector3, turn: CFrame): Vector3
@@ -93,6 +98,17 @@ local function follow(load: Load): CFrame
 	return CFrame.new(point.X, height + HOVER, point.Z) * load.turn
 end
 
+-- Two people carrying something pull it to halfway between where they point.
+local function target(load: Load): CFrame
+	local mine = follow(load)
+	local theirs = load.part:GetAttribute("Aim") :: Vector3?
+	if not theirs then
+		return mine
+	end
+	local middle = mine.Position:Lerp(theirs, 0.5)
+	return mine.Rotation + Vector3.new(middle.X, math.max(mine.Position.Y, theirs.Y), middle.Z)
+end
+
 -- Tells the server where it was put down.
 local function put(load: Load)
 	if load.down and not load.sent then
@@ -104,15 +120,29 @@ local function put(load: Load)
 end
 
 local function step(dt: number)
+	local other = helping
+	if other then
+		if not other.part:IsDescendantOf(workspace) or (other.part:GetAttribute("Drops") or 0) > other.drops then
+			helping = nil -- the other one let go
+		elseif os.clock() - aimedAt > AIM_EVERY then
+			aimedAt = os.clock()
+			aim:FireServer(follow(other).Position)
+		end
+	end
 	for part, load in loads do
 		if not part:IsDescendantOf(workspace) or (part:GetAttribute("Drops") or 0) > load.drops then
 			loads[part] = nil -- gone, or put down
 		elseif part:GetAttribute("Holder") ~= me.UserId and os.clock() - load.askedAt > PATIENCE then
 			part.CFrame = load.home -- the server said no
 			loads[part] = nil
+		elseif part:GetAttribute("Big") and not part:GetAttribute("Helper") then
+			if load.down then -- gave up before anyone took the other end
+				drop:FireServer()
+				loads[part] = nil
+			end
 		else
-			local goal = load.down or follow(load)
-			local share = 1 - math.exp(-dt * QUICK)
+			local goal = load.down or target(load)
+			local share = 1 - math.exp(-dt * (if part:GetAttribute("Big") then HEAVY else QUICK))
 			load.lead = load.lead:Lerp(goal, share)
 			load.at = load.at:Lerp(load.lead, share)
 			-- It glides the last bit into place before the server takes over.
@@ -145,12 +175,13 @@ function Carry.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local grab = remotes:WaitForChild("GrabCargo") :: RemoteEvent
 	drop = remotes:WaitForChild("DropCargo") :: RemoteEvent
+	aim = remotes:WaitForChild("AimCargo") :: RemoteEvent
 
 	local function letGo()
 		local load = current
 		if load then
 			current = nil
-			load.down, load.downAt = follow(load), os.clock()
+			load.down, load.downAt = target(load), os.clock()
 		end
 	end
 
@@ -173,24 +204,34 @@ function Carry.start()
 				put(load) -- the server hears about the last thing before this one
 			end
 			local holder = part:GetAttribute("Holder")
-			if holder and holder ~= me.UserId then
+			local taken = holder and holder ~= me.UserId
+			if taken and (not part:GetAttribute("Big") or part:GetAttribute("Helper")) then
 				return -- somebody else has it
 			end
 			-- Picked up again before the server has heard that it was put down.
 			local before = loads[part]
 			local drops = if before then before.drops + 1 else part:GetAttribute("Drops") or 0
 			local load: Load = { part = part, lane = lane, home = part.CFrame, at = part.CFrame, lead = part.CFrame, downAt = 0, sent = false, turn = part.CFrame.Rotation, ray = ray, drops = drops, askedAt = os.clock() }
-			loads[part], current = load, load
+			if taken then
+				helping = load
+			else
+				loads[part], current = load, load
+			end
 			grab:FireServer(model)
 		end)
 		detector.DragContinue:Connect(function(_, ray: Ray)
 			if current and current.part == part then
 				current.ray = ray
+			elseif helping and helping.part == part then
+				helping.ray = ray
 			end
 		end)
 		detector.DragEnd:Connect(function()
 			if current and current.part == part then
 				letGo()
+			elseif helping and helping.part == part then
+				helping = nil
+				drop:FireServer()
 			end
 		end)
 	end
