@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CollectionBook = require(Shared:WaitForChild("Book"))
 local Config = require(Shared:WaitForChild("Config"))
 local EventKinds = require(Shared:WaitForChild("EventKinds"))
 local Levels = require(Shared:WaitForChild("Levels"))
@@ -25,6 +26,7 @@ local Hud = {}
 
 local cash: TextLabel
 local cashRow: Frame
+local refreshCashTip: (() -> ())? = nil
 local dots: { [string]: Frame } = {} -- on the menu buttons with something to see
 local goalName: TextLabel
 local goalPrice: TextLabel
@@ -94,6 +96,9 @@ end
 function Hud.setProfile(profile: Menus.Profile)
 	profileNow = profile
 	showLuck()
+	if refreshCashTip then
+		refreshCashTip()
+	end
 	if shownCash and profile.cash > shownCash then
 		Kit.pop(cash, 1.3)
 		floatGain(profile.cash - shownCash)
@@ -187,6 +192,77 @@ local function refresh()
 	TweenService:Create(vanIcon, TweenInfo.new(0.15), { Position = UDim2.fromScale(progress, 0.42) }):Play()
 end
 
+local function tooltip(row: Frame, tip: Frame)
+	local spot = Kit.make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 }, row) :: TextButton
+	local function touching(): boolean
+		return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	end
+	spot.MouseEnter:Connect(function()
+		tip.Visible = tip.Visible or not touching()
+	end)
+	spot.MouseLeave:Connect(function()
+		tip.Visible = tip.Visible and touching()
+	end)
+	spot.Activated:Connect(function()
+		if touching() then
+			tip.Visible = not tip.Visible
+		end
+	end)
+	row:GetPropertyChangedSignal("Visible"):Connect(function()
+		tip.Visible = false
+	end)
+end
+
+-- The balance is shown while packing, before speed and pickups are known.
+local function cashCounter(gui: ScreenGui)
+	local tip = Kit.box(gui, UDim2.fromOffset(330, 228), UDim2.new(), C.panel, { Name = "CashTip", BackgroundTransparency = 0.08, Visible = false, ZIndex = 8 })
+	Kit.round(tip, 8)
+	Kit.outline(tip, 4)
+	Kit.fit(gui, tip, 720, 430)
+	local title = Kit.text(tip, "", 22, UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 7), C.yellow)
+	local labels = {}
+	for i, name in { "2x Cash pass", "VIP", "Collection book", "Event" } do
+		local y = 13 + i * 28
+		Kit.text(tip, name, 19, UDim2.fromOffset(215, 26), UDim2.fromOffset(12, y), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
+		labels[i] = Kit.text(tip, "", 21, UDim2.fromOffset(90, 26), UDim2.new(1, -102, 0, y), C.grey, { TextXAlignment = Enum.TextXAlignment.Right })
+	end
+	local streakLine = Kit.text(tip, "", 17, UDim2.new(1, -24, 0, 28), UDim2.fromOffset(12, 155), C.yellow)
+	Kit.text(tip, "Speed and pickups can add more during the drive.", 15, UDim2.new(1, -24, 0, 36), UDim2.fromOffset(12, 184), C.white)
+	local function update()
+		local profile = profileNow
+		if not tip.Visible or not profile then
+			return
+		end
+		local origin = cashRow.AbsolutePosition - gui.AbsolutePosition
+		local room = gui.AbsoluteSize - tip.AbsoluteSize
+		local x = if Kit.phone then origin.X + cashRow.AbsoluteSize.X - tip.AbsoluteSize.X else origin.X + cashRow.AbsoluteSize.X + 8
+		local y = if Kit.phone then origin.Y + cashRow.AbsoluteSize.Y + 6 else origin.Y + cashRow.AbsoluteSize.Y - tip.AbsoluteSize.Y
+		tip.Position = UDim2.fromOffset(math.clamp(x, 6, math.max(6, room.X - 6)), math.clamp(y, 6, math.max(6, room.Y - 6)))
+		local passes = profile.passes
+		local book = CollectionBook.boost(profile.book)
+		local event = EventKinds.find(workspace:GetAttribute("Event"))
+		local boost = if event then event.pay else 1
+		local total = ShopItems.pay(passes) * book * boost
+		title.Text = `Your delivery cash  {Luck.text(total)}`
+		for i, value in { if passes.double then 2 else 1, if passes.vip then ShopItems.VIP_PAY else 1, book, boost } do
+			labels[i].Text = Luck.text(value)
+			labels[i].TextColor3 = if value > 1 then MONEY else C.grey
+		end
+		local extra = math.min(profile.safeRuns, Config.STREAK_MAX) * Config.STREAK_BONUS
+		streakLine.Text = if extra > 0 then `Safe delivery ({Config.STREAK_ITEMS}+ items)  {Luck.text(total * (1 + extra))}` else `Deliver {Config.STREAK_ITEMS}+ safely to start a streak`
+	end
+	refreshCashTip = update
+	tooltip(cashRow, tip)
+	tip:GetPropertyChangedSignal("Visible"):Connect(update)
+	workspace:GetAttributeChangedSignal("Event"):Connect(update)
+	cashRow:GetPropertyChangedSignal("AbsolutePosition"):Connect(update)
+	local function hide()
+		tip.Visible = false
+	end
+	gui:GetAttributeChangedSignal("MenuOpen"):Connect(hide)
+	packing:GetPropertyChangedSignal("Visible"):Connect(hide)
+end
+
 -- The luck counter, plain like the cash. Pointing at it, or tapping it on a touch
 -- screen, says where the luck comes from.
 local function luckCounter(holder: Frame)
@@ -208,24 +284,7 @@ local function luckCounter(holder: Frame)
 	luckParts = { charm = part(1, "Lucky charm (Garage)"), book = part(2, "Collection book"), event = part(3, "Lucky Finds event") }
 	luckSum = Kit.text(tip, "", 16, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 130), C.white, { TextXAlignment = Enum.TextXAlignment.Left })
 
-	local spot = Kit.make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 }, luckRow) :: TextButton
-	local function touching(): boolean
-		return UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	end
-	spot.MouseEnter:Connect(function()
-		tip.Visible = tip.Visible or not touching()
-	end)
-	spot.MouseLeave:Connect(function()
-		tip.Visible = tip.Visible and touching()
-	end)
-	spot.Activated:Connect(function()
-		if touching() then
-			tip.Visible = not tip.Visible
-		end
-	end)
-	luckRow:GetPropertyChangedSignal("Visible"):Connect(function()
-		tip.Visible = false
-	end)
+	tooltip(luckRow, tip)
 end
 
 -- The timed event going on now, or how long until the next one.
@@ -441,6 +500,7 @@ function Hud.start(gui: ScreenGui, actions: { rotate: () -> (), restart: () -> (
 		})
 	end
 
+	cashCounter(gui)
 	local function showDial()
 		local phase = Lane.get("Phase")
 		side.Visible = phase ~= "Driving" and phase ~= "Results"
