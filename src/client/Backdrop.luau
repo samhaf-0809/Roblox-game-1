@@ -210,7 +210,8 @@ local function build(theme: Themes.Theme)
 	end
 	if theme.dressing then
 		Props.into(CFrame.new(0, 0.02, MIDDLE) * CFrame.Angles(0, -math.pi / 2, 0), folder)
-		Dressing.lay(theme.dressing, random, Config.STREET_ROAD, x2, x1)
+		-- Turned that way, its Z runs along -X.
+		Dressing.lay(theme.dressing, random, Config.STREET_ROAD, -x1, -x2)
 	end
 	table.clear(plots)
 	for index = 1, Config.LANES do
